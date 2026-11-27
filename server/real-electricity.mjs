@@ -1,17 +1,14 @@
 // 真实数据来源：数据抓取自 meter.zdflower.com 电价预测交易平台。
 // 该文件只读取本地快照 JSON，不含网络访问、不执行业务操作。
-// 公开入口只有电价预测；负荷预测是电价预测的一部分，作为辅助数据随电价接口返回，
-// 对应 Apifox /api/public/electricity/price、weather、load 的功能范围。
+// 公开入口只有电价预测，对应 Apifox /api/public/electricity/price 的功能范围。
 import {readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {dirname, join} from 'node:path';
 
 const here=dirname(fileURLToPath(import.meta.url));
-// 只有 prices 是公开路由；load 只被 prices 内部引用，不单独暴露。
 const publicModules=Object.freeze(['prices']);
 const sources=Object.freeze({
-  prices:'real-price-data.json',
-  load:'real-load-data.json'
+  prices:'real-price-data.json'
 });
 const meta=Object.freeze({
   real:true,
@@ -56,9 +53,6 @@ export function createRealElectricity({json,fail}){
       meta,
       data:shape(data)
     };
-    // 负荷预测属于电价预测的一部分：电价接口附带同一天的负荷快照，
-    // 便于在同一个页面内同时展示电价曲线与负荷曲线。
-    if(id==='prices')payload.data.load=shape(loadSnapshot('load'));
     json(res,200,payload);
     return true;
   }};
