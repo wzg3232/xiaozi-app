@@ -27,6 +27,19 @@ test('24 hour price view renders both curves and the corresponding accessible ho
   assert.match(html,/23:00/);assert.match(html,/0\.54/);assert.match(html,/查看逐小时数据/);assert.match(html,/00:00–06:00/);
 });
 
+test('price view includes the embedded load forecast section as part of the same module',()=>{
+  const priceSeries=Array.from({length:24},(_,index)=>({hour:String(index).padStart(2,'0')+':00',predicted:.31+index/100,actual:.3+index/100,band:'平'}));
+  const loadSeries=Array.from({length:96},(_,index)=>({hour:String(Math.floor(index/4)).padStart(2,'0')+':'+String(index%4*15).padStart(2,'0'),predicted:30+index/10}));
+  const result={data:{metrics:[{label:'预测均价',value:380.74,unit:'元/MWh'}],series:priceSeries,forecastDate:'2026-11-26',historyDate:'2026-11-26',province:'江苏省',
+    load:{metrics:[{label:'预测总负荷',value:5626.66,unit:'万kWh'}],series:loadSeries,unit:'GW',forecastDate:'2026-11-26',province:'安徽省'}}};
+  const html=renderBusinessData(result,{moduleId:'prices',mode:'real'});
+  assert.match(html,/24 小时电价预测/);assert.match(html,/380\.74/);
+  assert.match(html,/enterprise-subsection/);assert.match(html,/负荷预测/);assert.match(html,/24 小时负荷预测/);
+  assert.match(html,/5,?626\.66/);assert.match(html,/电价预测的辅助要素/);
+  assert.match(html,/仅展示预测值，不补造实际数据/);
+  assert.equal((html.match(/<polyline /g)||[]).length,3,'two price curves plus one load curve');
+});
+
 test('empty knowledge search remains empty and never adds fictional matches',()=>{
   const html=renderBusinessData({data:{query:'不存在',total:0,documents:[]}},{moduleId:'knowledge',mode:'demo'});
   assert.match(html,/0 份/);assert.match(html,/没有找到匹配资料/);assert.doesNotMatch(html,/data-document=/);

@@ -33,8 +33,8 @@ test('leaving an unfinished stream cancels the reader instead of retaining a gen
   let cancelled=false;const body=new ReadableStream({start(controller){controller.enqueue(encoded('event: delta\ndata: {"text":"开始"}\n\n'));},cancel(){cancelled=true;}});
   const iterator=readSseEvents(body);await iterator.next();await iterator.return();assert.equal(cancelled,true);assert.equal(body.locked,false);
 });
-test('unconfigured workspace shows all five real integration entry points without connected capabilities',()=>{
-  const modules=normalizeEnterpriseModules(null);assert.equal(modules.length,5);assert.deepEqual(modules.map(m=>m.title),['能源管理','电价预测','负荷预测','知识库','项目进度']);
+test('unconfigured workspace shows all four real integration entry points without connected capabilities',()=>{
+  const modules=normalizeEnterpriseModules(null);assert.equal(modules.length,4);assert.deepEqual(modules.map(m=>m.title),['能源管理','电价预测','知识库','项目进度']);
   for(const module of modules){assert.equal(module.status,'unconfigured');assert.deepEqual(module.capabilities,{query:false,control:false,approval:false});assert(!Object.hasOwn(module,'data'));}
 });
 test('forbidden and unknown integration status never grant a query even if server capability fields are inconsistent',()=>{
