@@ -58,6 +58,14 @@ function energy(data){
 function prices(data){
   return metrics(data.metrics)+chart(data.series,[{key:'predicted',label:'24 小时预测',color:'#9460b0'},{key:'actual',label:'前一日价格',color:'#9db3d3'}],data.unit||'元/kWh','24 小时电价预测')+`<p class="data-source-dates">${data.forecastDate?'预测日期：'+esc(data.forecastDate):''}${data.historyDate?' · 对照日期：'+esc(data.historyDate):''}</p>`+hourlyTable(data.series,[{key:'hour',label:'时刻'},{key:'predicted',label:'预测 元/kWh'},{key:'actual',label:'前一日 元/kWh'},{key:'band',label:'峰谷时段'}])+(Array.isArray(data.strategies)?`<section class="data-strategies"><div class="data-section-title"><h3>峰谷时段</h3></div>${data.strategies.map(item=>`<article><div><b>${esc(item.title)}</b><small>${esc(item.period)}</small></div><p>${esc(item.description)}</p></article>`).join('')}</section>`:'');
 }
+function loadForecast(data,mode){
+  const hasActual=(Array.isArray(data.series)?data.series:[]).some(row=>row.actual!==null&&row.actual!==undefined);
+  const lines=[{key:'predicted',label:'预测负荷',color:'#9460b0'}];
+  if(hasActual)lines.push({key:'actual',label:'实际负荷',color:'#9db3d3'});
+  const columns=[{key:'hour',label:'时刻'},{key:'predicted',label:'预测 '+(data.unit||'GW')}];
+  if(hasActual)columns.push({key:'actual',label:'实际 '+(data.unit||'GW')});
+  return metrics(data.metrics)+chart(data.series,lines,data.unit||'GW','24 小时负荷预测')+`<p class="data-source-dates">${data.forecastDate?'数据日期：'+esc(data.forecastDate):''}${data.province?' · 省份：'+esc(data.province):''}</p>`+hourlyTable(data.series,columns)+(!hasActual?'<p class="enterprise-real-notice">实际负荷接口当前返回空，本页仅展示预测值，不补造实际数据。</p>':'');
+}
 function knowledge(data,mode){
   const documents=Array.isArray(data.documents)?data.documents:[];
   return `<div class="data-section-title"><h3>${data.query?'搜索结果':'知识文档'}</h3><span>${documents.length} 份</span></div>${documents.length?`<div class="knowledge-documents">${documents.map(document=>`<article><div><span>${esc(document.category||'资料')}</span>${document.updatedAt?`<small>更新时间 ${esc(document.updatedAt)}</small>`:''}</div><h3>${esc(document.title)}</h3><p>${esc(document.excerpt||'')}</p><div class="knowledge-tags">${(Array.isArray(document.tags)?document.tags:[]).map(tag=>`<span>${esc(tag)}</span>`).join('')}</div><button data-manage="document" data-document="${esc(document.id)}">查看文档正文 <span>›</span></button></article>`).join('')}</div>`:`<div class="data-empty"><h3>没有找到匹配资料</h3></div>`}`;
@@ -83,6 +91,7 @@ export function renderBusinessData(result,{moduleId,mode='enterprise'}={}){
   if(!data||typeof data!=='object')return readableBusinessValue(data);
   if(moduleId==='energy'&&(Array.isArray(data.metrics)||Array.isArray(data.series)))return energy(data);
   if(moduleId==='prices'&&Array.isArray(data.series))return prices(data,mode);
+  if(moduleId==='load'&&Array.isArray(data.series))return loadForecast(data,mode);
   if(moduleId==='knowledge'&&Array.isArray(data.documents))return knowledge(data,mode);
   if(moduleId==='projects'&&Array.isArray(data.projects))return projects(data,mode);
   return readableBusinessValue(data);
