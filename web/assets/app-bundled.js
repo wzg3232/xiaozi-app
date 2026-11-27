@@ -154,9 +154,11 @@ var __ASSET_URL__=new URL("./app-bundled.js",document.baseURI).href;
     return metrics(data.metrics) + chart(data.series, [{ key: "loadKw", label: "\u7528\u80FD\u8D1F\u8377", color: "#9460b0" }, { key: "pvKw", label: "\u5149\u4F0F\u51FA\u529B", color: "#73b9ab" }, { key: "storageKw", label: "\u50A8\u80FD\u529F\u7387", color: "#b5a3d9" }], data.units?.power || "kW", "\u65E5\u5185\u529F\u7387\u66F2\u7EBF") + hourlyTable(data.series, [{ key: "hour", label: "\u65F6\u523B" }, { key: "loadKw", label: "\u8D1F\u8377 kW" }, { key: "pvKw", label: "\u5149\u4F0F kW" }, { key: "storageKw", label: "\u50A8\u80FD kW" }]) + (Array.isArray(data.devices) ? `<section class="data-devices"><div class="data-section-title"><h3>\u8BBE\u5907\u72B6\u6001</h3></div>${data.devices.map((device) => `<div><span>${esc(device.name)}</span><b>${esc(device.status)}</b></div>`).join("")}</section>` : "");
   }
   function prices(data) {
-    return metrics(data.metrics) + chart(data.series, [{ key: "predicted", label: "24 \u5C0F\u65F6\u9884\u6D4B", color: "#9460b0" }, { key: "actual", label: "\u524D\u4E00\u65E5\u4EF7\u683C", color: "#9db3d3" }], data.unit || "\u5143/kWh", "24 \u5C0F\u65F6\u7535\u4EF7\u9884\u6D4B") + `<p class="data-source-dates">${data.forecastDate ? "\u9884\u6D4B\u65E5\u671F\uFF1A" + esc(data.forecastDate) : ""}${data.historyDate ? " \xB7 \u5BF9\u7167\u65E5\u671F\uFF1A" + esc(data.historyDate) : ""}</p>` + hourlyTable(data.series, [{ key: "hour", label: "\u65F6\u523B" }, { key: "predicted", label: "\u9884\u6D4B \u5143/kWh" }, { key: "actual", label: "\u524D\u4E00\u65E5 \u5143/kWh" }, { key: "band", label: "\u5CF0\u8C37\u65F6\u6BB5" }]) + (Array.isArray(data.strategies) ? `<section class="data-strategies"><div class="data-section-title"><h3>\u5CF0\u8C37\u65F6\u6BB5</h3></div>${data.strategies.map((item) => `<article><div><b>${esc(item.title)}</b><small>${esc(item.period)}</small></div><p>${esc(item.description)}</p></article>`).join("")}</section>` : "");
+    const pricePart = metrics(data.metrics) + chart(data.series, [{ key: "predicted", label: "24 \u5C0F\u65F6\u9884\u6D4B", color: "#9460b0" }, { key: "actual", label: "\u524D\u4E00\u65E5\u4EF7\u683C", color: "#9db3d3" }], data.unit || "\u5143/kWh", "24 \u5C0F\u65F6\u7535\u4EF7\u9884\u6D4B") + `<p class="data-source-dates">${data.forecastDate ? "\u9884\u6D4B\u65E5\u671F\uFF1A" + esc(data.forecastDate) : ""}${data.historyDate ? " \xB7 \u5BF9\u7167\u65E5\u671F\uFF1A" + esc(data.historyDate) : ""}</p>` + hourlyTable(data.series, [{ key: "hour", label: "\u65F6\u523B" }, { key: "predicted", label: "\u9884\u6D4B \u5143/kWh" }, { key: "actual", label: "\u524D\u4E00\u65E5 \u5143/kWh" }, { key: "band", label: "\u5CF0\u8C37\u65F6\u6BB5" }]) + (Array.isArray(data.strategies) ? `<section class="data-strategies"><div class="data-section-title"><h3>\u5CF0\u8C37\u65F6\u6BB5</h3></div>${data.strategies.map((item) => `<article><div><b>${esc(item.title)}</b><small>${esc(item.period)}</small></div><p>${esc(item.description)}</p></article>`).join("")}</section>` : "");
+    const loadPart = data.load && data.load.series ? `<section class="enterprise-subsection"><div class="enterprise-subsection-title"><h3>\u8D1F\u8377\u9884\u6D4B</h3><span>\u7535\u4EF7\u9884\u6D4B\u7684\u8F85\u52A9\u8981\u7D20</span></div>${loadForecast(data.load)}</section>` : "";
+    return pricePart + loadPart;
   }
-  function loadForecast(data, mode) {
+  function loadForecast(data) {
     const hasActual = (Array.isArray(data.series) ? data.series : []).some((row) => row.actual !== null && row.actual !== void 0);
     const lines = [{ key: "predicted", label: "\u9884\u6D4B\u8D1F\u8377", color: "#9460b0" }];
     if (hasActual) lines.push({ key: "actual", label: "\u5B9E\u9645\u8D1F\u8377", color: "#9db3d3" });
@@ -188,7 +190,6 @@ var __ASSET_URL__=new URL("./app-bundled.js",document.baseURI).href;
     if (!data || typeof data !== "object") return readableBusinessValue(data);
     if (moduleId === "energy" && (Array.isArray(data.metrics) || Array.isArray(data.series))) return energy(data);
     if (moduleId === "prices" && Array.isArray(data.series)) return prices(data, mode);
-    if (moduleId === "load" && Array.isArray(data.series)) return loadForecast(data, mode);
     if (moduleId === "knowledge" && Array.isArray(data.documents)) return knowledge(data, mode);
     if (moduleId === "projects" && Array.isArray(data.projects)) return projects(data, mode);
     return readableBusinessValue(data);
@@ -580,7 +581,6 @@ var __ASSET_URL__=new URL("./app-bundled.js",document.baseURI).href;
   var moduleDefaults = [
     { id: "energy", title: "\u80FD\u6E90\u7BA1\u7406", description: "\u7528\u80FD\u3001\u53D1\u7535\u4E0E\u50A8\u80FD\u8FD0\u884C\u4FE1\u606F", icon: "energy" },
     { id: "prices", title: "\u7535\u4EF7\u9884\u6D4B", description: "\u7535\u4EF7\u67E5\u8BE2\u3001\u9884\u6D4B\u7ED3\u679C\u4E0E\u5206\u6790", icon: "price" },
-    { id: "load", title: "\u8D1F\u8377\u9884\u6D4B", description: "\u7528\u6237\u8D1F\u8377\u9884\u6D4B\u4E0E\u504F\u5DEE\u5206\u6790", icon: "energy" },
     { id: "knowledge", title: "\u77E5\u8BC6\u5E93", description: "\u6280\u672F\u8D44\u6599\u3001\u5236\u5EA6\u4E0E\u7ECF\u9A8C\u6C89\u6DC0", icon: "book" },
     { id: "projects", title: "\u9879\u76EE\u8FDB\u5EA6", description: "\u9879\u76EE\u8282\u70B9\u3001\u4EFB\u52A1\u4E0E\u4EA4\u4ED8\u8BB0\u5F55", icon: "project" }
   ];
@@ -985,7 +985,7 @@ var __ASSET_URL__=new URL("./app-bundled.js",document.baseURI).href;
       const module2 = normalizeEnterpriseModules(workspace).find((m) => m.id === id);
       if (!module2) return;
       selectedModule = module2;
-      dataMode = module2.id === "prices" || module2.id === "load" ? "real" : module2.capabilities.query ? "enterprise" : "demo";
+      dataMode = module2.id === "prices" ? "real" : module2.capabilities.query ? "enterprise" : "demo";
       lastBusinessResult = null;
       const demo = dataMode === "demo", placeholder = dataMode === "real" ? "\u771F\u5B9E\u6570\u636E\u5FEB\u7167\uFF0C\u70B9\u51FB\u67E5\u8BE2\u8BFB\u53D6\u6570\u636E" : module2.demoId === "knowledge" ? "\u641C\u7D22\u6587\u6863\u5173\u952E\u8BCD\uFF0C\u5982\u201C\u50A8\u80FD\u201D" : module2.demoId === "projects" ? "\u641C\u7D22\u9879\u76EE\u540D\u79F0\u6216\u5173\u952E\u8BCD" : "\u8F93\u5165\u67E5\u8BE2\u5173\u952E\u8BCD\uFF0C\u6216\u76F4\u63A5\u67E5\u8BE2";
       const sourceTag = dataMode === "real" ? '<span class="enterprise-data-source real">\u771F\u5B9E\u6570\u636E \xB7 meter \u7535\u4EF7\u9884\u6D4B\u5E73\u53F0</span>' : "";
