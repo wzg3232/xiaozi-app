@@ -1,0 +1,203 @@
+{
+  "_说明": "数据来自 meter.zdflower.com 电价预测交易平台真实接口，抓取时间 2026-11-27，数据日期 2026-11-26。非演示数据。",
+  "source": "meter.zdflower.com 电价预测交易平台",
+  "dataDate": "2026-11-26",
+  "province": "江苏省",
+  "provinceCode": "320000",
+  "metrics": [
+    {
+      "label": "今日预测均价",
+      "value": 380.74,
+      "unit": "元/MWh",
+      "hint": "真实接口 todayAvg"
+    },
+    {
+      "label": "昨日实际均价",
+      "value": 356.51,
+      "unit": "元/MWh",
+      "hint": "真实接口 actualMap"
+    },
+    {
+      "label": "最高温度",
+      "value": 17.871,
+      "unit": "°C",
+      "hint": "真实接口 weatherMap"
+    },
+    {
+      "label": "风速",
+      "value": 10.09,
+      "unit": "m/s",
+      "hint": "真实接口 weatherMap"
+    },
+    {
+      "label": "云量",
+      "value": 0.0,
+      "unit": "%",
+      "hint": "真实接口 weatherMap"
+    },
+    {
+      "label": "风电出力",
+      "value": 209.38,
+      "unit": "万kWh",
+      "hint": "真实接口 energyMap"
+    }
+  ],
+  "series": [
+    {
+      "hour": "00:00",
+      "predicted": 424.9,
+      "actual": 420.1,
+      "band": "谷"
+    },
+    {
+      "hour": "01:00",
+      "predicted": 412.4,
+      "actual": 396.4,
+      "band": "谷"
+    },
+    {
+      "hour": "02:00",
+      "predicted": 413.3,
+      "actual": 400.8,
+      "band": "谷"
+    },
+    {
+      "hour": "03:00",
+      "predicted": 412.6,
+      "actual": 405.3,
+      "band": "谷"
+    },
+    {
+      "hour": "04:00",
+      "predicted": 397.3,
+      "actual": 397.3,
+      "band": "谷"
+    },
+    {
+      "hour": "05:00",
+      "predicted": 409.4,
+      "actual": 402.3,
+      "band": "谷"
+    },
+    {
+      "hour": "06:00",
+      "predicted": 394.3,
+      "actual": 386.6,
+      "band": "平"
+    },
+    {
+      "hour": "07:00",
+      "predicted": 389.2,
+      "actual": 382.7,
+      "band": "平"
+    },
+    {
+      "hour": "08:00",
+      "predicted": 364.9,
+      "actual": 370.1,
+      "band": "平"
+    },
+    {
+      "hour": "09:00",
+      "predicted": 268.2,
+      "actual": 279.5,
+      "band": "峰"
+    },
+    {
+      "hour": "10:00",
+      "predicted": 336.6,
+      "actual": 324.5,
+      "band": "峰"
+    },
+    {
+      "hour": "11:00",
+      "predicted": 266.8,
+      "actual": 277.9,
+      "band": "峰"
+    },
+    {
+      "hour": "12:00",
+      "predicted": 247.6,
+      "actual": 259.5,
+      "band": "平"
+    },
+    {
+      "hour": "13:00",
+      "predicted": 255.1,
+      "actual": 294.2,
+      "band": "平"
+    },
+    {
+      "hour": "14:00",
+      "predicted": 281.7,
+      "actual": null,
+      "band": "平"
+    },
+    {
+      "hour": "15:00",
+      "predicted": 367.8,
+      "actual": null,
+      "band": "平"
+    },
+    {
+      "hour": "16:00",
+      "predicted": 415.2,
+      "actual": null,
+      "band": "平"
+    },
+    {
+      "hour": "17:00",
+      "predicted": 405.8,
+      "actual": null,
+      "band": "峰"
+    },
+    {
+      "hour": "18:00",
+      "predicted": 405.9,
+      "actual": null,
+      "band": "峰"
+    },
+    {
+      "hour": "19:00",
+      "predicted": 416.1,
+      "actual": null,
+      "band": "峰"
+    },
+    {
+      "hour": "20:00",
+      "predicted": 412.9,
+      "actual": null,
+      "band": "平"
+    },
+    {
+      "hour": "21:00",
+      "predicted": 409.5,
+      "actual": null,
+      "band": "平"
+    },
+    {
+      "hour": "22:00",
+      "predicted": 419.4,
+      "actual": null,
+      "band": "谷"
+    },
+    {
+      "hour": "23:00",
+      "predicted": 409.3,
+      "actual": null,
+      "band": "谷"
+    }
+  ],
+  "strategies": [
+    {
+      "title": "谷段参考",
+      "period": "00:00–06:00",
+      "description": "基于真实预测电价，低价时段可作为储能充电参考窗口（仅供参考，不构成调度指令）。"
+    },
+    {
+      "title": "峰段参考",
+      "period": "17:00–20:00",
+      "description": "基于真实预测电价，高价时段可作为储能放电参考窗口（仅供参考，不构成调度指令）。"
+    }
+  ]
+}

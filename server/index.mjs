@@ -10,6 +10,7 @@ import {createCallHub} from './calls.mjs';
 import {migrateEnterprise,createEnterprise} from './enterprise.mjs';
 import {migrateWorkflows,createWorkflows} from './workflows.mjs';
 import {createDemoEnterprise} from './demo-enterprise.mjs';
+import {createRealElectricity} from './real-electricity.mjs';
 
 const root=resolve(import.meta.dirname,'..');
 const port=Number(process.env.PORT||4200),host=process.env.HOST||'127.0.0.1';
@@ -171,6 +172,7 @@ features=createFeatures({db,transaction,publicUser,getUser,fail,string,nowISO,ar
 const enterprise=createEnterprise({db,transaction,body,json,requireSession,rateLimit,fail,nowISO});
 const workflows=createWorkflows({db,transaction,body,json,requireSession,rateLimit,fail,nowISO,getUser});
 const demoEnterprise=createDemoEnterprise({json,fail});
+const realElectricity=createRealElectricity({json,fail});
 const calls=createCallHub({publicUser:id=>publicUser(getUser(id)),canCall:(a,b)=>areFriends(a,b)&&!features.blockedEither(a,b),isSocketValid:ws=>!!db.prepare('SELECT 1 FROM sessions WHERE token_hash=? AND expires_at>?').get(ws.authTokenHash,Date.now()),notify:sendTo,onEnded:info=>{const conversation=directConversation(info.callerId,info.calleeId),mode=info.mode==='video'?'视频':'语音',seconds=Math.max(0,Math.round(info.durationSeconds??info.durationMs/1000)||0),summary=seconds?`[${mode}通话] ${seconds}秒`:`[${mode}通话] ${info.reason==='rejected'?'对方未接听':['timeout','missed'].includes(info.reason)?'未接通':'已结束'}`,row=insertMessage(conversation.id,info.callerId,summary,'call',null,'call_'+info.id);db.prepare('UPDATE messages SET duration_ms=? WHERE id=?').run(Math.max(0,info.durationMs||0),row.id);publishMessage(db.prepare('SELECT * FROM messages WHERE id=?').get(row.id));}});
 
 const allowedOrigins=new Set((process.env.ALLOWED_ORIGINS||'http://localhost,https://localhost,capacitor://localhost,http://127.0.0.1:4690').split(',').map(value=>value.trim()));
@@ -194,6 +196,7 @@ const server=http.createServer(async(req,res)=>{try{
     // Receiving a request body yields to other requests. Authorize again afterwards,
     // so logout, password changes and updated account data take effect before any write.
     if(await enterprise.handle(req,res,url,user,token))return;
+    if(realElectricity.handle(req,res,url))return;
     if(demoEnterprise.handle(req,res,url))return;
     if(await workflows.handle(req,res,url,user,token))return;
     if(await features.handle(req,res,url,user,token))return;
