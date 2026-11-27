@@ -10,7 +10,6 @@ const suggestions=['帮我整理本周能源项目的工作重点','解释一下
 const moduleDefaults=[
   {id:'energy',title:'能源管理',description:'用能、发电与储能运行信息',icon:'energy'},
   {id:'prices',title:'电价预测',description:'电价查询、预测结果与分析',icon:'price'},
-  {id:'load',title:'负荷预测',description:'用户负荷预测与偏差分析',icon:'energy'},
   {id:'knowledge',title:'知识库',description:'技术资料、制度与经验沉淀',icon:'book'},
   {id:'projects',title:'项目进度',description:'项目节点、任务与交付记录',icon:'project'}
 ];
@@ -179,7 +178,7 @@ export function createEnterprisePage({host,tab,api,post,getSession,isCurrent=()=
 
   }
   function renderModule(id){
-    const module=normalizeEnterpriseModules(workspace).find(m=>m.id===id);if(!module)return;selectedModule=module;dataMode=(module.id==='prices'||module.id==='load')?'real':(module.capabilities.query?'enterprise':'demo');lastBusinessResult=null;
+    const module=normalizeEnterpriseModules(workspace).find(m=>m.id===id);if(!module)return;selectedModule=module;dataMode=module.id==='prices'?'real':(module.capabilities.query?'enterprise':'demo');lastBusinessResult=null;
     const demo=dataMode==='demo',placeholder=dataMode==='real'?'真实数据快照，点击查询读取数据':module.demoId==='knowledge'?'搜索文档关键词，如“储能”':module.demoId==='projects'?'搜索项目名称或关键词':'输入查询关键词，或直接查询';
     const sourceTag=dataMode==='real'?'<span class="enterprise-data-source real">真实数据 · meter 电价预测平台</span>':'';
     dom('.management-scroll').innerHTML=`<button class="enterprise-back" data-manage="back">${ico('back')}工作台</button><section class="management-detail-head"><span class="module-icon ${module.icon}">${ico(module.icon)}</span><div><h2>${escapeHtml(module.title)}</h2><p>${escapeHtml(module.description)}</p>${sourceTag}</div></section><form class="enterprise-query"><label for="enterprise-query-input">业务查询</label><div><input id="enterprise-query-input" name="query" placeholder="${escapeHtml(placeholder)}" maxlength="${demo?120:500}"><button class="button" type="submit">查询</button></div></form><section class="enterprise-query-result" aria-live="polite"><p class="enterprise-loading">正在读取数据…</p></section>`;

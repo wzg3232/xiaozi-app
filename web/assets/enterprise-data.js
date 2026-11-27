@@ -56,9 +56,12 @@ function energy(data){
   return metrics(data.metrics)+chart(data.series,[{key:'loadKw',label:'用能负荷',color:'#9460b0'},{key:'pvKw',label:'光伏出力',color:'#73b9ab'},{key:'storageKw',label:'储能功率',color:'#b5a3d9'}],data.units?.power||'kW','日内功率曲线')+hourlyTable(data.series,[{key:'hour',label:'时刻'},{key:'loadKw',label:'负荷 kW'},{key:'pvKw',label:'光伏 kW'},{key:'storageKw',label:'储能 kW'}])+(Array.isArray(data.devices)?`<section class="data-devices"><div class="data-section-title"><h3>设备状态</h3></div>${data.devices.map(device=>`<div><span>${esc(device.name)}</span><b>${esc(device.status)}</b></div>`).join('')}</section>`:'');
 }
 function prices(data){
-  return metrics(data.metrics)+chart(data.series,[{key:'predicted',label:'24 小时预测',color:'#9460b0'},{key:'actual',label:'前一日价格',color:'#9db3d3'}],data.unit||'元/kWh','24 小时电价预测')+`<p class="data-source-dates">${data.forecastDate?'预测日期：'+esc(data.forecastDate):''}${data.historyDate?' · 对照日期：'+esc(data.historyDate):''}</p>`+hourlyTable(data.series,[{key:'hour',label:'时刻'},{key:'predicted',label:'预测 元/kWh'},{key:'actual',label:'前一日 元/kWh'},{key:'band',label:'峰谷时段'}])+(Array.isArray(data.strategies)?`<section class="data-strategies"><div class="data-section-title"><h3>峰谷时段</h3></div>${data.strategies.map(item=>`<article><div><b>${esc(item.title)}</b><small>${esc(item.period)}</small></div><p>${esc(item.description)}</p></article>`).join('')}</section>`:'');
+  const pricePart=metrics(data.metrics)+chart(data.series,[{key:'predicted',label:'24 小时预测',color:'#9460b0'},{key:'actual',label:'前一日价格',color:'#9db3d3'}],data.unit||'元/kWh','24 小时电价预测')+`<p class="data-source-dates">${data.forecastDate?'预测日期：'+esc(data.forecastDate):''}${data.historyDate?' · 对照日期：'+esc(data.historyDate):''}</p>`+hourlyTable(data.series,[{key:'hour',label:'时刻'},{key:'predicted',label:'预测 元/kWh'},{key:'actual',label:'前一日 元/kWh'},{key:'band',label:'峰谷时段'}])+(Array.isArray(data.strategies)?`<section class="data-strategies"><div class="data-section-title"><h3>峰谷时段</h3></div>${data.strategies.map(item=>`<article><div><b>${esc(item.title)}</b><small>${esc(item.period)}</small></div><p>${esc(item.description)}</p></article>`).join('')}</section>`:'');
+  // 负荷预测属于电价预测的一部分：同一页面内接着展示负荷曲线。
+  const loadPart=data.load&&data.load.series?`<section class="enterprise-subsection"><div class="enterprise-subsection-title"><h3>负荷预测</h3><span>电价预测的辅助要素</span></div>${loadForecast(data.load)}</section>`:'';
+  return pricePart+loadPart;
 }
-function loadForecast(data,mode){
+function loadForecast(data){
   const hasActual=(Array.isArray(data.series)?data.series:[]).some(row=>row.actual!==null&&row.actual!==undefined);
   const lines=[{key:'predicted',label:'预测负荷',color:'#9460b0'}];
   if(hasActual)lines.push({key:'actual',label:'实际负荷',color:'#9db3d3'});
@@ -91,7 +94,6 @@ export function renderBusinessData(result,{moduleId,mode='enterprise'}={}){
   if(!data||typeof data!=='object')return readableBusinessValue(data);
   if(moduleId==='energy'&&(Array.isArray(data.metrics)||Array.isArray(data.series)))return energy(data);
   if(moduleId==='prices'&&Array.isArray(data.series))return prices(data,mode);
-  if(moduleId==='load'&&Array.isArray(data.series))return loadForecast(data,mode);
   if(moduleId==='knowledge'&&Array.isArray(data.documents))return knowledge(data,mode);
   if(moduleId==='projects'&&Array.isArray(data.projects))return projects(data,mode);
   return readableBusinessValue(data);
