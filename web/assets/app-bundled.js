@@ -1,3 +1,4 @@
+var __ASSET_URL__=new URL("./app-bundled.js",document.baseURI).href;
 (() => {
   // web/assets/welcome.js
   var WELCOME_SEEN_KEY = "xiaozi.welcome.seen.v1";
@@ -1195,13 +1196,12 @@
   }
 
   // web/assets/calls.js
-  var import_meta = {};
   var esc2 = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   var uid = () => crypto.randomUUID?.() || Array.from(crypto.getRandomValues(new Uint8Array(20)), (x) => x.toString(16).padStart(2, "0")).join("");
   var endReasons = { rejected: "\u5BF9\u65B9\u6682\u65F6\u4E0D\u65B9\u4FBF\u63A5\u542C", missed: "\u5BF9\u65B9\u672A\u63A5\u542C", hangup: "\u901A\u8BDD\u5DF2\u7ED3\u675F", disconnected: "\u8FDE\u63A5\u4E2D\u65AD\uFF0C\u901A\u8BDD\u5DF2\u7ED3\u675F", "session-ended": "\u901A\u8BDD\u5DF2\u7ED3\u675F", timeout: "\u672C\u6B21\u901A\u8BDD\u5DF2\u7ED3\u675F", "server-restart": "\u670D\u52A1\u6B63\u5728\u91CD\u8FDE\uFF0C\u901A\u8BDD\u5DF2\u7ED3\u675F" };
   var assetUrl = (name) => {
-    const url = new URL(name, import_meta.url);
-    url.search = new URL(import_meta.url).search;
+    const url = new URL(name, __ASSET_URL__);
+    url.search = new URL(__ASSET_URL__).search;
     return url.href;
   };
   function bytesToBase64(bytes) {
