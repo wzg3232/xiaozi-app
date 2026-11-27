@@ -35,7 +35,6 @@ export function createRealElectricity({json,fail}){
   const shape=data=>({
     metrics:data.metrics,
     series:data.series,
-    ...(Array.isArray(data.strategies)?{strategies:data.strategies}:{}),
     unit:data.unit||'元/MWh',
     forecastDate:data.dataDate,
     historyDate:data.dataDate,

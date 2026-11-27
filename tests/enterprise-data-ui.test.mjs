@@ -21,10 +21,10 @@ test('no finite observations yields an empty chart, and long series is bounded',
 
 test('24 hour price view renders both curves and the corresponding accessible hourly values',()=>{
   const series=Array.from({length:24},(_,index)=>({hour:String(index).padStart(2,'0')+':00',predicted:.31+index/100,actual:.3+index/100,band:index<6?'谷':'平'}));
-  const html=renderBusinessData({isDemo:true,data:{series,forecastDate:'2026-11-14',historyDate:'2026-11-13',strategies:[{title:'谷段示例',period:'00:00–06:00',description:'不发送设备指令'}]}},{moduleId:'prices',mode:'demo'});
+  const html=renderBusinessData({isDemo:true,data:{series,forecastDate:'2026-11-14',historyDate:'2026-11-13'}},{moduleId:'prices',mode:'demo'});
   assert.equal((html.match(/<polyline /g)||[]).length,2);assert.equal((html.match(/<tbody><tr>|<\/tr><tr>/g)||[]).length,24);
   assert.match(html,/预测日期：2026-11-14/);assert.match(html,/对照日期：2026-11-13/);
-  assert.match(html,/23:00/);assert.match(html,/0\.54/);assert.match(html,/查看逐小时数据/);assert.match(html,/00:00–06:00/);
+  assert.match(html,/23:00/);assert.match(html,/0\.54/);assert.match(html,/查看逐小时数据/);assert.doesNotMatch(html,/data-strategies|峰谷时段<\/h3>/);
 });
 
 test('price view includes the embedded load forecast section as part of the same module',()=>{
