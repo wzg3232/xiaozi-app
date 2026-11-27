@@ -1,6 +1,6 @@
 var __ASSET_URL__=new URL("./app-bundled.js",document.baseURI).href;
 (() => {
-  // xiaozi-app/web/assets/welcome.js
+  // web/assets/welcome.js
   var WELCOME_SEEN_KEY = "xiaozi.welcome.seen.v1";
   function createWelcome({ window: win = window, document: doc = win.document, minDurationMs = 900, maxWaitMs = 1e4 } = {}) {
     const screen = doc.getElementById("brand-welcome"), root2 = doc.getElementById("app");
@@ -93,7 +93,7 @@ var __ASSET_URL__=new URL("./app-bundled.js",document.baseURI).href;
   }
   var welcome = typeof window === "undefined" ? null : createWelcome();
 
-  // xiaozi-app/web/assets/enterprise-data.js
+  // web/assets/enterprise-data.js
   var esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   var number = (value) => !["number", "string"].includes(typeof value) || value === "" ? null : Number.isFinite(Number(value)) ? Number(value) : null;
   var display = (value) => value === null || value === void 0 || value === "" ? "\u2014" : typeof value === "number" ? new Intl.NumberFormat("zh-CN", { maximumFractionDigits: 3 }).format(value) : String(value);
@@ -153,17 +153,7 @@ var __ASSET_URL__=new URL("./app-bundled.js",document.baseURI).href;
     return metrics(data.metrics) + chart(data.series, [{ key: "loadKw", label: "\u7528\u80FD\u8D1F\u8377", color: "#9460b0" }, { key: "pvKw", label: "\u5149\u4F0F\u51FA\u529B", color: "#73b9ab" }, { key: "storageKw", label: "\u50A8\u80FD\u529F\u7387", color: "#b5a3d9" }], data.units?.power || "kW", "\u65E5\u5185\u529F\u7387\u66F2\u7EBF") + hourlyTable(data.series, [{ key: "hour", label: "\u65F6\u523B" }, { key: "loadKw", label: "\u8D1F\u8377 kW" }, { key: "pvKw", label: "\u5149\u4F0F kW" }, { key: "storageKw", label: "\u50A8\u80FD kW" }]) + (Array.isArray(data.devices) ? `<section class="data-devices"><div class="data-section-title"><h3>\u8BBE\u5907\u72B6\u6001</h3></div>${data.devices.map((device) => `<div><span>${esc(device.name)}</span><b>${esc(device.status)}</b></div>`).join("")}</section>` : "");
   }
   function prices(data) {
-    const pricePart = metrics(data.metrics) + chart(data.series, [{ key: "predicted", label: "24 \u5C0F\u65F6\u9884\u6D4B", color: "#9460b0" }, { key: "actual", label: "\u524D\u4E00\u65E5\u4EF7\u683C", color: "#9db3d3" }], data.unit || "\u5143/kWh", "24 \u5C0F\u65F6\u7535\u4EF7\u9884\u6D4B") + `<p class="data-source-dates">${data.forecastDate ? "\u9884\u6D4B\u65E5\u671F\uFF1A" + esc(data.forecastDate) : ""}${data.historyDate ? " \xB7 \u5BF9\u7167\u65E5\u671F\uFF1A" + esc(data.historyDate) : ""}</p>` + hourlyTable(data.series, [{ key: "hour", label: "\u65F6\u523B" }, { key: "predicted", label: "\u9884\u6D4B \u5143/kWh" }, { key: "actual", label: "\u524D\u4E00\u65E5 \u5143/kWh" }, { key: "band", label: "\u5CF0\u8C37\u65F6\u6BB5" }]);
-    const loadPart = data.load && data.load.series ? `<section class="enterprise-subsection"><div class="enterprise-subsection-title"><h3>\u8D1F\u8377\u9884\u6D4B</h3><span>\u7535\u4EF7\u9884\u6D4B\u7684\u8F85\u52A9\u8981\u7D20</span></div>${loadForecast(data.load)}</section>` : "";
-    return pricePart + loadPart;
-  }
-  function loadForecast(data) {
-    const hasActual = (Array.isArray(data.series) ? data.series : []).some((row) => row.actual !== null && row.actual !== void 0);
-    const lines = [{ key: "predicted", label: "\u9884\u6D4B\u8D1F\u8377", color: "#9460b0" }];
-    if (hasActual) lines.push({ key: "actual", label: "\u5B9E\u9645\u8D1F\u8377", color: "#9db3d3" });
-    const columns = [{ key: "hour", label: "\u65F6\u523B" }, { key: "predicted", label: "\u9884\u6D4B " + (data.unit || "GW") }];
-    if (hasActual) columns.push({ key: "actual", label: "\u5B9E\u9645 " + (data.unit || "GW") });
-    return metrics(data.metrics) + chart(data.series, lines, data.unit || "GW", "24 \u5C0F\u65F6\u8D1F\u8377\u9884\u6D4B") + `<p class="data-source-dates">${data.forecastDate ? "\u6570\u636E\u65E5\u671F\uFF1A" + esc(data.forecastDate) : ""}${data.province ? " \xB7 \u7701\u4EFD\uFF1A" + esc(data.province) : ""}</p>` + hourlyTable(data.series, columns) + (!hasActual ? '<p class="enterprise-real-notice">\u5B9E\u9645\u8D1F\u8377\u63A5\u53E3\u5F53\u524D\u8FD4\u56DE\u7A7A\uFF0C\u672C\u9875\u4EC5\u5C55\u793A\u9884\u6D4B\u503C\uFF0C\u4E0D\u8865\u9020\u5B9E\u9645\u6570\u636E\u3002</p>' : "");
+    return metrics(data.metrics) + chart(data.series, [{ key: "predicted", label: "24 \u5C0F\u65F6\u9884\u6D4B", color: "#9460b0" }, { key: "actual", label: "\u524D\u4E00\u65E5\u4EF7\u683C", color: "#9db3d3" }], data.unit || "\u5143/kWh", "24 \u5C0F\u65F6\u7535\u4EF7\u9884\u6D4B") + `<p class="data-source-dates">${data.forecastDate ? "\u9884\u6D4B\u65E5\u671F\uFF1A" + esc(data.forecastDate) : ""}${data.historyDate ? " \xB7 \u5BF9\u7167\u65E5\u671F\uFF1A" + esc(data.historyDate) : ""}</p>` + hourlyTable(data.series, [{ key: "hour", label: "\u65F6\u523B" }, { key: "predicted", label: "\u9884\u6D4B \u5143/kWh" }, { key: "actual", label: "\u524D\u4E00\u65E5 \u5143/kWh" }, { key: "band", label: "\u5CF0\u8C37\u65F6\u6BB5" }]);
   }
   function knowledge(data, mode) {
     const documents = Array.isArray(data.documents) ? data.documents : [];
@@ -199,7 +189,7 @@ var __ASSET_URL__=new URL("./app-bundled.js",document.baseURI).href;
     return `<article class="knowledge-document-reader"><span>${esc(document2.category || "\u4F01\u4E1A\u6587\u6863")}</span><h3>${esc(document2.title)}</h3><p class="knowledge-document-meta">${document2.updatedAt ? esc(document2.updatedAt) : ""}</p><div>${esc(document2.content || document2.excerpt || "\u6570\u636E\u6E90\u672A\u63D0\u4F9B\u6B63\u6587\u3002")}</div></article>`;
   }
 
-  // xiaozi-app/web/assets/workflows.js
+  // web/assets/workflows.js
   var escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   var stateLabels = { draft: "\u8349\u7A3F", pending: "\u5BA1\u6279\u4E2D", approved: "\u5DF2\u901A\u8FC7", rejected: "\u5DF2\u9A73\u56DE" };
   var typeSymbols = { leave: "\u2600", travel: "\u2197", expense: "\xA5", purchase: "\u25A3" };
@@ -469,7 +459,7 @@ var __ASSET_URL__=new URL("./app-bundled.js",document.baseURI).href;
     } };
   }
 
-  // xiaozi-app/web/assets/chat-viewport.js
+  // web/assets/chat-viewport.js
   function attachChatViewport({ shell, messages, input, sendButton = null, window: win = window }) {
     let height = messages.clientHeight, top = messages.scrollTop;
     let following = atBottom(), frame = 0, disposed = false;
@@ -571,7 +561,7 @@ var __ASSET_URL__=new URL("./app-bundled.js",document.baseURI).href;
     } };
   }
 
-  // xiaozi-app/web/assets/enterprise.js
+  // web/assets/enterprise.js
   var escapeHtml2 = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   var svg = (path) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`;
   var glyph = { spark: "m12 3 2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5Z", plus: "M12 5v14M5 12h14", history: "M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2", send: "m22 2-7 20-4-9-9-4 20-7ZM22 2 11 13", stop: "M6 6h12v12H6z", trash: "M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7", retry: "M20 7v5h-5M20 12a8 8 0 1 0-2 5", arrow: "m9 5 7 7-7 7", back: "m15 5-7 7 7 7", close: "M6 6l12 12M6 18 18 6", energy: "m13 2-9 12h7l-1 8 10-13h-8l1-7", price: "M3 18h18M5 14l4-4 4 2 6-8M15 4h4v4", book: "M12 5v16M3 3l9 2 9-2v16l-9 2-9-2V3", project: "M3 5h7l2 2h9v13H3V5M7 12h10M7 16h6", shield: "M12 2 4 6v6c0 5 8 10 8 10s8-5 8-10V6l-8-4m-4 10 3 3 5-6", query: "m21 21-5-5M18 10A8 8 0 1 1 2 10a8 8 0 0 1 16 0" };
@@ -1085,10 +1075,10 @@ var __ASSET_URL__=new URL("./app-bundled.js",document.baseURI).href;
     } };
   }
 
-  // xiaozi-app/web/assets/icons.js
+  // web/assets/icons.js
   var paths = { chat: "M21 11.5a8.5 8.5 0 0 1-8.5 8.5H4l-3 3V11.5A8.5 8.5 0 0 1 9.5 3h3a8.5 8.5 0 0 1 8.5 8.5ZM6 10h10M6 14h6", users: "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M16 4a4 4 0 0 1 0 8M22 21v-2a4 4 0 0 0-3-3.87M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0", user: "M20 21v-2a7 7 0 0 0-14 0v2M17 7a5 5 0 1 1-10 0 5 5 0 0 1 10 0", search: "m21 21-5-5M18 10A8 8 0 1 1 2 10a8 8 0 0 1 16 0", plus: "M12 5v14M5 12h14", arrow: "m8 4 8 8-8 8", back: "m15 4-8 8 8 8", send: "m22 2-7 20-4-9-9-4 20-7ZM22 2 11 13", smile: "M22 12A10 10 0 1 1 2 12a10 10 0 0 1 20 0ZM8 14s1.5 3 4 3 4-3 4-3M8 8h.01M16 8h.01", shield: "M12 2 3 6v6c0 5 9 10 9 10s9-5 9-10V6l-9-4Zm-4 9 3 3 5-5", settings: "M12 8a4 4 0 1 1 0 8 4 4 0 0 1 0-8ZM9 2h6l1 4 4 1 2 5-3 3 1 4-5 3-3-3-4 1-4-4 1-4-3-3 3-5 4 1 1-3", logout: "M9 3H4v18h5M14 8l5 4-5 4M8 12h11" };
 
-  // xiaozi-app/web/assets/native.js
+  // web/assets/native.js
   var pending = /* @__PURE__ */ new Map();
   var nextId = 0;
   var isNative = !!window.iChatNative?.postMessage;
@@ -1194,7 +1184,7 @@ var __ASSET_URL__=new URL("./app-bundled.js",document.baseURI).href;
     return { active: !!active2 };
   }
 
-  // xiaozi-app/web/assets/calls.js
+  // web/assets/calls.js
   var esc2 = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   var uid = () => crypto.randomUUID?.() || Array.from(crypto.getRandomValues(new Uint8Array(20)), (x) => x.toString(16).padStart(2, "0")).join("");
   var endReasons = { rejected: "\u5BF9\u65B9\u6682\u65F6\u4E0D\u65B9\u4FBF\u63A5\u542C", missed: "\u5BF9\u65B9\u672A\u63A5\u542C", hangup: "\u901A\u8BDD\u5DF2\u7ED3\u675F", disconnected: "\u8FDE\u63A5\u4E2D\u65AD\uFF0C\u901A\u8BDD\u5DF2\u7ED3\u675F", "session-ended": "\u901A\u8BDD\u5DF2\u7ED3\u675F", timeout: "\u672C\u6B21\u901A\u8BDD\u5DF2\u7ED3\u675F", "server-restart": "\u670D\u52A1\u6B63\u5728\u91CD\u8FDE\uFF0C\u901A\u8BDD\u5DF2\u7ED3\u675F" };
@@ -1571,7 +1561,7 @@ var __ASSET_URL__=new URL("./app-bundled.js",document.baseURI).href;
     }, isActive: () => !!call };
   }
 
-  // xiaozi-app/web/assets/reminders.js
+  // web/assets/reminders.js
   var defaults = { banner: true, sound: true, vibration: true };
   var audio;
   var lastAlert = 0;
@@ -1634,7 +1624,7 @@ var __ASSET_URL__=new URL("./app-bundled.js",document.baseURI).href;
     return !!data.message?.id && data.message.senderId !== userId && data.message.kind !== "system" && !data.message.withdrawnAt && !data.conversation?.muted && visible && !(chatVisible && !page && activeId === data.message.conversationId);
   }
 
-  // xiaozi-app/web/assets/vendor-qrcode.js
+  // web/assets/vendor-qrcode.js
   var qrcode = function(typeNumber, errorCorrectionLevel) {
     const PAD0 = 236;
     const PAD1 = 17;
@@ -3268,7 +3258,7 @@ var __ASSET_URL__=new URL("./app-bundled.js",document.baseURI).href;
   var vendor_qrcode_default = qrcode;
   var stringToBytes = qrcode.stringToBytes;
 
-  // xiaozi-app/web/assets/vendor-jsqr.js
+  // web/assets/vendor-jsqr.js
   var module = { exports: {} };
   var exports = module.exports;
   (function webpackUniversalModuleDefinition(root2, factory) {
@@ -13286,7 +13276,7 @@ var __ASSET_URL__=new URL("./app-bundled.js",document.baseURI).href;
   });
   var vendor_jsqr_default = module.exports;
 
-  // xiaozi-app/web/assets/qr.js
+  // web/assets/qr.js
   var dialog = null;
   var stream = null;
   var scanTimer = null;
@@ -13506,7 +13496,7 @@ var __ASSET_URL__=new URL("./app-bundled.js",document.baseURI).href;
     });
   }
 
-  // xiaozi-app/web/assets/app-v12.js
+  // web/assets/app-v12.js
   Object.assign(paths, {
     photo: "M3 3h18v18H3zM3 16l5-5 5 5 3-3 5 5M16 7h.01",
     edit: "m16 3 5 5-12 12-6 1 1-6ZM14 5l5 5",
@@ -15922,6 +15912,6 @@ var __ASSET_URL__=new URL("./app-bundled.js",document.baseURI).href;
   }
   init().catch(() => notify("\u542F\u52A8\u6682\u65F6\u5931\u8D25\uFF0C\u8BF7\u91CD\u65B0\u6253\u5F00\u5E94\u7528"));
 
-  // xiaozi-app/web/assets/app.js
+  // web/assets/app.js
   welcome?.ready();
 })();
