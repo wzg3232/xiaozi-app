@@ -186,7 +186,10 @@ var __ASSET_URL__=new URL("./app-bundled.js",document.baseURI).href;
         const marks = day2.rows.map((r, i) => i % markStep === 0 || i === day2.rows.length - 1 ? `<circle cx="${X(i).toFixed(2)}" cy="${Y(number(r.value) ?? 0).toFixed(2)}" r="2.2" fill="#fff" stroke="${color}" stroke-width="1.2"/>` : "").join("");
         return `<polyline points="${points}" fill="none" stroke="${color}" stroke-width="2.2"${dash} stroke-linecap="round" stroke-linejoin="round"/>${marks}`;
       })).join("");
-      const legend = defs.flatMap((d) => d.days.map((day2) => `<span class="pt-lg"><i class="${d.index > 0 ? "dash" : ""}" style="border-color:${colorOf(day2)};color:${colorOf(day2)}"></i>${esc(day2.date.slice(5))}\u65E5 ${esc(d.short)}</span>`)).join("");
+      const legend = dates.map((date) => {
+        const items = defs.flatMap((d) => d.days.filter((day2) => day2.date === date).map((day2) => `<span class="pt-lg"><i class="${d.index > 0 ? "dash" : ""}" style="border-color:${colorOf(day2)};color:${colorOf(day2)}"></i>${esc(d.short)}</span>`)).join("");
+        return `<div class="pt-lg-group"><span class="pt-lg-date">${esc(date.slice(5))}\u65E5</span>${items}</div>`;
+      }).join("");
       const xAxis = xLabels.map((lb, i) => i === 0 || i === xLabels.length - 1 || i % Math.max(1, Math.floor(xLabels.length / 6)) === 0 ? `<text x="${X(i)}" y="${height + 25}" text-anchor="middle">${esc(lb)}</text>` : "").join("");
       const head = `<tr><th>\u65E5\u671F</th><th>\u6570\u636E\u540D\u79F0</th>${xLabels.map((lb) => `<th>${esc(lb)}</th>`).join("")}</tr>`;
       const body = dates.map((date) => defs.map((d) => {

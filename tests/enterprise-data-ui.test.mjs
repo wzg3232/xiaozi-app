@@ -54,7 +54,9 @@ test('real price view renders platform-style type tabs with per-day multi-day cu
   assert.match(html,/实线=实际，虚线=预测/);
   // 日前电价面板：同一张图里 11-24 日实际(实线)与预测(虚线)同日叠加。
   const dayPanel=html.slice(html.indexOf('data-pt="1"'),html.indexOf('data-pt="2"'));
-  assert.match(dayPanel,/11-24日 实际/);assert.match(dayPanel,/11-24日 预测/);
+  assert.match(dayPanel,/pt-lg-group/,'图例按日期分组竖排');
+  assert.match(dayPanel,/pt-lg-date">11-24日<\/span><span class="pt-lg"><i class=""[^>]*><\/i>实际/,'11-24 组内实际在上');
+  assert.match(dayPanel,/<\/i>预测<\/span>/,'预测紧随实际在下方');
   assert.match(dayPanel,/stroke-dasharray="6 4"/,'预测曲线为虚线');
   assert.match(dayPanel,/<circle cx=/,'曲线上叠加数据点标记');
   assert.match(dayPanel,/fill="#fff" stroke="#19a5a5"/,'数据点为白底+线色描边空心圆');
@@ -64,7 +66,7 @@ test('real price view renders platform-style type tabs with per-day multi-day cu
   assert.match(dayPanel,/<tr><th>11-24<\/th><th>预测<\/th>/);
   // 负荷/新能源视图单独成图，单位 MW。
   const loadPanel=html.slice(html.indexOf('data-pt="3"'),html.indexOf('data-pt="4"'));
-  assert.match(loadPanel,/负荷（MW）/);assert.match(loadPanel,/11-24日 负荷/);
+  assert.match(loadPanel,/负荷（MW）/);assert.match(loadPanel,/pt-lg-date">11-24日<\/span><span class="pt-lg"><i class=""[^>]*><\/i>负荷/);
   const renewPanel=html.slice(html.indexOf('data-pt="4"'));
   assert.match(renewPanel,/新能源出力（MW）/);
   assert.doesNotMatch(html,/实际日前电价曲线/);
