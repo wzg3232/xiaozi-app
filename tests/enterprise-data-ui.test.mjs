@@ -56,6 +56,8 @@ test('real price view renders platform-style type tabs with per-day multi-day cu
   const dayPanel=html.slice(html.indexOf('data-pt="1"'),html.indexOf('data-pt="2"'));
   assert.match(dayPanel,/11-24日 实际/);assert.match(dayPanel,/11-24日 预测/);
   assert.match(dayPanel,/stroke-dasharray="6 4"/,'预测曲线为虚线');
+  assert.match(dayPanel,/<circle cx=/,'曲线上叠加数据点标记');
+  assert.match(dayPanel,/fill="#fff" stroke="#19a5a5"/,'数据点为白底+线色描边空心圆');
   assert.match(dayPanel,/价格 ¥\/MWh/);
   // 数据表：行=日期，列=时刻；同日两行分别为实际/预测。
   assert.match(dayPanel,/<tr><th>11-24<\/th><th>实际<\/th>/);
