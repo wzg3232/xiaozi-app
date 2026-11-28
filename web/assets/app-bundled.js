@@ -184,13 +184,12 @@ var __ASSET_URL__=new URL("./app-bundled.js",document.baseURI).href;
     return `<div class="ug-section"><div class="ug-legend">${legend}</div><svg class="enterprise-line-chart ug-chart" viewBox="0 0 650 210" role="img" aria-label="\u516D\u7C7B\u6570\u636E\u5F52\u4E00\u5316\u53E0\u52A0\u8D70\u52BF\u56FE"><g transform="translate(35,12)">${grid}${lines}${xAxis}</g></svg><p class="ug-note">6 \u7C7B\u6570\u636E\u5355\u4F4D\u4E0D\u540C\uFF08\u7535\u4EF7 \u5143/MWh\u3001\u8D1F\u8377\u4E0E\u65B0\u80FD\u6E90 MW\uFF09\uFF0C\u66F2\u7EBF\u6309\u5404\u81EA\u91CF\u7A0B\u5F52\u4E00\u5316\u540E\u53E0\u52A0\uFF0C\u4EC5\u5BF9\u6BD4\u8D70\u52BF\uFF1B\u7CBE\u786E\u6570\u503C\u89C1\u4E0B\u8868\u3002</p><div class="ug-table-scroll"><table><thead>${head}</thead><tbody>${body}</tbody></table></div>${empties}</div>`;
   }
   function prices(data) {
-    const main = metrics(data.metrics) + chart(data.series, [{ key: "predicted", label: "\u5B9E\u9645\u65E5\u524D\u7535\u4EF7", color: "#9460b0" }, { key: "actual", label: "\u524D\u4E00\u65E5\u4EF7\u683C", color: "#9db3d3" }], data.unit || "\u5143/MWh", "\u5B9E\u9645\u65E5\u524D\u7535\u4EF7\u66F2\u7EBF") + `<p class="data-source-dates">${data.forecastDate ? "\u6570\u636E\u65E5\u671F\uFF1A" + esc(data.forecastDate) : ""}${data.historyDate ? " \xB7 \u5BF9\u7167\u65E5\u671F\uFF1A" + esc(data.historyDate) : ""}${data.province ? " \xB7 \u7701\u4EFD\uFF1A" + esc(data.province) : ""}</p>` + hourlyTable(data.series, [{ key: "hour", label: "\u65F6\u523B" }, { key: "predicted", label: "\u65E5\u524D\u7535\u4EF7" }, { key: "actual", label: "\u524D\u4E00\u65E5" }]);
     const byType = data.seriesByType, meta = data.dataTypeMeta || {};
-    let typeSection = "";
-    if (byType && typeof byType === "object") {
-      typeSection = `<section class="enterprise-subsection"><div class="enterprise-subsection-title"><h3>\u51FA\u6E05\u7535\u4EF7\u9884\u6D4B \xB7 \u6570\u636E\u7C7B\u578B</h3><span>\u5171 6 \u7C7B \xB7 \u771F\u5B9E\u6570\u636E</span></div>${unifiedTypeChart(byType, meta)}</section>`;
+    const sourceDates = `<p class="data-source-dates">${data.forecastDate ? "\u6570\u636E\u65E5\u671F\uFF1A" + esc(data.forecastDate) : ""}${data.historyDate ? " \xB7 \u5BF9\u7167\u65E5\u671F\uFF1A" + esc(data.historyDate) : ""}${data.province ? " \xB7 \u7701\u4EFD\uFF1A" + esc(data.province) : ""}</p>`;
+    if (byType && typeof byType === "object" && Object.values(byType).some((rows) => Array.isArray(rows) && rows.length)) {
+      return metrics(data.metrics) + `<section class="enterprise-subsection"><div class="enterprise-subsection-title"><h3>\u4EF7\u683C\u67E5\u8BE2 \xB7 \u51FA\u6E05\u7535\u4EF7\u9884\u6D4B</h3><span>\u5171 6 \u7C7B \xB7 \u771F\u5B9E\u6570\u636E\u5F52\u4E00\u5316\u53E0\u52A0</span></div>` + unifiedTypeChart(byType, meta) + sourceDates + `</section>`;
     }
-    return main + typeSection;
+    return metrics(data.metrics) + chart(data.series, [{ key: "predicted", label: "\u5B9E\u9645\u65E5\u524D\u7535\u4EF7", color: "#9460b0" }, { key: "actual", label: "\u524D\u4E00\u65E5\u4EF7\u683C", color: "#9db3d3" }], data.unit || "\u5143/MWh", "\u5B9E\u9645\u65E5\u524D\u7535\u4EF7\u66F2\u7EBF") + sourceDates + hourlyTable(data.series, [{ key: "hour", label: "\u65F6\u523B" }, { key: "predicted", label: "\u65E5\u524D\u7535\u4EF7" }, { key: "actual", label: "\u524D\u4E00\u65E5" }]);
   }
   function knowledge(data, mode) {
     const documents = Array.isArray(data.documents) ? data.documents : [];
