@@ -152,7 +152,7 @@ var __ASSET_URL__=new URL("./app-bundled.js",document.baseURI).href;
   function energy(data) {
     return metrics(data.metrics) + chart(data.series, [{ key: "loadKw", label: "\u7528\u80FD\u8D1F\u8377", color: "#9460b0" }, { key: "pvKw", label: "\u5149\u4F0F\u51FA\u529B", color: "#73b9ab" }, { key: "storageKw", label: "\u50A8\u80FD\u529F\u7387", color: "#b5a3d9" }], data.units?.power || "kW", "\u65E5\u5185\u529F\u7387\u66F2\u7EBF") + hourlyTable(data.series, [{ key: "hour", label: "\u65F6\u523B" }, { key: "loadKw", label: "\u8D1F\u8377 kW" }, { key: "pvKw", label: "\u5149\u4F0F kW" }, { key: "storageKw", label: "\u50A8\u80FD kW" }]) + (Array.isArray(data.devices) ? `<section class="data-devices"><div class="data-section-title"><h3>\u8BBE\u5907\u72B6\u6001</h3></div>${data.devices.map((device) => `<div><span>${esc(device.name)}</span><b>${esc(device.status)}</b></div>`).join("")}</section>` : "");
   }
-  var PT_COLORS = ["#19a5a5", "#9b7fd4", "#3f8fd0", "#d98a3d", "#5aa878", "#7a86c8"];
+  var PT_COLORS = ["#19a5a5", "#9b7fd4", "#d4537e", "#d98a3d", "#5aa878", "#7a86c8"];
   var PT_VIEWS = [
     { id: "1", label: "\u65E5\u524D\u7535\u4EF7", price: true, defs: [["1", "\u5B9E\u9645"], ["3", "\u9884\u6D4B"]] },
     { id: "2", label: "\u5B9E\u65F6\u7535\u4EF7", price: true, defs: [["2", "\u5B9E\u9645"], ["4", "\u9884\u6D4B"]] },
