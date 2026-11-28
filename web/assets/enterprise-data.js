@@ -88,7 +88,7 @@ function unifiedTypeChart(byType,meta){
 }
 // 平台式电价曲线：按时间维度分组，电价视图把「实际」与「预测」叠在同一张图。
 // 实线=实际、虚线=预测，颜色按日期区分；负荷与新能源出力单独成图。数据全部来自平台快照。
-const PT_COLORS=['#19a5a5','#9b7fd4','#3f8fd0','#d98a3d','#5aa878','#7a86c8'];
+const PT_COLORS=['#19a5a5','#9b7fd4','#d4537e','#d98a3d','#5aa878','#7a86c8'];
 const PT_VIEWS=[
   {id:'1',label:'日前电价',price:true,defs:[['1','实际'],['3','预测']]},
   {id:'2',label:'实时电价',price:true,defs:[['2','实际'],['4','预测']]},
