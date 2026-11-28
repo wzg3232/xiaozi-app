@@ -177,7 +177,8 @@ var __ASSET_URL__=new URL("./app-bundled.js",document.baseURI).href;
       const X = (i) => xCount > 1 ? i / (xCount - 1) * width : width / 2;
       const Y = (value) => height - (value - min) / range * height;
       const grid = [0, 0.5, 1].map((f) => `<line x1="0" y1="${height * f}" x2="${width}" y2="${height * f}" stroke="#eee7f2" stroke-dasharray="3 5"/><text x="-7" y="${height * f + 3}" text-anchor="end">${esc(display(max - (max - min) * f))}</text>`).join("");
-      const colorOf = (day2) => PT_COLORS[dates.indexOf(day2.date) % PT_COLORS.length];
+      const allDates = Array.isArray(multiDay.allDates) && multiDay.allDates.length ? multiDay.allDates : dates;
+      const colorOf = (day2) => PT_COLORS[Math.max(0, allDates.indexOf(day2.date)) % PT_COLORS.length];
       const markStep = Math.max(1, Math.floor(xCount / 12));
       const lines = defs.flatMap((d) => d.days.map((day2) => {
         const dash = d.index > 0 ? ' stroke-dasharray="6 4"' : "";
@@ -200,7 +201,8 @@ var __ASSET_URL__=new URL("./app-bundled.js",document.baseURI).href;
       const ylab = v.price ? "\u4EF7\u683C \xA5/MWh" : esc((defs[0].label || v.label) + "\uFF08" + (defs[0].unit || "\u2014") + "\uFF09");
       return `<div class="pt-panel" data-pt="${v.id}"><div class="pt-ylab">${ylab}</div><div class="pt-legend">${legend}</div><svg class="enterprise-line-chart" viewBox="0 0 650 210" role="img" aria-label="${esc(v.label)}\u5404\u65E5\u5B9E\u9645\u4E0E\u9884\u6D4B\u66F2\u7EBF"><g transform="translate(35,12)">${grid}${lines}${xAxis}</g></svg>` + empty + `<div class="pt-table-scroll"><table><thead>${head}</thead><tbody>${body}</tbody></table></div></div>`;
     }).join("");
-    return `<section class="enterprise-subsection pt-section"><div class="enterprise-subsection-title"><h3>\u7535\u4EF7\u66F2\u7EBF\uFF08\u9884\u6D4B/\u5B9E\u9645\uFF09</h3><span>${esc(multiDay.province || "")} \xB7 ${dates.length} \u65E5 \xB7 \u771F\u5B9E\u6570\u636E</span></div><p class="chart-note">\u7535\u4EF7\u89C6\u56FE\u628A\u5B9E\u9645\u4E0E\u9884\u6D4B\u53E0\u5728\u540C\u4E00\u5F20\u56FE\uFF08\u5B9E\u7EBF=\u5B9E\u9645\uFF0C\u865A\u7EBF=\u9884\u6D4B\uFF0C\u6309\u65E5\u671F\u5206\u8272\uFF09\uFF1B\u8D1F\u8377\u4E0E\u65B0\u80FD\u6E90\u51FA\u529B\u5355\u72EC\u67E5\u770B\uFF0C\u7CBE\u786E\u503C\u89C1\u4E0B\u8868\u3002</p>` + inputs + `<div class="pt-tabs">${tabLabels}</div>${panels}</section>`;
+    const clipNote = multiDay.clipped ? `<p class="chart-note">\u56FE\u4E0A\u663E\u793A\u6700\u8FD1 ${dates.length} \u5929\uFF08\u5171 ${multiDay.totalAvailable || dates.length} \u5929\u6709\u6570\u636E\uFF09\uFF1B\u5B8C\u6574\u6570\u636E\u53EF\u6309\u65E5\u671F\u67E5\u8BE2\u3002</p>` : "";
+    return `<section class="enterprise-subsection pt-section"><div class="enterprise-subsection-title"><h3>\u7535\u4EF7\u66F2\u7EBF\uFF08\u9884\u6D4B/\u5B9E\u9645\uFF09</h3><span>${esc(multiDay.province || "")} \xB7 ${dates.length} \u65E5 \xB7 \u771F\u5B9E\u6570\u636E</span></div><p class="chart-note">\u7535\u4EF7\u89C6\u56FE\u628A\u5B9E\u9645\u4E0E\u9884\u6D4B\u53E0\u5728\u540C\u4E00\u5F20\u56FE\uFF08\u5B9E\u7EBF=\u5B9E\u9645\uFF0C\u865A\u7EBF=\u9884\u6D4B\uFF0C\u6309\u65E5\u671F\u5206\u8272\uFF09\uFF1B\u8D1F\u8377\u4E0E\u65B0\u80FD\u6E90\u51FA\u529B\u5355\u72EC\u67E5\u770B\uFF0C\u7CBE\u786E\u503C\u89C1\u4E0B\u8868\u3002</p>` + clipNote + inputs + `<div class="pt-tabs">${tabLabels}</div>${panels}</section>`;
   }
   function prices(data) {
     const byType = data.seriesByType, meta = data.dataTypeMeta || {}, multiDay = data.multiDay;
