@@ -54,24 +54,44 @@ function hourlyTable(rows,columns){
 function energy(data){
   return metrics(data.metrics)+chart(data.series,[{key:'loadKw',label:'用能负荷',color:'#9460b0'},{key:'pvKw',label:'光伏出力',color:'#73b9ab'},{key:'storageKw',label:'储能功率',color:'#b5a3d9'}],data.units?.power||'kW','日内功率曲线')+hourlyTable(data.series,[{key:'hour',label:'时刻'},{key:'loadKw',label:'负荷 kW'},{key:'pvKw',label:'光伏 kW'},{key:'storageKw',label:'储能 kW'}])+(Array.isArray(data.devices)?`<section class="data-devices"><div class="data-section-title"><h3>设备状态</h3></div>${data.devices.map(device=>`<div><span>${esc(device.name)}</span><b>${esc(device.status)}</b></div>`).join('')}</section>`:'');
 }
+const UG_COLORS={'1':'#9460b0','2':'#3f8fd0','3':'#5aa878','4':'#d98a3d','5':'#c06fa8','6':'#7a86c8'};
+// 6 类数据单位不同，按各自量程归一化到 0..1 后叠加到一张图；真实值保留在数据表。
+function unifiedTypeChart(byType,meta){
+  const order=['1','2','3','4','5','6'];
+  const defs=order.map(dt=>{
+    const rows=Array.isArray(byType[dt])?byType[dt]:[];
+    const m=meta[dt]||{};
+    const vals=rows.map(row=>number(row.value)).filter(v=>v!==null);
+    const mn=vals.length?Math.min(...vals):0,mx=vals.length?Math.max(...vals):1;
+    return {dt,label:m.label||('数据类型 '+dt),unit:m.unit||'',rows,mn,mx,desc:m.desc||''};
+  });
+  const xCount=Math.max(1,...defs.map(d=>d.rows.length));
+  const width=600,height=170;
+  const X=index=>xCount>1?index/(xCount-1)*width:width/2;
+  const Y=value=>height-(value*height);
+  const legend=defs.map(d=>`<span class="ug-ug-item${d.rows.length?'':' ug-empty'}" data-datatype="${esc(d.dt)}"><i style="background:${UG_COLORS[d.dt]}"></i>${esc(d.label)}${d.rows.length?'':' · 无数据'}</span>`).join('');
+  const grid=[0,.25,.5,.75,1].map(fraction=>`<line x1="0" y1="${height*fraction}" x2="${width}" y2="${height*fraction}" stroke="#eee7f2" stroke-dasharray="3 5"/>`).join('');
+  const lines=defs.map(d=>{
+    if(!d.rows.length)return '';
+    const points=d.rows.map((row,index)=>{const v=number(row.value);return v===null?null:X(index).toFixed(2)+','+Y((v-d.mn)/((d.mx-d.mn)||1)).toFixed(2);}).filter(Boolean).join(' ');
+    return `<polyline points="${points}" fill="none" stroke="${UG_COLORS[d.dt]}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>`;
+  }).join('');
+  const xLabels=defs.find(d=>d.rows.length)?.rows.map(row=>String(row.hour??''))||[];
+  const xAxis=xLabels.map((label,index)=>index===0||index===xLabels.length-1||index%Math.max(1,Math.floor(xLabels.length/6))===0?`<text x="${X(index)}" y="${height+25}" text-anchor="middle">${esc(label)}</text>`:'').join('');
+  const head=`<tr><th>数据名称</th>${xLabels.map(label=>`<th>${esc(label)}</th>`).join('')}</tr>`;
+  const body=defs.map(d=>`<tr><th><i style="background:${UG_COLORS[d.dt]}"></i>${esc(d.label)}（${esc(d.unit||'—')}）</th>${Array.from({length:xCount},(_,index)=>`<td>${d.rows[index]?esc(display(d.rows[index].value)):'—'}</td>`).join('')}</tr>`).join('');
+  const empties=defs.filter(d=>!d.rows.length).map(d=>`<p class="enterprise-real-notice">${esc(d.label)}：平台接口当前返回空，不补造数据。</p>`).join('');
+  return `<div class="ug-section"><div class="ug-legend">${legend}</div>`
+    +`<svg class="enterprise-line-chart ug-chart" viewBox="0 0 650 210" role="img" aria-label="六类数据归一化叠加走势图"><g transform="translate(35,12)">${grid}${lines}${xAxis}</g></svg>`
+    +`<p class="ug-note">6 类数据单位不同（电价 元/MWh、负荷与新能源 MW），曲线按各自量程归一化后叠加，仅对比走势；精确数值见下表。</p>`
+    +`<div class="ug-table-scroll"><table><thead>${head}</thead><tbody>${body}</tbody></table></div>${empties}</div>`;
+}
 function prices(data){
   const main=metrics(data.metrics)+chart(data.series,[{key:'predicted',label:'实际日前电价',color:'#9460b0'},{key:'actual',label:'前一日价格',color:'#9db3d3'}],data.unit||'元/MWh','实际日前电价曲线')+`<p class="data-source-dates">${data.forecastDate?'数据日期：'+esc(data.forecastDate):''}${data.historyDate?' · 对照日期：'+esc(data.historyDate):''}${data.province?' · 省份：'+esc(data.province):''}</p>`+hourlyTable(data.series,[{key:'hour',label:'时刻'},{key:'predicted',label:'日前电价'},{key:'actual',label:'前一日'}]);
-  // 出清电价预测接口：逐类型真实曲线，平台无数据的类型明确标注。
   const byType=data.seriesByType,meta=data.dataTypeMeta||{};
   let typeSection='';
   if(byType&&typeof byType==='object'){
-    const order=['1','2','3','4','5','6'];
-    const panels=order.filter(dt=>Array.isArray(byType[dt])).map(dt=>{
-      const m=meta[dt]||{},rows=byType[dt];
-      const label=m.label||('数据类型 '+dt);
-      const unit=m.unit||'元/MWh';
-      const desc=m.desc||'';
-      if(!rows.length)return `<details class="data-hourly" data-datatype="${esc(dt)}"><summary>${esc(label)} — 平台暂无数据</summary><p class="enterprise-real-notice">该类型平台接口当前返回空，不补造数据。</p></details>`;
-      const c=chart(rows,[{key:'value',label:label,color:'#9460b0'}],unit,label+`曲线`);
-      const tbl=hourlyTable(rows,[{key:'hour',label:'时刻'},{key:'value',label:label+' '+unit}]);
-      return `<details class="data-hourly" data-datatype="${esc(dt)}"><summary>${esc(label)} · ${rows.length} 点 · ${esc(unit)}</summary>${c}${tbl}${desc?`<p class="enterprise-real-notice">${esc(desc)}</p>`:''}</details>`;
-    }).join('');
-    if(panels)typeSection=`<section class="enterprise-subsection"><div class="enterprise-subsection-title"><h3>出清电价预测 · 数据类型</h3><span>共 6 类 · 真实数据</span></div>${panels}</section>`;
+    typeSection=`<section class="enterprise-subsection"><div class="enterprise-subsection-title"><h3>出清电价预测 · 数据类型</h3><span>共 6 类 · 真实数据</span></div>${unifiedTypeChart(byType,meta)}</section>`;
   }
   return main+typeSection;
 }

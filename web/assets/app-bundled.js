@@ -152,23 +152,43 @@ var __ASSET_URL__=new URL("./app-bundled.js",document.baseURI).href;
   function energy(data) {
     return metrics(data.metrics) + chart(data.series, [{ key: "loadKw", label: "\u7528\u80FD\u8D1F\u8377", color: "#9460b0" }, { key: "pvKw", label: "\u5149\u4F0F\u51FA\u529B", color: "#73b9ab" }, { key: "storageKw", label: "\u50A8\u80FD\u529F\u7387", color: "#b5a3d9" }], data.units?.power || "kW", "\u65E5\u5185\u529F\u7387\u66F2\u7EBF") + hourlyTable(data.series, [{ key: "hour", label: "\u65F6\u523B" }, { key: "loadKw", label: "\u8D1F\u8377 kW" }, { key: "pvKw", label: "\u5149\u4F0F kW" }, { key: "storageKw", label: "\u50A8\u80FD kW" }]) + (Array.isArray(data.devices) ? `<section class="data-devices"><div class="data-section-title"><h3>\u8BBE\u5907\u72B6\u6001</h3></div>${data.devices.map((device) => `<div><span>${esc(device.name)}</span><b>${esc(device.status)}</b></div>`).join("")}</section>` : "");
   }
+  var UG_COLORS = { "1": "#9460b0", "2": "#3f8fd0", "3": "#5aa878", "4": "#d98a3d", "5": "#c06fa8", "6": "#7a86c8" };
+  function unifiedTypeChart(byType, meta) {
+    const order = ["1", "2", "3", "4", "5", "6"];
+    const defs = order.map((dt) => {
+      const rows = Array.isArray(byType[dt]) ? byType[dt] : [];
+      const m = meta[dt] || {};
+      const vals = rows.map((row) => number(row.value)).filter((v) => v !== null);
+      const mn = vals.length ? Math.min(...vals) : 0, mx = vals.length ? Math.max(...vals) : 1;
+      return { dt, label: m.label || "\u6570\u636E\u7C7B\u578B " + dt, unit: m.unit || "", rows, mn, mx, desc: m.desc || "" };
+    });
+    const xCount = Math.max(1, ...defs.map((d) => d.rows.length));
+    const width = 600, height = 170;
+    const X = (index) => xCount > 1 ? index / (xCount - 1) * width : width / 2;
+    const Y = (value) => height - value * height;
+    const legend = defs.map((d) => `<span class="ug-ug-item${d.rows.length ? "" : " ug-empty"}" data-datatype="${esc(d.dt)}"><i style="background:${UG_COLORS[d.dt]}"></i>${esc(d.label)}${d.rows.length ? "" : " \xB7 \u65E0\u6570\u636E"}</span>`).join("");
+    const grid = [0, 0.25, 0.5, 0.75, 1].map((fraction) => `<line x1="0" y1="${height * fraction}" x2="${width}" y2="${height * fraction}" stroke="#eee7f2" stroke-dasharray="3 5"/>`).join("");
+    const lines = defs.map((d) => {
+      if (!d.rows.length) return "";
+      const points = d.rows.map((row, index) => {
+        const v = number(row.value);
+        return v === null ? null : X(index).toFixed(2) + "," + Y((v - d.mn) / (d.mx - d.mn || 1)).toFixed(2);
+      }).filter(Boolean).join(" ");
+      return `<polyline points="${points}" fill="none" stroke="${UG_COLORS[d.dt]}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>`;
+    }).join("");
+    const xLabels = defs.find((d) => d.rows.length)?.rows.map((row) => String(row.hour ?? "")) || [];
+    const xAxis = xLabels.map((label, index) => index === 0 || index === xLabels.length - 1 || index % Math.max(1, Math.floor(xLabels.length / 6)) === 0 ? `<text x="${X(index)}" y="${height + 25}" text-anchor="middle">${esc(label)}</text>` : "").join("");
+    const head = `<tr><th>\u6570\u636E\u540D\u79F0</th>${xLabels.map((label) => `<th>${esc(label)}</th>`).join("")}</tr>`;
+    const body = defs.map((d) => `<tr><th><i style="background:${UG_COLORS[d.dt]}"></i>${esc(d.label)}\uFF08${esc(d.unit || "\u2014")}\uFF09</th>${Array.from({ length: xCount }, (_, index) => `<td>${d.rows[index] ? esc(display(d.rows[index].value)) : "\u2014"}</td>`).join("")}</tr>`).join("");
+    const empties = defs.filter((d) => !d.rows.length).map((d) => `<p class="enterprise-real-notice">${esc(d.label)}\uFF1A\u5E73\u53F0\u63A5\u53E3\u5F53\u524D\u8FD4\u56DE\u7A7A\uFF0C\u4E0D\u8865\u9020\u6570\u636E\u3002</p>`).join("");
+    return `<div class="ug-section"><div class="ug-legend">${legend}</div><svg class="enterprise-line-chart ug-chart" viewBox="0 0 650 210" role="img" aria-label="\u516D\u7C7B\u6570\u636E\u5F52\u4E00\u5316\u53E0\u52A0\u8D70\u52BF\u56FE"><g transform="translate(35,12)">${grid}${lines}${xAxis}</g></svg><p class="ug-note">6 \u7C7B\u6570\u636E\u5355\u4F4D\u4E0D\u540C\uFF08\u7535\u4EF7 \u5143/MWh\u3001\u8D1F\u8377\u4E0E\u65B0\u80FD\u6E90 MW\uFF09\uFF0C\u66F2\u7EBF\u6309\u5404\u81EA\u91CF\u7A0B\u5F52\u4E00\u5316\u540E\u53E0\u52A0\uFF0C\u4EC5\u5BF9\u6BD4\u8D70\u52BF\uFF1B\u7CBE\u786E\u6570\u503C\u89C1\u4E0B\u8868\u3002</p><div class="ug-table-scroll"><table><thead>${head}</thead><tbody>${body}</tbody></table></div>${empties}</div>`;
+  }
   function prices(data) {
     const main = metrics(data.metrics) + chart(data.series, [{ key: "predicted", label: "\u5B9E\u9645\u65E5\u524D\u7535\u4EF7", color: "#9460b0" }, { key: "actual", label: "\u524D\u4E00\u65E5\u4EF7\u683C", color: "#9db3d3" }], data.unit || "\u5143/MWh", "\u5B9E\u9645\u65E5\u524D\u7535\u4EF7\u66F2\u7EBF") + `<p class="data-source-dates">${data.forecastDate ? "\u6570\u636E\u65E5\u671F\uFF1A" + esc(data.forecastDate) : ""}${data.historyDate ? " \xB7 \u5BF9\u7167\u65E5\u671F\uFF1A" + esc(data.historyDate) : ""}${data.province ? " \xB7 \u7701\u4EFD\uFF1A" + esc(data.province) : ""}</p>` + hourlyTable(data.series, [{ key: "hour", label: "\u65F6\u523B" }, { key: "predicted", label: "\u65E5\u524D\u7535\u4EF7" }, { key: "actual", label: "\u524D\u4E00\u65E5" }]);
     const byType = data.seriesByType, meta = data.dataTypeMeta || {};
     let typeSection = "";
     if (byType && typeof byType === "object") {
-      const order = ["1", "2", "3", "4", "5", "6"];
-      const panels = order.filter((dt) => Array.isArray(byType[dt])).map((dt) => {
-        const m = meta[dt] || {}, rows = byType[dt];
-        const label = m.label || "\u6570\u636E\u7C7B\u578B " + dt;
-        const unit = m.unit || "\u5143/MWh";
-        const desc = m.desc || "";
-        if (!rows.length) return `<details class="data-hourly" data-datatype="${esc(dt)}"><summary>${esc(label)} \u2014 \u5E73\u53F0\u6682\u65E0\u6570\u636E</summary><p class="enterprise-real-notice">\u8BE5\u7C7B\u578B\u5E73\u53F0\u63A5\u53E3\u5F53\u524D\u8FD4\u56DE\u7A7A\uFF0C\u4E0D\u8865\u9020\u6570\u636E\u3002</p></details>`;
-        const c = chart(rows, [{ key: "value", label, color: "#9460b0" }], unit, label + `\u66F2\u7EBF`);
-        const tbl = hourlyTable(rows, [{ key: "hour", label: "\u65F6\u523B" }, { key: "value", label: label + " " + unit }]);
-        return `<details class="data-hourly" data-datatype="${esc(dt)}"><summary>${esc(label)} \xB7 ${rows.length} \u70B9 \xB7 ${esc(unit)}</summary>${c}${tbl}${desc ? `<p class="enterprise-real-notice">${esc(desc)}</p>` : ""}</details>`;
-      }).join("");
-      if (panels) typeSection = `<section class="enterprise-subsection"><div class="enterprise-subsection-title"><h3>\u51FA\u6E05\u7535\u4EF7\u9884\u6D4B \xB7 \u6570\u636E\u7C7B\u578B</h3><span>\u5171 6 \u7C7B \xB7 \u771F\u5B9E\u6570\u636E</span></div>${panels}</section>`;
+      typeSection = `<section class="enterprise-subsection"><div class="enterprise-subsection-title"><h3>\u51FA\u6E05\u7535\u4EF7\u9884\u6D4B \xB7 \u6570\u636E\u7C7B\u578B</h3><span>\u5171 6 \u7C7B \xB7 \u771F\u5B9E\u6570\u636E</span></div>${unifiedTypeChart(byType, meta)}</section>`;
     }
     return main + typeSection;
   }
