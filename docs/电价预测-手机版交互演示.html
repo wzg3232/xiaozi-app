@@ -78,10 +78,11 @@ th{color:#806a8b;font-weight:600;background:#faf6fc;position:sticky;top:0}
 .dd-ym select{flex:1;min-width:0;padding:5px 6px;border:1px solid #e2d6ec;border-radius:6px;background:#fff;color:#6b2b7d;font-size:10px;font-family:inherit;outline:none}
 .dd-ym select:focus{border-color:#b98fd0}
 .dd-empty{padding:9px 6px;color:#9b879f;font-size:10px;line-height:1.5;text-align:center}
-.dd-list{max-height:200px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:rgba(160,130,180,.35) transparent;-webkit-overflow-scrolling:touch}
-.dd-list::-webkit-scrollbar{width:3px}
+.dd-list{max-height:200px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:rgba(160,130,180,.18) transparent;-webkit-overflow-scrolling:touch}
+.dd-list::-webkit-scrollbar{width:2px}
 .dd-list::-webkit-scrollbar-track{background:transparent}
-.dd-list::-webkit-scrollbar-thumb{background:rgba(160,130,180,.35);border-radius:3px}
+.dd-list::-webkit-scrollbar-thumb{background:rgba(160,130,180,.18);border-radius:2px;margin:8px 0}
+.dd-list::-webkit-scrollbar-thumb:hover{background:rgba(160,130,180,.32)}
 .dd-item{display:flex;align-items:center;gap:7px;padding:6px 7px;border-radius:6px;cursor:pointer;font-size:10px;color:#6b5a76}
 .dd-item:hover{background:#faf6fc}
 .dd-item.on{background:#f3e8fa;color:#6b2b7d;font-weight:600}
@@ -156,16 +157,16 @@ th{color:#806a8b;font-weight:600;background:#faf6fc;position:sticky;top:0}
 .pt-win{display:inline-flex;align-items:center;gap:4px;font-size:8px;color:#9a8aa4}
 .pt-win select{border:1px solid #e2d6ec;background:#fff;color:#7b238c;border-radius:5px;padding:2px 4px;font-size:8px;font-family:inherit;cursor:pointer;outline:none}
 .pt-chart-hd .pt-full{border:1px solid #e2d6ec;background:#fff;color:#7b238c;border-radius:6px;padding:2px 8px;font-size:8px;cursor:pointer;font-family:inherit}
-.pt-legend{display:flex;flex-wrap:nowrap;gap:4px 12px;justify-content:flex-start;margin:1px 0 3px;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;scrollbar-color:rgba(160,130,180,.35) transparent;padding-bottom:7px}
-.pt-legend::-webkit-scrollbar{height:3px}
+.pt-legend{display:flex;flex-wrap:nowrap;gap:4px 12px;justify-content:flex-start;margin:1px 0 3px;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;scrollbar-color:rgba(160,130,180,.18) transparent;padding-bottom:7px}
+.pt-legend::-webkit-scrollbar{height:2px}
 .pt-legend::-webkit-scrollbar-track{background:transparent}
-.pt-legend::-webkit-scrollbar-thumb{background:rgba(160,130,180,.35);border-radius:3px}
-.pt-legend::-webkit-scrollbar-thumb:hover{background:rgba(160,130,180,.55)}
+.pt-legend::-webkit-scrollbar-thumb{background:rgba(160,130,180,.18);border-radius:2px;margin:0 10px}
+.pt-legend::-webkit-scrollbar-thumb:hover{background:rgba(160,130,180,.32)}
 .pt-lg-group{display:flex;flex-direction:column;align-items:flex-start;gap:1px;flex:none}
 .pt-lg-date{font-size:8px;color:#9a8aa4;font-weight:600;padding-left:1px;cursor:pointer;user-select:none}
 .pt-lg-date:hover{color:#7b238c}
 .pt-lg-group.off .pt-lg-date{opacity:.35;text-decoration:line-through}
-.pt-legend .pt-lg{display:inline-flex;align-items:center;gap:3px;font-size:8px;color:#6b5a76;cursor:pointer;user-select:none}
+.pt-legend .pt-lg{display:inline-flex;align-items:center;gap:3px;font-size:8px;color:#6b5a76;cursor:default;user-select:none}
 .pt-legend .pt-lg.off{opacity:.35;text-decoration:line-through}
 .pt-legend .pt-lg i{width:14px;height:0;border-top:2px solid;border-radius:2px;display:inline-block;position:relative}
 .pt-legend .pt-lg i::after{content:'';position:absolute;left:5px;top:-3px;width:5px;height:5px;border:1.5px solid currentColor;border-radius:50%;background:#fff}
@@ -540,7 +541,7 @@ function renderPlatform(host,prov,dates,curView,state){
   const drawChart=()=>lineChart(host.querySelector('#ptChart'),series,{zero:true,xCount:xCount,axisHours:axis,xStep:Math.max(1,Math.round(win/6))});
   drawChart();
 
-  // 图例显隐：点日期整组切换（再点一次恢复），点单条实际/预测仍可单独切换
+  // 图例显隐：只保留「点日期整组切换」，实际/预测小项仅作线型说明、不再可点
   function syncLegend(){
     host.querySelectorAll('.pt-lg-group').forEach(g=>{
       const d=g.dataset.date;
@@ -556,14 +557,6 @@ function renderPlatform(host,prov,dates,curView,state){
   host.querySelectorAll('.pt-lg-date').forEach(el=>{
     const d=el.dataset.date;
     el.onclick=()=>{state.dateOff[d]=!state.dateOff[d];syncLegend()};
-  });
-  host.querySelectorAll('.pt-legend .pt-lg').forEach(el=>{
-    const x=daySeries.find(item=>item.key===el.dataset.key);
-    if(!x||!x.rows.length)return;
-    el.onclick=()=>{
-      if(state.dateOff[x.date]){state.dateOff[x.date]=false;syncLegend();return}  // 整组隐藏时，点单条先恢复这一天
-      state.vis[x.key]=!visible(x);syncLegend();
-    };
   });
 
   // 悬停十字线：各日同一时刻真实值
