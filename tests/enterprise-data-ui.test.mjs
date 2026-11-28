@@ -41,17 +41,30 @@ test('real price view renders platform-style type tabs with per-day multi-day cu
   }};
   const html=renderBusinessData(result,{moduleId:'prices',mode:'real'});
   assert.match(html,/380\.74/);
-  // 平台式排版：电价曲线标题、6 个类型 radio+标签、6 个类型面板。
+  // 四组视图：日前电价/实时电价/负荷/新能源出力；6 类 data-pt 面板不再平铺。
   assert.match(html,/电价曲线（预测\/实际）/);assert.match(html,/3 日 · 真实数据/);
-  for(const dt of ['1','2','3','4','5','6']){
-    assert.match(html,new RegExp('id="pt-t'+dt+'"'));
-    assert.match(html,new RegExp('data-pt="'+dt+'"'));
+  for(const v of ['1','2','3','4']){
+    assert.match(html,new RegExp('id="pt-v'+v+'"'));
+    assert.match(html,new RegExp('data-pt="'+v+'"'));
   }
-  assert.match(html,/pt-tabs/);assert.match(html,/pt-table-scroll/);
-  assert.match(html,/pt-t1" checked/,'默认选中实际日前电价');
-  assert.match(html,/11-24日 实际日前电价/,'图例按日期分色');
-  // 数据表：行=日期（3 行）+ 表头 1 行，每个面板一张表。
-  assert.match(html,/<tr><th>11-24<\/th><th>实际日前电价<\/th>/);
+  assert.doesNotMatch(html,/id="pt-t[1-6]"/,'不再按 dataType 平铺 6 个类型');
+  assert.match(html,/pt-v1" checked/,'默认展开日前电价视图');
+  assert.match(html,/日前电价<\/label>/);assert.match(html,/实时电价<\/label>/);
+  assert.match(html,/负荷<\/label>/);assert.match(html,/新能源出力<\/label>/);
+  assert.match(html,/实线=实际，虚线=预测/);
+  // 日前电价面板：同一张图里 11-24 日实际(实线)与预测(虚线)同日叠加。
+  const dayPanel=html.slice(html.indexOf('data-pt="1"'),html.indexOf('data-pt="2"'));
+  assert.match(dayPanel,/11-24日 实际/);assert.match(dayPanel,/11-24日 预测/);
+  assert.match(dayPanel,/stroke-dasharray="6 4"/,'预测曲线为虚线');
+  assert.match(dayPanel,/价格 ¥\/MWh/);
+  // 数据表：行=日期，列=时刻；同日两行分别为实际/预测。
+  assert.match(dayPanel,/<tr><th>11-24<\/th><th>实际<\/th>/);
+  assert.match(dayPanel,/<tr><th>11-24<\/th><th>预测<\/th>/);
+  // 负荷/新能源视图单独成图，单位 MW。
+  const loadPanel=html.slice(html.indexOf('data-pt="3"'),html.indexOf('data-pt="4"'));
+  assert.match(loadPanel,/负荷（MW）/);assert.match(loadPanel,/11-24日 负荷/);
+  const renewPanel=html.slice(html.indexOf('data-pt="4"'));
+  assert.match(renewPanel,/新能源出力（MW）/);
   assert.doesNotMatch(html,/实际日前电价曲线/);
   assert.doesNotMatch(html,/归一化后叠加/);
   assert.doesNotMatch(html,/data-load-section/);

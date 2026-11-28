@@ -153,31 +153,48 @@ var __ASSET_URL__=new URL("./app-bundled.js",document.baseURI).href;
     return metrics(data.metrics) + chart(data.series, [{ key: "loadKw", label: "\u7528\u80FD\u8D1F\u8377", color: "#9460b0" }, { key: "pvKw", label: "\u5149\u4F0F\u51FA\u529B", color: "#73b9ab" }, { key: "storageKw", label: "\u50A8\u80FD\u529F\u7387", color: "#b5a3d9" }], data.units?.power || "kW", "\u65E5\u5185\u529F\u7387\u66F2\u7EBF") + hourlyTable(data.series, [{ key: "hour", label: "\u65F6\u523B" }, { key: "loadKw", label: "\u8D1F\u8377 kW" }, { key: "pvKw", label: "\u5149\u4F0F kW" }, { key: "storageKw", label: "\u50A8\u80FD kW" }]) + (Array.isArray(data.devices) ? `<section class="data-devices"><div class="data-section-title"><h3>\u8BBE\u5907\u72B6\u6001</h3></div>${data.devices.map((device) => `<div><span>${esc(device.name)}</span><b>${esc(device.status)}</b></div>`).join("")}</section>` : "");
   }
   var PT_COLORS = ["#19a5a5", "#9b7fd4", "#3f8fd0", "#d98a3d", "#5aa878", "#7a86c8"];
+  var PT_VIEWS = [
+    { id: "1", label: "\u65E5\u524D\u7535\u4EF7", price: true, defs: [["1", "\u5B9E\u9645"], ["3", "\u9884\u6D4B"]] },
+    { id: "2", label: "\u5B9E\u65F6\u7535\u4EF7", price: true, defs: [["2", "\u5B9E\u9645"], ["4", "\u9884\u6D4B"]] },
+    { id: "3", label: "\u8D1F\u8377", defs: [["5", "\u8D1F\u8377"]] },
+    { id: "4", label: "\u65B0\u80FD\u6E90\u51FA\u529B", defs: [["6", "\u65B0\u80FD\u6E90\u51FA\u529B"]] }
+  ];
   function platformPriceChart(multiDay) {
-    const order = ["1", "2", "3", "4", "5", "6"], meta = multiDay.meta || {}, dates = multiDay.dates || [];
-    const inputs = order.map((dt, i) => `<input type="radio" name="pt-type" id="pt-t${dt}" ${i === 0 ? "checked" : ""}>`).join("");
-    const tabLabels = order.map((dt) => `<label for="pt-t${dt}" class="pt-tab">${esc((meta[dt] || {}).label || "\u7C7B\u578B " + dt)}</label>`).join("");
-    const panels = order.map((dt) => {
-      const m = meta[dt] || {}, label = m.label || "\u7C7B\u578B " + dt, unit = m.unit || "";
-      const days = multiDay.byType && multiDay.byType[dt] || [];
-      const withData = days.filter((d) => Array.isArray(d.rows) && d.rows.length);
+    const meta = multiDay.meta || {}, dates = multiDay.dates || [], views = PT_VIEWS;
+    const inputs = views.map((v, i) => `<input type="radio" name="pt-type" id="pt-v${v.id}" ${i === 0 ? "checked" : ""}>`).join("");
+    const tabLabels = views.map((v) => `<label for="pt-v${v.id}" class="pt-tab">${esc(v.label)}</label>`).join("");
+    const panels = views.map((v) => {
+      const defs = v.defs.map(([dt, short], index) => {
+        const m = meta[dt] || {}, days = ((multiDay.byType || {})[dt] || []).filter((d) => Array.isArray(d.rows) && d.rows.length);
+        return { dt, short, index, label: m.label || short, unit: m.unit || "", days };
+      });
+      const withData = defs.flatMap((d) => d.days);
       const xCount = Math.max(1, ...withData.map((d) => d.rows.length));
       const xLabels = withData[0] ? withData[0].rows.map((r) => String(r.hour ?? "")) : [];
       const width = 600, height = 170;
-      const vals = withData.flatMap((d) => d.rows.map((r) => number(r.value))).filter((v) => v !== null);
+      const vals = withData.flatMap((d) => d.rows.map((r) => number(r.value))).filter((value) => value !== null);
       const min = vals.length ? Math.min(0, ...vals) : 0, max = vals.length ? Math.max(1, ...vals) : 1, range = max - min || 1;
       const X = (i) => xCount > 1 ? i / (xCount - 1) * width : width / 2;
-      const Y = (v) => height - (v - min) / range * height;
+      const Y = (value) => height - (value - min) / range * height;
       const grid = [0, 0.5, 1].map((f) => `<line x1="0" y1="${height * f}" x2="${width}" y2="${height * f}" stroke="#eee7f2" stroke-dasharray="3 5"/><text x="-7" y="${height * f + 3}" text-anchor="end">${esc(display(max - (max - min) * f))}</text>`).join("");
-      const lines = withData.map((d, di) => `<polyline points="${d.rows.map((r, i) => X(i).toFixed(2) + "," + Y(number(r.value) ?? 0).toFixed(2)).join(" ")}" fill="none" stroke="${PT_COLORS[dates.indexOf(d.date) % PT_COLORS.length]}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>`).join("");
-      const legend = withData.map((d, di) => `<span class="pt-lg"><i style="border-color:${PT_COLORS[dates.indexOf(d.date) % PT_COLORS.length]};color:${PT_COLORS[dates.indexOf(d.date) % PT_COLORS.length]}"></i>${esc(d.date.slice(5))}\u65E5 ${esc(label)}</span>`).join("");
+      const colorOf = (day2) => PT_COLORS[dates.indexOf(day2.date) % PT_COLORS.length];
+      const lines = defs.flatMap((d) => d.days.map((day2) => {
+        const dash = d.index > 0 ? ' stroke-dasharray="6 4"' : "";
+        const points = day2.rows.map((r, i) => X(i).toFixed(2) + "," + Y(number(r.value) ?? 0).toFixed(2)).join(" ");
+        return `<polyline points="${points}" fill="none" stroke="${colorOf(day2)}" stroke-width="2.2"${dash} stroke-linecap="round" stroke-linejoin="round"/>`;
+      })).join("");
+      const legend = defs.flatMap((d) => d.days.map((day2) => `<span class="pt-lg"><i class="${d.index > 0 ? "dash" : ""}" style="border-color:${colorOf(day2)};color:${colorOf(day2)}"></i>${esc(day2.date.slice(5))}\u65E5 ${esc(d.short)}</span>`)).join("");
       const xAxis = xLabels.map((lb, i) => i === 0 || i === xLabels.length - 1 || i % Math.max(1, Math.floor(xLabels.length / 6)) === 0 ? `<text x="${X(i)}" y="${height + 25}" text-anchor="middle">${esc(lb)}</text>` : "").join("");
       const head = `<tr><th>\u65E5\u671F</th><th>\u6570\u636E\u540D\u79F0</th>${xLabels.map((lb) => `<th>${esc(lb)}</th>`).join("")}</tr>`;
-      const body = days.map((d) => `<tr><th>${esc(d.date.slice(5))}</th><th>${esc(label)}</th>${Array.from({ length: xCount }, (_, i) => `<td>${d.rows[i] ? esc(display(d.rows[i].value)) : "\u2014"}</td>`).join("")}</tr>`).join("");
-      const empty = withData.length ? "" : `<p class="enterprise-real-notice">${esc(label)}\uFF1A\u5E73\u53F0\u63A5\u53E3\u5F53\u524D\u8FD4\u56DE\u7A7A\uFF0C\u4E0D\u8865\u9020\u6570\u636E\u3002</p>`;
-      return `<div class="pt-panel" data-pt="${dt}"><div class="pt-ylab">${unit === "\u5143/MWh" ? "\u4EF7\u683C \xA5/MWh" : esc(label + "\uFF08" + (unit || "\u2014") + "\uFF09")}</div><div class="pt-legend">${legend}</div><svg class="enterprise-line-chart" viewBox="0 0 650 210" role="img" aria-label="${esc(label)}\u5404\u65E5\u66F2\u7EBF"><g transform="translate(35,12)">${grid}${lines}${xAxis}</g></svg>` + empty + `<div class="pt-table-scroll"><table><thead>${head}</thead><tbody>${body}</tbody></table></div></div>`;
+      const body = dates.map((date) => defs.map((d) => {
+        const day2 = d.days.find((item) => item.date === date);
+        return `<tr><th>${esc(date.slice(5))}</th><th>${esc(d.short)}</th>${Array.from({ length: xCount }, (_, i) => `<td>${day2 && day2.rows[i] ? esc(display(day2.rows[i].value)) : "\u2014"}</td>`).join("")}</tr>`;
+      }).join("")).join("");
+      const empty = defs.filter((d) => !d.days.length).map((d) => `<p class="enterprise-real-notice">${esc(d.label)}\uFF1A\u5E73\u53F0\u63A5\u53E3\u5F53\u524D\u8FD4\u56DE\u7A7A\uFF0C\u4E0D\u8865\u9020\u6570\u636E\u3002</p>`).join("");
+      const ylab = v.price ? "\u4EF7\u683C \xA5/MWh" : esc((defs[0].label || v.label) + "\uFF08" + (defs[0].unit || "\u2014") + "\uFF09");
+      return `<div class="pt-panel" data-pt="${v.id}"><div class="pt-ylab">${ylab}</div><div class="pt-legend">${legend}</div><svg class="enterprise-line-chart" viewBox="0 0 650 210" role="img" aria-label="${esc(v.label)}\u5404\u65E5\u5B9E\u9645\u4E0E\u9884\u6D4B\u66F2\u7EBF"><g transform="translate(35,12)">${grid}${lines}${xAxis}</g></svg>` + empty + `<div class="pt-table-scroll"><table><thead>${head}</thead><tbody>${body}</tbody></table></div></div>`;
     }).join("");
-    return `<section class="enterprise-subsection pt-section"><div class="enterprise-subsection-title"><h3>\u7535\u4EF7\u66F2\u7EBF\uFF08\u9884\u6D4B/\u5B9E\u9645\uFF09</h3><span>${esc(multiDay.province || "")} \xB7 ${dates.length} \u65E5 \xB7 \u771F\u5B9E\u6570\u636E</span></div><p class="chart-note">\u9009\u6570\u636E\u7C7B\u578B\u67E5\u770B\u8BE5\u7C7B\u578B\u5404\u65E5\u771F\u5B9E\u66F2\u7EBF\uFF1B\u540C\u4E00 Y \u8F74\u53EF\u76F4\u63A5\u6BD4\u8F83\uFF0C\u7CBE\u786E\u503C\u89C1\u4E0B\u8868\u3002</p>` + inputs + `<div class="pt-tabs">${tabLabels}</div>${panels}</section>`;
+    return `<section class="enterprise-subsection pt-section"><div class="enterprise-subsection-title"><h3>\u7535\u4EF7\u66F2\u7EBF\uFF08\u9884\u6D4B/\u5B9E\u9645\uFF09</h3><span>${esc(multiDay.province || "")} \xB7 ${dates.length} \u65E5 \xB7 \u771F\u5B9E\u6570\u636E</span></div><p class="chart-note">\u7535\u4EF7\u89C6\u56FE\u628A\u5B9E\u9645\u4E0E\u9884\u6D4B\u53E0\u5728\u540C\u4E00\u5F20\u56FE\uFF08\u5B9E\u7EBF=\u5B9E\u9645\uFF0C\u865A\u7EBF=\u9884\u6D4B\uFF0C\u6309\u65E5\u671F\u5206\u8272\uFF09\uFF1B\u8D1F\u8377\u4E0E\u65B0\u80FD\u6E90\u51FA\u529B\u5355\u72EC\u67E5\u770B\uFF0C\u7CBE\u786E\u503C\u89C1\u4E0B\u8868\u3002</p>` + inputs + `<div class="pt-tabs">${tabLabels}</div>${panels}</section>`;
   }
   function prices(data) {
     const byType = data.seriesByType, meta = data.dataTypeMeta || {}, multiDay = data.multiDay;
