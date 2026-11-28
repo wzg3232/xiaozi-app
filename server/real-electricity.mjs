@@ -20,8 +20,8 @@ const meta=Object.freeze({
   disclaimer:'数据为平台真实接口快照，仅供查看分析，不构成交易或调度依据'
 });
 
-// 默认展示的省份/日期，与快照一致。
-const DEFAULT_PROV='320000', DEFAULT_DATE='2026-11-26';
+// 默认展示河北 11-24：该日六类数据齐全，首屏即可看到「实际 vs 预测」对比，与演示页一致。
+const DEFAULT_PROV='130000', DEFAULT_DATE='2026-11-24';
 
 // 从查询串里解析省份与日期。支持“江苏 2026-11-24”“2026-11-24”“河北省”“320000”等写法。
 function parseQuery(q,bundle){
@@ -48,9 +48,17 @@ function shapeFromBundle(bundle,prov,date){
   const series=dt1.map((p,i)=>({hour:p.t,predicted:p.v,actual:dt2[i]?dt2[i].v:null}));
   const avg=arr=>{if(!arr.length)return null;return Math.round(arr.reduce((a,b)=>a+b.v,0)/arr.length*100)/100;};
   const dayAvg=avg(dt1),realAvg=avg(dt2);
+  // 6 项核心指标全部来自该省该日的真实参数快照（queryPriceAndParamsByDate），
+  // 默认与显式查询走同一来源，避免「一查询指标就变少」与省份/日期错配。
+  const params=rec.params||{},weather=params.weather||{},energy=params.energy||{};
+  const num=value=>{const n=Number(value);return Number.isFinite(n)?n:null;};
   const metrics=[
-    ...(dayAvg!==null?[{label:'日前均价',value:dayAvg,unit:'元/MWh',hint:'真实接口 · 实际日前电价均值'}]:[]),
-    ...(realAvg!==null?[{label:'实时均价',value:realAvg,unit:'元/MWh',hint:'真实接口 · 实际实时电价均值'}]:[])
+    {label:'日前均价',value:dayAvg,unit:'元/MWh',hint:'真实接口 · 实际日前电价均值'},
+    {label:'实时均价',value:realAvg,unit:'元/MWh',hint:'真实接口 · 实际实时电价均值'},
+    {label:'最高温度',value:num(weather.temp),unit:'°C',hint:'真实接口 · 天气参数'},
+    {label:'新能源总出力',value:num(energy.renew),unit:'万kWh',hint:'真实接口 · energyMap.totalRenewable'},
+    {label:'光伏出力',value:num(energy.pv),unit:'万kWh',hint:'真实接口 · energyMap.totalPv'},
+    {label:'风电出力',value:num(energy.wind),unit:'万kWh',hint:'真实接口 · energyMap.totalWind'}
   ];
   const seriesByType={};
   // 负荷(dt5)与其余 5 类统一作为出清电价预测的折叠面板，字段同为 value。
@@ -120,19 +128,9 @@ export function createRealElectricity({json,fail}){
       const {prov,date}=parseQuery(url.searchParams.get('q'),bundle);
       const keyProv=prov||DEFAULT_PROV, keyDate=date||DEFAULT_DATE;
       const selected=shapeFromBundle(bundle,keyProv,keyDate);
-      if(prov||date){
-        // 显式查询：整体按所选省份/日期返回。
-        if(selected)shaped=selected;
-      }else{
-        // 默认查询：保留原有 6 项核心指标，但曲线与负荷统一为同省同日快照，消除省份错配。
-        if(selected){
-          shaped={...shaped,
-            seriesByType:selected.seriesByType,dataTypeMeta:selected.dataTypeMeta,
-            load:selected.load,multiDay:selected.multiDay,
-            forecastDate:selected.forecastDate,historyDate:selected.historyDate,
-            query:selected.query};
-        }
-      }
+      // 默认与显式查询统一走同一份「省份+日期」快照：指标、曲线、负荷、多日数据全部同源，
+      // 既消除省份/日期错配，也避免默认 6 项、一查询就掉到 2 项的跳变。
+      if(selected)shaped=selected;
     }
     const payload={
       moduleId:id,
