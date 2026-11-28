@@ -46,7 +46,8 @@ test('real prices follow queried province across price and load',()=>{
   assert.equal(hebei.query.provinceCode,'130000');
   const jiangsu=call('江苏 2026-11-24');
   assert.notEqual(hebei.seriesByType['1'][0].value,jiangsu.seriesByType['1'][0].value,'不同省份日前电价应真实不同');
-  assert.notEqual(hebei.load.series[0].predicted,jiangsu.load.series[0].predicted,'不同省份负荷应真实不同');
+  assert.equal(hebei.seriesByType['5'].length,96,'负荷作为第 6 类面板并入 seriesByType');
+  assert.notEqual(hebei.seriesByType['5'][0].value,jiangsu.seriesByType['5'][0].value,'不同省份负荷曲线应真实不同');
 });
 
 test('real prices accept bare date or province and ignore unrelated keywords',()=>{

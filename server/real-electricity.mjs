@@ -53,7 +53,8 @@ function shapeFromBundle(bundle,prov,date){
     ...(realAvg!==null?[{label:'实时均价',value:realAvg,unit:'元/MWh',hint:'真实接口 · 实际实时电价均值'}]:[])
   ];
   const seriesByType={};
-  for(const dt of ['1','2','3','4','6'])seriesByType[dt]=toRows(s[dt],'value');
+  // 负荷(dt5)与其余 5 类统一作为出清电价预测的折叠面板，字段同为 value。
+  for(const dt of ['1','2','3','4','5','6'])seriesByType[dt]=toRows(s[dt],'value');
   const loadRows=toRows(s['5'],'predicted');
   const load={
     source:bundle.source,forecastDate:date,province:m.province||bundle.provinces[prov],
