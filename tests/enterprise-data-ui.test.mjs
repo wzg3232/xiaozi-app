@@ -27,28 +27,34 @@ test('24 hour price view renders both curves and the corresponding accessible ho
   assert.match(html,/23:00/);assert.match(html,/0\.54/);assert.match(html,/查看逐小时数据/);assert.doesNotMatch(html,/data-strategies|峰谷时段<\/h3>/);
 });
 
-test('real price view renders all six platform dataTypes including load as a unified panel',()=>{
-  const priceSeries=Array.from({length:24},(_,index)=>({hour:String(index).padStart(2,'0')+':00',predicted:.31+index/100,actual:.3+index/100}));
-  const dtRows=Array.from({length:24},(_,index)=>({hour:String(index).padStart(2,'0')+':00',value:300+index}));
+test('real price view renders platform-style type tabs with per-day multi-day curves',()=>{
+  const rows24=()=>Array.from({length:24},(_,index)=>({hour:String(index).padStart(2,'0')+':00',value:300+index}));
+  const meta={'1':{label:'实际日前电价',unit:'元/MWh'},'2':{label:'实际实时电价',unit:'元/MWh'},'3':{label:'日前预测',unit:'元/MWh'},'4':{label:'实时预测',unit:'元/MWh'},'5':{label:'负荷',unit:'MW'},'6':{label:'新能源出力',unit:'MW'}};
+  const day=(date,value)=>({date,rows:Array.from({length:24},(_,i)=>({hour:String(i).padStart(2,'0')+':00',value:value+i}))});
+  const multiDay={
+    province:'河北省',dates:['2026-11-24','2026-11-25','2026-11-26'],meta,
+    byType:Object.fromEntries(['1','2','3','4','5','6'].map((dt,k)=>[dt,[day('2026-11-24',300+k*100),day('2026-11-25',310+k*100),day('2026-11-26',320+k*100)]]))
+  };
   const result={data:{
-    metrics:[{label:'日前均价',value:380.74,unit:'元/MWh'}],series:priceSeries,
-    forecastDate:'2026-11-26',province:'江苏省',
-    seriesByType:{'1':dtRows,'2':dtRows,'3':[],'4':dtRows,'5':dtRows,'6':dtRows},
-    dataTypeMeta:{'1':{label:'实际日前电价',unit:'元/MWh',desc:'日前价格'},'3':{label:'日前预测',unit:'元/MWh',desc:'平台当前返回空'},'5':{label:'负荷',unit:'MW'}}
+    metrics:[{label:'日前均价',value:380.74,unit:'元/MWh'}],series:[],
+    forecastDate:'2026-11-26',province:'河北省',multiDay
   }};
   const html=renderBusinessData(result,{moduleId:'prices',mode:'real'});
   assert.match(html,/380\.74/);
-  // 价格查询与出清电价预测合并为唯一一张 6 类叠加图，不再有独立的「实际日前电价曲线」。
-  assert.match(html,/价格查询 · 出清电价预测/);assert.match(html,/共 6 类/);
+  // 平台式排版：电价曲线标题、6 个类型 radio+标签、6 个类型面板。
+  assert.match(html,/电价曲线（预测\/实际）/);assert.match(html,/3 日 · 真实数据/);
+  for(const dt of ['1','2','3','4','5','6']){
+    assert.match(html,new RegExp('id="pt-t'+dt+'"'));
+    assert.match(html,new RegExp('data-pt="'+dt+'"'));
+  }
+  assert.match(html,/pt-tabs/);assert.match(html,/pt-table-scroll/);
+  assert.match(html,/pt-t1" checked/,'默认选中实际日前电价');
+  assert.match(html,/11-24日 实际日前电价/,'图例按日期分色');
+  // 数据表：行=日期（3 行）+ 表头 1 行，每个面板一张表。
+  assert.match(html,/<tr><th>11-24<\/th><th>实际日前电价<\/th>/);
   assert.doesNotMatch(html,/实际日前电价曲线/);
-  assert.match(html,/ug-chart/);assert.match(html,/归一化后叠加/);
-  for(const dt of ['1','2','3','4','5','6'])assert.match(html,new RegExp('data-datatype="'+dt+'"'));
-  assert.match(html,/ug-table-scroll/);
-  assert.match(html,/平台接口当前返回空，不补造数据/);
-  // 真实数据模式下页面只绘制一张图（叠加图），其中的 polyline 数即各类有数据的曲线数。
-  assert.equal((html.match(/<polyline/g)||[]).length,5,'全页仅叠加图一张，5 类有数据各一条曲线，空的 dt3 不画');
+  assert.doesNotMatch(html,/归一化后叠加/);
   assert.doesNotMatch(html,/data-load-section/);
-  assert.doesNotMatch(html,/24 小时负荷预测/);
 });
 
 test('empty knowledge search remains empty and never adds fictional matches',()=>{
