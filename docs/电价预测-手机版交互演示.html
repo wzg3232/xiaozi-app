@@ -428,6 +428,150 @@ const ymKey=(y,m)=>y+'-'+pad2(m);
 const PT_COLORS=['#0e9aa7','#2f8fc4','#5a7fd0','#856fd0','#ac69c4','#c46ca6','#d4537e'];
 function ptView(key){return PT_VIEWS.find(v=>v.key===key)||PT_VIEWS[0]}
 
+// ===== 纯前端导出带内嵌折线图的 Excel（xlsx），无需任何外部库 =====
+// 自己算 CRC32、用 store 模式打包 OOXML；导出「数据表」+「图表」两个 sheet。
+const _CRC_T=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=(c&1)?(0xEDB88320^(c>>>1)):(c>>>1);t[n]=c>>>0}return t})();
+function _crc32(u8){let c=0xFFFFFFFF;for(let i=0;i<u8.length;i++)c=_CRC_T[(c^u8[i])&0xff]^(c>>>8);return (c^0xFFFFFFFF)>>>0}
+function _zipStore(files){ // files: [[name, Uint8Array], ...]
+  const enc=new TextEncoder(),parts=[],central=[];let off=0;
+  files.forEach(([name,data])=>{
+    const nb=enc.encode(name),crc=_crc32(data);
+    const lh=new Uint8Array(30+nb.length),dv=new DataView(lh.buffer);
+    dv.setUint32(0,0x04034b50,true);dv.setUint16(4,20,true);dv.setUint16(6,0x0800,true);
+    dv.setUint16(8,0,true);dv.setUint16(10,0,true);dv.setUint16(12,0,true);
+    dv.setUint32(14,crc,true);dv.setUint32(18,data.length,true);dv.setUint32(22,data.length,true);
+    dv.setUint16(26,nb.length,true);dv.setUint16(28,0,true);lh.set(nb,30);
+    parts.push(lh,data);
+    const ch=new Uint8Array(46+nb.length),cv=new DataView(ch.buffer);
+    cv.setUint32(0,0x02014b50,true);cv.setUint16(4,20,true);cv.setUint16(6,20,true);
+    cv.setUint16(8,0x0800,true);cv.setUint16(10,0,true);cv.setUint16(12,0,true);cv.setUint16(14,0,true);
+    cv.setUint32(16,crc,true);cv.setUint32(20,data.length,true);cv.setUint32(24,data.length,true);
+    cv.setUint16(28,nb.length,true);cv.setUint16(30,0,true);cv.setUint16(32,0,true);
+    cv.setUint16(34,0,true);cv.setUint16(36,0,true);cv.setUint32(38,0,true);cv.setUint32(42,off,true);
+    ch.set(nb,46);central.push(ch);
+    off+=lh.length+data.length;
+  });
+  const cdSize=central.reduce((s,c)=>s+c.length,0),eocd=new Uint8Array(22),ev=new DataView(eocd.buffer);
+  ev.setUint32(0,0x06054b50,true);ev.setUint16(4,0,true);ev.setUint16(6,0,true);
+  ev.setUint16(8,files.length,true);ev.setUint16(10,files.length,true);
+  ev.setUint32(12,cdSize,true);ev.setUint32(16,off,true);ev.setUint16(20,0,true);
+  const all=[...parts,...central,eocd],total=all.reduce((s,a)=>s+a.length,0),out=new Uint8Array(total);
+  let p=0;all.forEach(a=>{out.set(a,p);p+=a.length});return out;
+}
+function _colName(n){let s='';n++;while(n>0){const m=(n-1)%26;s=String.fromCharCode(65+m)+s;n=Math.floor((n-1)/26)}return s}
+function _xe(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&apos;')}
+function _num(v){const n=Number(v);return isFinite(n)&&v!==''&&v!=null?n:null}
+
+function buildPriceXlsx(prov,view,axis,daySeries,isVisible){
+  const enc=new TextEncoder();
+  const lastCol=_colName(1+axis.length);  // A=日期 B=名称 C..=时刻
+  const catRange="'数据表'!$C$1:$"+lastCol+'$1';
+  const rows=[];
+  const head=['日期','数据名称'].concat(axis);
+  rows.push('<row r="1">'+head.map((h,i)=>'<c r="'+_colName(i)+'1" s="1" t="inlineStr"><is><t>'+_xe(h)+'</t></is></c>').join('')+'</row>');
+  daySeries.forEach((x,ri)=>{
+    const r=ri+2;
+    const cells=['<c r="A'+r+'" t="inlineStr"><is><t>'+_xe(x.date)+'</t></is></c>',
+                 '<c r="B'+r+'" t="inlineStr"><is><t>'+_xe(x.date.slice(5)+' '+x.full)+'</t></is></c>'];
+    axis.forEach((t,k)=>{const v=_num((x.rows[k]||{}).v);if(v!==null)cells.push('<c r="'+_colName(2+k)+r+'"><v>'+v+'</v></c>')});
+    rows.push('<row r="'+r+'">'+cells.join('')+'</row>');
+  });
+  const NS='xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"';
+  const sheet1='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    +'<worksheet '+NS+'><dimension ref="A1:'+lastCol+(daySeries.length+1)+'"/>'
+    +'<sheetViews><sheetView workbookViewId="0"/></sheetViews><sheetFormatPr defaultRowHeight="15"/>'
+    +'<sheetData>'+rows.join('')+'</sheetData></worksheet>';
+  const sheet2='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    +'<worksheet '+NS+' xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+    +'<sheetViews><sheetView workbookViewId="0"/></sheetViews><sheetFormatPr defaultRowHeight="15"/>'
+    +'<drawing r:id="rId1"/></worksheet>';
+
+  const shown=daySeries.map((x,ri)=>({x,ri})).filter(o=>isVisible(o.x));
+  const serXml=shown.map((o,i)=>{
+    const r=o.ri+2,x=o.x,name=x.date.slice(5)+' '+x.full;
+    const catPts=axis.map((t,k)=>'<c:pt idx="'+k+'"><c:v>'+_xe(t)+'</c:v></c:pt>').join('');
+    const valPts=axis.map((t,k)=>{const v=_num((x.rows[k]||{}).v);return v===null?'':'<c:pt idx="'+k+'"><c:v>'+v+'</c:v></c:pt>'}).join('');
+    const color=(x.color||'#d4537e').replace('#','').toUpperCase(),dash=x.dash?'dash':'solid';
+    return '<c:ser><c:idx val="'+i+'"/><c:order val="'+i+'"/>'
+      +'<c:tx><c:strRef><c:f>\'数据表\'!$B$'+r+'</c:f><c:strCache><c:ptCount val="1"/><c:pt idx="0"><c:v>'+_xe(name)+'</c:v></c:pt></c:strCache></c:strRef></c:tx>'
+      +'<c:spPr><a:ln w="19050"><a:solidFill><a:srgbClr val="'+color+'"/></a:solidFill><a:prstDash val="'+dash+'"/></a:ln></c:spPr>'
+      +'<c:marker><c:symbol val="none"/></c:marker>'
+      +'<c:cat><c:strRef><c:f>'+catRange+'</c:f><c:strCache><c:ptCount val="'+axis.length+'"/>'+catPts+'</c:strCache></c:strRef></c:cat>'
+      +'<c:val><c:numRef><c:f>\'数据表\'!$C$'+r+':$'+lastCol+'$'+r+'</c:f><c:numCache><c:formatCode>General</c:formatCode><c:ptCount val="'+axis.length+'"/>'+valPts+'</c:numCache></c:numRef></c:val>'
+      +'<c:smooth val="0"/></c:ser>';
+  }).join('');
+  const chart='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    +'<c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">'
+    +'<c:chart><c:title><c:tx><c:rich><a:bodyPr/><a:lstStyle/><a:p><a:r><a:rPr lang="zh-CN" sz="1400"/><a:t>'+_xe(view.label+' · '+prov)+'</a:t></a:r></a:p></c:rich></c:tx><c:overlay val="0"/></c:title>'
+    +'<c:autoTitleDeleted val="0"/><c:plotArea><c:layout/>'
+    +'<c:lineChart><c:grouping val="standard"/><c:varyColors val="0"/>'+serXml
+    +'<c:marker val="1"/><c:axId val="111111111"/><c:axId val="222222222"/></c:lineChart>'
+    +'<c:catAx><c:axId val="111111111"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/><c:axPos val="b"/>'
+    +'<c:numFmt formatCode="General" sourceLinked="1"/><c:majorTickMark val="none"/><c:tickLblPos val="nextTo"/><c:crossAx val="222222222"/><c:crosses val="autoZero"/></c:catAx>'
+    +'<c:valAx><c:axId val="222222222"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/><c:axPos val="l"/>'
+    +'<c:majorGridlines/><c:numFmt formatCode="General" sourceLinked="1"/><c:majorTickMark val="none"/><c:tickLblPos val="nextTo"/><c:crossAx val="111111111"/><c:crosses val="autoZero"/></c:valAx>'
+    +'</c:plotArea><c:legend><c:legendPos val="b"/></c:legend><c:plotVisOnly val="1"/></c:chart></c:chartSpace>';
+  const drawing='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    +'<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">'
+    +'<xdr:twoCellAnchor><xdr:from><xdr:col>0</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>0</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from>'
+    +'<xdr:to><xdr:col>'+Math.max(12,axis.length/3|0)+'</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>32</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:to>'
+    +'<xdr:graphicFrame macro=""><xdr:nvGraphicFramePr><xdr:cNvPr id="2" name="图表 1"/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr>'
+    +'<xdr:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></xdr:xfrm>'
+    +'<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/chart">'
+    +'<c:chart xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" r:id="rId1"/>'
+    +'</a:graphicData></a:graphic></xdr:graphicFrame><xdr:clientData/></xdr:twoCellAnchor></xdr:wsDr>';
+
+  const workbook='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    +'<workbook '+NS+' xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+    +'<sheets><sheet name="数据表" sheetId="1" r:id="rId1"/><sheet name="图表" sheetId="2" r:id="rId2"/></sheets></workbook>';
+  const wbRels='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    +'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+    +'<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>'
+    +'<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/>'
+    +'<Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>'
+    +'</Relationships>';
+  const rootRels='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    +'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+    +'<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>'
+    +'</Relationships>';
+  const sh2Rels='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    +'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+    +'<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/drawing1.xml"/>'
+    +'</Relationships>';
+  const drRels='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    +'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+    +'<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart" Target="../charts/chart1.xml"/>'
+    +'</Relationships>';
+  const styles='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    +'<styleSheet '+NS+'>'
+    +'<fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts>'
+    +'<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>'
+    +'<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>'
+    +'<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
+    +'<cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs>'
+    +'<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+  const ct='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    +'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+    +'<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+    +'<Default Extension="xml" ContentType="application/xml"/>'
+    +'<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'
+    +'<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
+    +'<Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
+    +'<Override PartName="/xl/charts/chart1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawingml.chart+xml"/>'
+    +'<Override PartName="/xl/drawings/drawing1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawingml.spreadsheetDrawing+xml"/>'
+    +'<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'
+    +'</Types>';
+  const B=s=>enc.encode(s);
+  return _zipStore([
+    ['[Content_Types].xml',B(ct)],['_rels/.rels',B(rootRels)],['xl/workbook.xml',B(workbook)],
+    ['xl/_rels/workbook.xml.rels',B(wbRels)],['xl/styles.xml',B(styles)],
+    ['xl/worksheets/sheet1.xml',B(sheet1)],['xl/worksheets/sheet2.xml',B(sheet2)],
+    ['xl/worksheets/_rels/sheet2.xml.rels',B(sh2Rels)],
+    ['xl/drawings/drawing1.xml',B(drawing)],['xl/drawings/_rels/drawing1.xml.rels',B(drRels)],
+    ['xl/charts/chart1.xml',B(chart)]
+  ]);
+}
+
 // 渲染一张「视图 × 多日」图：电价组同图叠实际实线+预测虚线；数据表行=日期、列=时刻
 function renderPlatform(host,prov,dates,curView,state){
   if(!host)return;
@@ -675,13 +819,13 @@ function renderPlatform(host,prov,dates,curView,state){
       if(fh&&fh._fsCloseDate&&!e.target.closest('.fs-date'))fh._fsCloseDate();  // 点面板外收起日期
     };
   };
-  // 下载 CSV
+  // 下载带内嵌折线图的 Excel（数据表 + 图表两个 sheet）
   host.querySelector('#ptDownload').onclick=()=>{
-    const head=['日期','数据名称'].concat(axis);
-    const lines=[head.join(',')].concat(daySeries.map(x=>[x.date,x.full||x.short].concat(x.rows.map(r=>r.v)).join(',')));
-    const blob=new Blob(['\ufeff'+lines.join('\n')],{type:'text/csv;charset=utf-8'});
-    const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=view.label+'_'+prov+'.csv';a.click();URL.revokeObjectURL(a.href);
-    toast('已下载 '+view.label+' CSV');
+    const provName=(PFB.provinces&&PFB.provinces[prov])||prov;
+    const u8=buildPriceXlsx(provName,view,axis,daySeries,visible);
+    const blob=new Blob([u8],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+    const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=view.label+'_'+provName+'_数据表与图表.xlsx';a.click();URL.revokeObjectURL(a.href);
+    toast('已下载带图表的 Excel');
   };
 }
 
