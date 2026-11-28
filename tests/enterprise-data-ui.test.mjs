@@ -23,17 +23,28 @@ test('24 hour price view renders both curves and the corresponding accessible ho
   const series=Array.from({length:24},(_,index)=>({hour:String(index).padStart(2,'0')+':00',predicted:.31+index/100,actual:.3+index/100,band:index<6?'谷':'平'}));
   const html=renderBusinessData({isDemo:true,data:{series,forecastDate:'2026-11-14',historyDate:'2026-11-13'}},{moduleId:'prices',mode:'demo'});
   assert.equal((html.match(/<polyline /g)||[]).length,2);assert.equal((html.match(/<tbody><tr>|<\/tr><tr>/g)||[]).length,24);
-  assert.match(html,/预测日期：2026-11-14/);assert.match(html,/对照日期：2026-11-13/);
+  assert.match(html,/数据日期：2026-11-14/);assert.match(html,/对照日期：2026-11-13/);
   assert.match(html,/23:00/);assert.match(html,/0\.54/);assert.match(html,/查看逐小时数据/);assert.doesNotMatch(html,/data-strategies|峰谷时段<\/h3>/);
 });
 
-test('price view does not include the removed load forecast section',()=>{
-  const priceSeries=Array.from({length:24},(_,index)=>({hour:String(index).padStart(2,'0')+':00',predicted:.31+index/100,actual:.3+index/100,band:'平'}));
-  const result={data:{metrics:[{label:'预测均价',value:380.74,unit:'元/MWh'}],series:priceSeries,forecastDate:'2026-11-26',historyDate:'2026-11-26',province:'江苏省'}};
+test('real price view renders all platform dataTypes and the restored load curve',()=>{
+  const priceSeries=Array.from({length:24},(_,index)=>({hour:String(index).padStart(2,'0')+':00',predicted:.31+index/100,actual:.3+index/100}));
+  const dtRows=Array.from({length:24},(_,index)=>({hour:String(index).padStart(2,'0')+':00',value:300+index}));
+  const result={data:{
+    metrics:[{label:'日前均价',value:380.74,unit:'元/MWh'}],series:priceSeries,
+    forecastDate:'2026-11-26',province:'江苏省',
+    seriesByType:{'1':dtRows,'2':dtRows,'3':[],'4':dtRows,'6':dtRows},
+    dataTypeMeta:{'1':{label:'实际日前电价',unit:'元/MWh',desc:'日前价格'},'3':{label:'日前预测',unit:'元/MWh',desc:'平台当前返回空'}},
+    load:{metrics:[{label:'预测总负荷',value:5626.66,unit:'GW'}],unit:'GW',forecastDate:'2026-11-26',province:'安徽省',
+      series:Array.from({length:24},(_,index)=>({hour:String(index).padStart(2,'0')+':00',predicted:20+index,actual:null}))}
+  }};
   const html=renderBusinessData(result,{moduleId:'prices',mode:'real'});
-  assert.match(html,/24 小时电价预测/);assert.match(html,/380\.74/);
-  assert.doesNotMatch(html,/enterprise-subsection|24 小时负荷预测|负荷预测/);
-  assert.equal((html.match(/<polyline /g)||[]).length,2,'only the two price curves');
+  assert.match(html,/实际日前电价曲线/);assert.match(html,/380\.74/);
+  assert.match(html,/出清电价预测 · 数据类型/);
+  for(const dt of ['1','2','3','4','6'])assert.match(html,new RegExp('data-datatype="'+dt+'"'));
+  assert.match(html,/平台暂无数据/);
+  assert.match(html,/data-load-section/);assert.match(html,/24 小时负荷预测/);
+  assert.match(html,/实际负荷接口当前返回空/);
 });
 
 test('empty knowledge search remains empty and never adds fictional matches',()=>{

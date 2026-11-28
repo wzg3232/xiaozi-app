@@ -8,7 +8,9 @@ import {dirname, join} from 'node:path';
 const here=dirname(fileURLToPath(import.meta.url));
 const publicModules=Object.freeze(['prices']);
 const sources=Object.freeze({
-  prices:'real-price-data.json'
+  prices:'real-price-data.json',
+  series:'real-price-series.json',
+  load:'real-load-data.json'
 });
 const meta=Object.freeze({
   real:true,
@@ -36,7 +38,11 @@ export function createRealElectricity({json,fail}){
     forecastDate:data.dataDate,
     historyDate:data.dataDate,
     province:data.province,
-    source:data.source
+    source:data.source,
+    // 出清电价预测 dataType 1/2/3/4/6 的真实曲线与负荷曲线（dataType 5）
+    seriesByType:loadSnapshot('series').series,
+    dataTypeMeta:loadSnapshot('series').dataTypeMeta,
+    load:loadSnapshot('load')
   });
   return {handle(req,res,url){
     const route=url.pathname.match(/^\/api\/enterprise\/real\/modules\/([a-z]+)$/);
