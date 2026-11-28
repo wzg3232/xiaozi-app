@@ -20,8 +20,20 @@ const meta=Object.freeze({
   disclaimer:'数据为平台真实接口快照，仅供查看分析，不构成交易或调度依据'
 });
 
-// 默认展示河北 11-24：该日六类数据齐全，首屏即可看到「实际 vs 预测」对比，与演示页一致。
+// 默认展示河北省「最新有真实数据的一天」，与演示页默认只选最新一天一致。
+// 具体日期从快照动态计算（随抓取脚本滚动更新），DEFAULT_DATE 仅作快照异常时的兜底。
 const DEFAULT_PROV='130000', DEFAULT_DATE='2026-11-24';
+function latestAvailableDate(bundle,prov){
+  const dates=Object.keys(bundle.data||{})
+    .filter(key=>key.startsWith(prov+'_'))
+    .map(key=>key.slice(prov.length+1))
+    .filter(d=>{
+      const rec=bundle.data[prov+'_'+d];
+      return rec&&Array.isArray(rec.series&&rec.series['1'])&&rec.series['1'].length>0;
+    })
+    .sort();
+  return dates.length?dates[dates.length-1]:DEFAULT_DATE;
+}
 
 // 从查询串里解析省份与日期。支持“江苏 2026-11-24”“2026-11-24”“河北省”“320000”等写法。
 function parseQuery(q,bundle){
@@ -137,7 +149,7 @@ export function createRealElectricity({json,fail}){
     if(id==='prices'){
       const bundle=loadSnapshot('forecast');
       const {prov,date}=parseQuery(url.searchParams.get('q'),bundle);
-      const keyProv=prov||DEFAULT_PROV, keyDate=date||DEFAULT_DATE;
+      const keyProv=prov||DEFAULT_PROV, keyDate=date||latestAvailableDate(bundle,keyProv);
       // 明确指定了日期但该省该日无真实数据时，如实告知，不静默回退到默认日期。
       // （无日期关键词或无关关键词仍走默认快照，保持原有回退行为。）
       if(date&&prov&&!bundle.data[keyProv+'_'+keyDate]){
