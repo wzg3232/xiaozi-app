@@ -63,18 +63,29 @@ function shapeFromBundle(bundle,prov,date){
   const seriesByType={};
   // 负荷(dt5)与其余 5 类统一作为出清电价预测的折叠面板，字段同为 value。
   for(const dt of ['1','2','3','4','5','6'])seriesByType[dt]=toRows(s[dt],'value');
-  // 平台式「单类型 × 多日」数据：该省全部真实日期、全部 6 类，供电价曲线按类型切换叠加各日。
+  // 平台式「单类型 × 多日」数据：该省有数据的真实日期、全部 6 类，供电价曲线按类型切换叠加各日。
+  // 展示上限：最多最近 7 天（一个周周期）。30 天全量仍留在 bundle，按日期查询可取任意一天。
+  const CHART_DAYS=7;
   const multiDay={province:m.province||bundle.provinces[prov],provinceCode:prov,dates:[],meta:bundle.meta,byType:{}};
-  for(const key of Object.keys(bundle.data||{})){
-    if(!key.startsWith(prov+'_'))continue;
-    const d=key.slice(prov.length+1),rec=bundle.data[key];
+  const available=Object.keys(bundle.data||{})
+    .filter(key=>key.startsWith(prov+'_'))
+    .map(key=>key.slice(prov.length+1))
+    .filter(d=>{
+      const rec=bundle.data[prov+'_'+d];
+      return rec&&Array.isArray(rec.series&&rec.series['1'])&&rec.series['1'].length>0;
+    })
+    .sort();
+  const shown=available.slice(-CHART_DAYS);
+  for(const d of shown){
+    const rec=bundle.data[prov+'_'+d];
     multiDay.dates.push(d);
     for(const dt of ['1','2','3','4','5','6']){
       (multiDay.byType[dt]=multiDay.byType[dt]||[]).push({date:d,rows:toRows((rec.series||{})[dt],'value')});
     }
   }
-  multiDay.dates.sort();
-  for(const dt of Object.keys(multiDay.byType))multiDay.byType[dt].sort((a,b)=>a.date.localeCompare(b.date));
+  multiDay.totalAvailable=available.length;
+  multiDay.allDates=available;
+  multiDay.clipped=available.length>shown.length;
   const loadRows=toRows(s['5'],'predicted');
   const load={
     source:bundle.source,forecastDate:date,province:m.province||bundle.provinces[prov],
@@ -127,6 +138,11 @@ export function createRealElectricity({json,fail}){
       const bundle=loadSnapshot('forecast');
       const {prov,date}=parseQuery(url.searchParams.get('q'),bundle);
       const keyProv=prov||DEFAULT_PROV, keyDate=date||DEFAULT_DATE;
+      // 明确指定了日期但该省该日无真实数据时，如实告知，不静默回退到默认日期。
+      // （无日期关键词或无关关键词仍走默认快照，保持原有回退行为。）
+      if(date&&prov&&!bundle.data[keyProv+'_'+keyDate]){
+        throw fail(404,`${bundle.provinces[keyProv]||keyProv} ${keyDate} 暂无真实数据，请用可查日期：${Object.keys(bundle.data).filter(k=>k.startsWith(keyProv+'_')).map(k=>k.slice(keyProv.length+1)).sort().slice(-7).join('、')}`);
+      }
       const selected=shapeFromBundle(bundle,keyProv,keyDate);
       // 默认与显式查询统一走同一份「省份+日期」快照：指标、曲线、负荷、多日数据全部同源，
       // 既消除省份/日期错配，也避免默认 6 项、一查询就掉到 2 项的跳变。

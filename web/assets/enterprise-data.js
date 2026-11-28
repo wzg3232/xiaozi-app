@@ -113,7 +113,8 @@ function platformPriceChart(multiDay){
     const X=i=>xCount>1?i/(xCount-1)*width:width/2;
     const Y=value=>height-(value-min)/range*height;
     const grid=[0,.5,1].map(f=>`<line x1="0" y1="${height*f}" x2="${width}" y2="${height*f}" stroke="#eee7f2" stroke-dasharray="3 5"/><text x="-7" y="${height*f+3}" text-anchor="end">${esc(display(max-(max-min)*f))}</text>`).join('');
-    const colorOf=day=>PT_COLORS[dates.indexOf(day.date)%PT_COLORS.length];
+    const allDates=Array.isArray(multiDay.allDates)&&multiDay.allDates.length?multiDay.allDates:dates;
+    const colorOf=day=>PT_COLORS[Math.max(0,allDates.indexOf(day.date))%PT_COLORS.length];
     // 先画折线，再叠加抽稀的空心数据点（白底+线色描边），多条线重叠时仍可分辨。
     const markStep=Math.max(1,Math.floor(xCount/12));
     const lines=defs.flatMap(d=>d.days.map(day=>{
@@ -143,8 +144,10 @@ function platformPriceChart(multiDay){
       +empty
       +`<div class="pt-table-scroll"><table><thead>${head}</thead><tbody>${body}</tbody></table></div></div>`;
   }).join('');
+  const clipNote=multiDay.clipped?`<p class="chart-note">图上显示最近 ${dates.length} 天（共 ${multiDay.totalAvailable||dates.length} 天有数据）；完整数据可按日期查询。</p>`:'';
   return `<section class="enterprise-subsection pt-section"><div class="enterprise-subsection-title"><h3>电价曲线（预测/实际）</h3><span>${esc(multiDay.province||'')} · ${dates.length} 日 · 真实数据</span></div>`
     +`<p class="chart-note">电价视图把实际与预测叠在同一张图（实线=实际，虚线=预测，按日期分色）；负荷与新能源出力单独查看，精确值见下表。</p>`
+    +clipNote
     +inputs+`<div class="pt-tabs">${tabLabels}</div>${panels}</section>`;
 }
 function prices(data){
