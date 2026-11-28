@@ -10,7 +10,8 @@ const publicModules=Object.freeze(['prices']);
 const sources=Object.freeze({
   prices:'real-price-data.json',
   series:'real-price-series.json',
-  load:'real-load-data.json'
+  load:'real-load-data.json',
+  forecast:'real-forecast-bundle.json'
 });
 const meta=Object.freeze({
   real:true,
@@ -18,6 +19,54 @@ const meta=Object.freeze({
   source:'meter.zdflower.com 电价预测交易平台',
   disclaimer:'数据为平台真实接口快照，仅供查看分析，不构成交易或调度依据'
 });
+
+// 默认展示的省份/日期，与快照一致。
+const DEFAULT_PROV='320000', DEFAULT_DATE='2026-11-26';
+
+// 从查询串里解析省份与日期。支持“江苏 2026-11-24”“2026-11-24”“河北省”“320000”等写法。
+function parseQuery(q,bundle){
+  const text=String(q||'').trim();
+  let prov=null,date=null;
+  const dm=text.match(/(20\d{2})-(\d{2})-(\d{2})/);
+  if(dm)date=dm[0];
+  const short=text.match(/(?:^|\D)(\d{1,2})月(\d{1,2})日?(?:\D|$)/);
+  if(!date&&short)date='2026-'+short[1].padStart(2,'0')+'-'+short[2].padStart(2,'0');
+  for(const [code,name] of Object.entries(bundle.provinces||{})){
+    if(text.includes(code)||text.includes(name)||text.includes(name.replace('省','').replace('自治区','').replace('壮',''))) {prov=code;break;}
+  }
+  return {prov,date};
+}
+
+// 把精简曲线 [{t,v}] 转成前端图表约定的 [{hour,predicted/actual/value}]。
+const toRows=(pts,key)=>(Array.isArray(pts)?pts:[]).map(p=>({hour:p.t,[key]:p.v}));
+
+function shapeFromBundle(bundle,prov,date){
+  const rec=bundle.data[prov+'_'+date];
+  if(!rec)return null;
+  const s=rec.series||{},m=rec.meta||{};
+  const dt1=s['1']||[],dt2=s['2']||[];
+  const series=dt1.map((p,i)=>({hour:p.t,predicted:p.v,actual:dt2[i]?dt2[i].v:null}));
+  const avg=arr=>{if(!arr.length)return null;return Math.round(arr.reduce((a,b)=>a+b.v,0)/arr.length*100)/100;};
+  const dayAvg=avg(dt1),realAvg=avg(dt2);
+  const metrics=[
+    ...(dayAvg!==null?[{label:'日前均价',value:dayAvg,unit:'元/MWh',hint:'真实接口 · 实际日前电价均值'}]:[]),
+    ...(realAvg!==null?[{label:'实时均价',value:realAvg,unit:'元/MWh',hint:'真实接口 · 实际实时电价均值'}]:[])
+  ];
+  const seriesByType={};
+  for(const dt of ['1','2','3','4','6'])seriesByType[dt]=toRows(s[dt],'value');
+  const loadRows=toRows(s['5'],'predicted');
+  const load={
+    source:bundle.source,forecastDate:date,province:m.province||bundle.provinces[prov],
+    unit:'MW',metrics:loadRows.length?[{label:'预测总负荷',value:loadRows[loadRows.length-1].predicted,unit:'MW'}]:[],
+    series:loadRows
+  };
+  return {
+    metrics,series,unit:'元/MWh',forecastDate:date,historyDate:date,
+    province:m.province||bundle.provinces[prov],source:bundle.source,
+    seriesByType,dataTypeMeta:bundle.meta,load,
+    query:{provinceCode:prov,date}
+  };
+}
 
 export function createRealElectricity({json,fail}){
   const cache=new Map();
@@ -51,13 +100,33 @@ export function createRealElectricity({json,fail}){
     const id=route[1];
     if(!publicModules.includes(id))throw fail(404,'该模块暂无真实数据源');
     const data=loadSnapshot(id);
+    let shaped=shape(data);
+    // 电价模块：默认与查询都用同一份“省份+日期”真实快照驱动曲线与负荷，避免省份/日期错配。
+    if(id==='prices'){
+      const bundle=loadSnapshot('forecast');
+      const {prov,date}=parseQuery(url.searchParams.get('q'),bundle);
+      const keyProv=prov||DEFAULT_PROV, keyDate=date||DEFAULT_DATE;
+      const selected=shapeFromBundle(bundle,keyProv,keyDate);
+      if(prov||date){
+        // 显式查询：整体按所选省份/日期返回。
+        if(selected)shaped=selected;
+      }else{
+        // 默认查询：保留原有 6 项核心指标，但曲线与负荷统一为同省同日快照，消除省份错配。
+        if(selected){
+          shaped={...shaped,
+            seriesByType:selected.seriesByType,dataTypeMeta:selected.dataTypeMeta,
+            load:selected.load,forecastDate:selected.forecastDate,historyDate:selected.historyDate,
+            query:selected.query};
+        }
+      }
+    }
     const payload={
       moduleId:id,
       mode:'real',
       isReal:true,
       isDemo:false,
       meta,
-      data:shape(data)
+      data:shaped
     };
     json(res,200,payload);
     return true;
