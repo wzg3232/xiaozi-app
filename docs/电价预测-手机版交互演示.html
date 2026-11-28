@@ -593,12 +593,12 @@ function renderPlatform(host,prov,dates,curView,state){
 
   // 视图标签切换
   host.querySelectorAll('.pt-tab').forEach(b=>{b.onclick=()=>{
-    const vk=b.dataset.vk;state.view=vk;state.vis={};state.dateOff={};
+    const vk=b.dataset.vk;state.view=vk;state.vis={};  // 日期隐藏状态跨视图保留
     // 重绘到当前 host（全屏时为全屏容器）
     renderPlatform(host,prov,dates,vk,state);
   }});
   // 窗口（粒度）切换
-  host.querySelector('#ptWin').onchange=e=>{state.win=Number(e.target.value);state.vis={};state.dateOff={};renderPlatform(host,prov,dates,curView,state)};
+  host.querySelector('#ptWin').onchange=e=>{state.win=Number(e.target.value);state.vis={};renderPlatform(host,prov,dates,curView,state)};  // 日期隐藏状态跨窗口保留
   // 详细数据表展开/收起
   host.querySelector('#ptTableToggle').onclick=e=>{
     e.stopPropagation();
