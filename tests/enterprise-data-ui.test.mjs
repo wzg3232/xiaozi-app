@@ -39,8 +39,14 @@ test('real price view renders all six platform dataTypes including load as a uni
   const html=renderBusinessData(result,{moduleId:'prices',mode:'real'});
   assert.match(html,/实际日前电价曲线/);assert.match(html,/380\.74/);
   assert.match(html,/出清电价预测 · 数据类型/);assert.match(html,/共 6 类/);
+  // 6 类数据叠加到一张图：一个 SVG、6 个图例、统一数据表，不再逐类折叠。
+  assert.match(html,/ug-chart/);assert.match(html,/归一化后叠加/);
   for(const dt of ['1','2','3','4','5','6'])assert.match(html,new RegExp('data-datatype="'+dt+'"'));
-  assert.match(html,/平台暂无数据/);
+  assert.match(html,/ug-table-scroll/);
+  assert.match(html,/平台接口当前返回空，不补造数据/);
+  const ugSvg=html.match(/<svg[^>]*class="enterprise-line-chart ug-chart"[\s\S]*?<\/svg>/)?.[0]||'';
+  const ugPolys=(ugSvg.match(/<polyline/g)||[]).length;
+  assert.equal(ugPolys,5,'叠加图内有数据的 5 类各画一条曲线，空的 dt3 不画');
   assert.doesNotMatch(html,/data-load-section/);
   assert.doesNotMatch(html,/24 小时负荷预测/);
 });
