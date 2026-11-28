@@ -18,14 +18,29 @@ function makeApp(){
   };
 }
 
-test('real prices default keeps rich metrics but aligns price and load on one province/date',()=>{
+test('real prices default shows Hebei 11-24 with six linked metrics and no mismatch',()=>{
   const {call}=makeApp();
   const d=call(null);
-  assert.equal(d.province,'江苏省');
-  assert.equal(d.forecastDate,'2026-11-26');
-  assert.equal(d.load.province,'江苏省','负荷省份应与电价省份一致，不得错配');
-  assert.equal(d.load.forecastDate,'2026-11-26');
-  assert.ok(d.metrics.length>=6,'默认仍保留 6 项核心指标');
+  assert.equal(d.province,'河北省');
+  assert.equal(d.forecastDate,'2026-11-24');
+  assert.equal(d.load.province,'河北省','负荷省份应与电价省份一致，不得错配');
+  assert.equal(d.load.forecastDate,'2026-11-24');
+  assert.equal(d.metrics.length,6,'首屏与查询均为 6 项指标，不跳变');
+  assert.deepEqual(d.metrics.map(item=>item.label),['日前均价','实时均价','最高温度','新能源总出力','光伏出力','风电出力']);
+  assert.equal(d.multiDay.byType['3'].filter(x=>x.rows.length).length,3,'默认日期日前预测有真实数据，首屏能看到预测曲线');
+});
+
+test('real price metrics follow queried province/date and never fall back to another snapshot',()=>{
+  const {call}=makeApp();
+  const hebei=call('河北 2026-11-24'),jiangsu=call('江苏 2026-11-24');
+  assert.equal(hebei.metrics.length,6);assert.equal(jiangsu.metrics.length,6,'查询后仍是 6 项，不跳变');
+  const temp=d=>d.metrics.find(item=>item.label==='最高温度').value;
+  const renew=d=>d.metrics.find(item=>item.label==='新能源总出力').value;
+  assert.equal(temp(hebei),3.295);assert.equal(temp(jiangsu),13.67,'温度应随省份真实变化');
+  assert.equal(renew(hebei),1058862.08);assert.equal(renew(jiangsu),2938191.13,'新能源出力应随省份真实变化');
+  const hebei26=call('河北 2026-11-26');
+  assert.equal(hebei26.metrics.length,6,'实时电价为空的日期仍保留 6 项，空值如实呈现');
+  assert.equal(hebei26.metrics.find(item=>item.label==='实时均价').value,null,'该日无实际实时电价，均价为空而非补造');
 });
 
 test('real prices follow queried date: 2026-11-24 is not 2026-11-26',()=>{
@@ -55,8 +70,8 @@ test('real prices accept bare date or province and ignore unrelated keywords',()
   assert.equal(call('2026-11-25').forecastDate,'2026-11-25');
   assert.equal(call('浙江').province,'浙江省');
   const other=call('储能收益');
-  assert.equal(other.forecastDate,'2026-11-26','无关关键词应回退到默认快照');
-  assert.equal(other.query.provinceCode,'320000');
+  assert.equal(other.forecastDate,'2026-11-24','无关关键词应回退到默认快照');
+  assert.equal(other.query.provinceCode,'130000');
 });
 
 test('empty platform dataType is reported empty, never fabricated',()=>{
