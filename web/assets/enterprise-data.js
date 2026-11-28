@@ -88,7 +88,8 @@ function unifiedTypeChart(byType,meta){
 }
 // 平台式电价曲线：按时间维度分组，电价视图把「实际」与「预测」叠在同一张图。
 // 实线=实际、虚线=预测，颜色按日期区分；负荷与新能源出力单独成图。数据全部来自平台快照。
-const PT_COLORS=['#19a5a5','#9b7fd4','#d4537e','#d98a3d','#5aa878','#7a86c8'];
+// 按日期顺序渐进的冷色渐变：青→蓝青→蓝→蓝紫→紫→粉紫→玫红，同一色系不杂乱；最新日期落在末端玫红。
+const PT_COLORS=['#0e9aa7','#2f8fc4','#5a7fd0','#856fd0','#ac69c4','#c46ca6','#d4537e'];
 const PT_VIEWS=[
   {id:'1',label:'日前电价',price:true,defs:[['1','实际'],['3','预测']]},
   {id:'2',label:'实时电价',price:true,defs:[['2','实际'],['4','预测']]},
@@ -113,8 +114,11 @@ function platformPriceChart(multiDay){
     const X=i=>xCount>1?i/(xCount-1)*width:width/2;
     const Y=value=>height-(value-min)/range*height;
     const grid=[0,.5,1].map(f=>`<line x1="0" y1="${height*f}" x2="${width}" y2="${height*f}" stroke="#eee7f2" stroke-dasharray="3 5"/><text x="-7" y="${height*f+3}" text-anchor="end">${esc(display(max-(max-min)*f))}</text>`).join('');
-    const allDates=Array.isArray(multiDay.allDates)&&multiDay.allDates.length?multiDay.allDates:dates;
-    const colorOf=day=>PT_COLORS[Math.max(0,allDates.indexOf(day.date))%PT_COLORS.length];
+    // 按展示日期在渐变色带上均匀铺满：几天就是几段渐进色，最新一天落在玫红，不再按全局索引循环跳色。
+    const colorOf=day=>{
+      const i=Math.max(0,dates.indexOf(day.date));
+      return PT_COLORS[dates.length>1?Math.round(i/(dates.length-1)*(PT_COLORS.length-1)):PT_COLORS.length-1];
+    };
     // 先画折线，再叠加抽稀的空心数据点（白底+线色描边），多条线重叠时仍可分辨。
     const markStep=Math.max(1,Math.floor(xCount/12));
     const lines=defs.flatMap(d=>d.days.map(day=>{
