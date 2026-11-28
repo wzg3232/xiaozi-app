@@ -37,16 +37,16 @@ test('real price view renders all six platform dataTypes including load as a uni
     dataTypeMeta:{'1':{label:'实际日前电价',unit:'元/MWh',desc:'日前价格'},'3':{label:'日前预测',unit:'元/MWh',desc:'平台当前返回空'},'5':{label:'负荷',unit:'MW'}}
   }};
   const html=renderBusinessData(result,{moduleId:'prices',mode:'real'});
-  assert.match(html,/实际日前电价曲线/);assert.match(html,/380\.74/);
-  assert.match(html,/出清电价预测 · 数据类型/);assert.match(html,/共 6 类/);
-  // 6 类数据叠加到一张图：一个 SVG、6 个图例、统一数据表，不再逐类折叠。
+  assert.match(html,/380\.74/);
+  // 价格查询与出清电价预测合并为唯一一张 6 类叠加图，不再有独立的「实际日前电价曲线」。
+  assert.match(html,/价格查询 · 出清电价预测/);assert.match(html,/共 6 类/);
+  assert.doesNotMatch(html,/实际日前电价曲线/);
   assert.match(html,/ug-chart/);assert.match(html,/归一化后叠加/);
   for(const dt of ['1','2','3','4','5','6'])assert.match(html,new RegExp('data-datatype="'+dt+'"'));
   assert.match(html,/ug-table-scroll/);
   assert.match(html,/平台接口当前返回空，不补造数据/);
-  const ugSvg=html.match(/<svg[^>]*class="enterprise-line-chart ug-chart"[\s\S]*?<\/svg>/)?.[0]||'';
-  const ugPolys=(ugSvg.match(/<polyline/g)||[]).length;
-  assert.equal(ugPolys,5,'叠加图内有数据的 5 类各画一条曲线，空的 dt3 不画');
+  // 真实数据模式下页面只绘制一张图（叠加图），其中的 polyline 数即各类有数据的曲线数。
+  assert.equal((html.match(/<polyline/g)||[]).length,5,'全页仅叠加图一张，5 类有数据各一条曲线，空的 dt3 不画');
   assert.doesNotMatch(html,/data-load-section/);
   assert.doesNotMatch(html,/24 小时负荷预测/);
 });

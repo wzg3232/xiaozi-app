@@ -87,13 +87,16 @@ function unifiedTypeChart(byType,meta){
     +`<div class="ug-table-scroll"><table><thead>${head}</thead><tbody>${body}</tbody></table></div>${empties}</div>`;
 }
 function prices(data){
-  const main=metrics(data.metrics)+chart(data.series,[{key:'predicted',label:'实际日前电价',color:'#9460b0'},{key:'actual',label:'前一日价格',color:'#9db3d3'}],data.unit||'元/MWh','实际日前电价曲线')+`<p class="data-source-dates">${data.forecastDate?'数据日期：'+esc(data.forecastDate):''}${data.historyDate?' · 对照日期：'+esc(data.historyDate):''}${data.province?' · 省份：'+esc(data.province):''}</p>`+hourlyTable(data.series,[{key:'hour',label:'时刻'},{key:'predicted',label:'日前电价'},{key:'actual',label:'前一日'}]);
   const byType=data.seriesByType,meta=data.dataTypeMeta||{};
-  let typeSection='';
-  if(byType&&typeof byType==='object'){
-    typeSection=`<section class="enterprise-subsection"><div class="enterprise-subsection-title"><h3>出清电价预测 · 数据类型</h3><span>共 6 类 · 真实数据</span></div>${unifiedTypeChart(byType,meta)}</section>`;
+  const sourceDates=`<p class="data-source-dates">${data.forecastDate?'数据日期：'+esc(data.forecastDate):''}${data.historyDate?' · 对照日期：'+esc(data.historyDate):''}${data.province?' · 省份：'+esc(data.province):''}</p>`;
+  // 真实数据：价格查询与出清电价预测合并为一张 6 类叠加图，避免同一条日前电价曲线重复绘制。
+  if(byType&&typeof byType==='object'&&Object.values(byType).some(rows=>Array.isArray(rows)&&rows.length)){
+    return metrics(data.metrics)
+      +`<section class="enterprise-subsection"><div class="enterprise-subsection-title"><h3>价格查询 · 出清电价预测</h3><span>共 6 类 · 真实数据归一化叠加</span></div>`
+      +unifiedTypeChart(byType,meta)+sourceDates+`</section>`;
   }
-  return main+typeSection;
+  // 演示 fixture 无 6 类数据时，保留原「实际日前电价曲线」。
+  return metrics(data.metrics)+chart(data.series,[{key:'predicted',label:'实际日前电价',color:'#9460b0'},{key:'actual',label:'前一日价格',color:'#9db3d3'}],data.unit||'元/MWh','实际日前电价曲线')+sourceDates+hourlyTable(data.series,[{key:'hour',label:'时刻'},{key:'predicted',label:'日前电价'},{key:'actual',label:'前一日'}]);
 }
 function knowledge(data,mode){
   const documents=Array.isArray(data.documents)?data.documents:[];
