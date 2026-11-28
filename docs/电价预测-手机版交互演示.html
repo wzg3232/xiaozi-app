@@ -162,11 +162,11 @@ th{color:#806a8b;font-weight:600;background:#faf6fc;position:sticky;top:0}
 .pt-legend::-webkit-scrollbar-track{background:transparent}
 .pt-legend::-webkit-scrollbar-thumb{background:rgba(160,130,180,.18);border-radius:2px;margin:0 10px}
 .pt-legend::-webkit-scrollbar-thumb:hover{background:rgba(160,130,180,.32)}
-.pt-lg-group{display:flex;flex-direction:column;align-items:flex-start;gap:1px;flex:none}
-.pt-lg-date{font-size:8px;color:#9a8aa4;font-weight:600;padding-left:1px;cursor:pointer;user-select:none}
-.pt-lg-date:hover{color:#7b238c}
+.pt-lg-group{display:flex;flex-direction:column;align-items:flex-start;gap:1px;flex:none;cursor:pointer;user-select:none;border-radius:4px;padding:2px 4px;margin:-2px -4px}
+.pt-lg-group:hover .pt-lg-date{color:#7b238c}
+.pt-lg-date{font-size:8px;color:#9a8aa4;font-weight:600;padding-left:1px}
 .pt-lg-group.off .pt-lg-date{opacity:.35;text-decoration:line-through}
-.pt-legend .pt-lg{display:inline-flex;align-items:center;gap:3px;font-size:8px;color:#6b5a76;cursor:default;user-select:none}
+.pt-legend .pt-lg{display:inline-flex;align-items:center;gap:3px;font-size:8px;color:#6b5a76;cursor:inherit}
 .pt-legend .pt-lg.off{opacity:.35;text-decoration:line-through}
 .pt-legend .pt-lg i{width:14px;height:0;border-top:2px solid;border-radius:2px;display:inline-block;position:relative}
 .pt-legend .pt-lg i::after{content:'';position:absolute;left:5px;top:-3px;width:5px;height:5px;border:1.5px solid currentColor;border-radius:50%;background:#fff}
@@ -554,7 +554,8 @@ function renderPlatform(host,prov,dates,curView,state){
     const ss=dataSeries.filter(item=>visible(item)).map(toChart);
     series.length=0;ss.forEach(s=>series.push(s));drawChart();hide();
   }
-  host.querySelectorAll('.pt-lg-date').forEach(el=>{
+  // 点整个日期组（日期文字 / 实际 / 预测 任意位置）都切换这一天的显隐
+  host.querySelectorAll('.pt-lg-group').forEach(el=>{
     const d=el.dataset.date;
     el.onclick=()=>{state.dateOff[d]=!state.dateOff[d];syncLegend()};
   });
