@@ -27,7 +27,10 @@ test('real prices default shows Hebei 11-24 with six linked metrics and no misma
   assert.equal(d.load.forecastDate,'2026-11-24');
   assert.equal(d.metrics.length,6,'首屏与查询均为 6 项指标，不跳变');
   assert.deepEqual(d.metrics.map(item=>item.label),['日前均价','实时均价','最高温度','新能源总出力','光伏出力','风电出力']);
-  assert.equal(d.multiDay.byType['3'].filter(x=>x.rows.length).length,3,'默认日期日前预测有真实数据，首屏能看到预测曲线');
+  assert.ok(d.multiDay.byType['3'].filter(x=>x.rows.length).length>=3,'默认日期日前预测有真实数据，首屏能看到预测曲线');
+  assert.ok(d.multiDay.dates.length<=7,'多日曲线最多展示 7 天，避免图上线条过多');
+  assert.ok(d.multiDay.totalAvailable>=29,'30 天真实快照已就绪，超出展示窗口的数据仍可查询');
+  assert.equal(d.multiDay.allDates.length,d.multiDay.totalAvailable);
 });
 
 test('real price metrics follow queried province/date and never fall back to another snapshot',()=>{
@@ -72,6 +75,17 @@ test('real prices accept bare date or province and ignore unrelated keywords',()
   const other=call('储能收益');
   assert.equal(other.forecastDate,'2026-11-24','无关关键词应回退到默认快照');
   assert.equal(other.query.provinceCode,'130000');
+});
+
+test('explicit missing province/date is reported, never silently falls back to default',()=>{
+  const {app}=makeApp();
+  const url=new URL('http://localhost/api/enterprise/real/modules/prices?q='+encodeURIComponent('山东 2026-11-22'));
+  let thrown=null;
+  try{app.handle({method:'GET'},{setHeader(){}},url)}catch(e){thrown=e}
+  assert.ok(thrown,'山东 11-22 平台接口报错无数据，应明确告知');
+  assert.equal(thrown.code,404);
+  assert.match(thrown.message,/暂无真实数据/);
+  assert.match(thrown.message,/可查日期/);
 });
 
 test('empty platform dataType is reported empty, never fabricated',()=>{
