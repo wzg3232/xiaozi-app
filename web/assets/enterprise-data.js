@@ -123,7 +123,11 @@ function platformPriceChart(multiDay){
       const marks=day.rows.map((r,i)=>i%markStep===0||i===day.rows.length-1?`<circle cx="${X(i).toFixed(2)}" cy="${Y(number(r.value)??0).toFixed(2)}" r="2.2" fill="#fff" stroke="${color}" stroke-width="1.2"/>`:'').join('');
       return `<polyline points="${points}" fill="none" stroke="${color}" stroke-width="2.2"${dash} stroke-linecap="round" stroke-linejoin="round"/>${marks}`;
     })).join('');
-    const legend=defs.flatMap(d=>d.days.map(day=>`<span class="pt-lg"><i class="${d.index>0?'dash':''}" style="border-color:${colorOf(day)};color:${colorOf(day)}"></i>${esc(day.date.slice(5))}日 ${esc(d.short)}</span>`)).join('');
+    // 图例按日期分组竖排：实际在上、预测紧贴在正下方，各组横向排列。
+    const legend=dates.map(date=>{
+      const items=defs.flatMap(d=>d.days.filter(day=>day.date===date).map(day=>`<span class="pt-lg"><i class="${d.index>0?'dash':''}" style="border-color:${colorOf(day)};color:${colorOf(day)}"></i>${esc(d.short)}</span>`)).join('');
+      return `<div class="pt-lg-group"><span class="pt-lg-date">${esc(date.slice(5))}日</span>${items}</div>`;
+    }).join('');
     const xAxis=xLabels.map((lb,i)=>i===0||i===xLabels.length-1||i%Math.max(1,Math.floor(xLabels.length/6))===0?`<text x="${X(i)}" y="${height+25}" text-anchor="middle">${esc(lb)}</text>`:'').join('');
     const head=`<tr><th>日期</th><th>数据名称</th>${xLabels.map(lb=>`<th>${esc(lb)}</th>`).join('')}</tr>`;
     const body=dates.map(date=>defs.map(d=>{
