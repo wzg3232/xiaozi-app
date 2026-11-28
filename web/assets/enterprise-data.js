@@ -86,14 +86,50 @@ function unifiedTypeChart(byType,meta){
     +`<p class="ug-note">6 类数据单位不同（电价 元/MWh、负荷与新能源 MW），曲线按各自量程归一化后叠加，仅对比走势；精确数值见下表。</p>`
     +`<div class="ug-table-scroll"><table><thead>${head}</thead><tbody>${body}</tbody></table></div>${empties}</div>`;
 }
+// 平台式电价曲线：radio+label 做类型标签切换（无 JS），每个类型一张「各日曲线叠加」图，数据表行=日期。
+const PT_COLORS=['#19a5a5','#9b7fd4','#3f8fd0','#d98a3d','#5aa878','#7a86c8'];
+function platformPriceChart(multiDay){
+  const order=['1','2','3','4','5','6'],meta=multiDay.meta||{},dates=multiDay.dates||[];
+  const inputs=order.map((dt,i)=>`<input type="radio" name="pt-type" id="pt-t${dt}" ${i===0?'checked':''}>`).join('');
+  const tabLabels=order.map(dt=>`<label for="pt-t${dt}" class="pt-tab">${esc((meta[dt]||{}).label||('类型 '+dt))}</label>`).join('');
+  const panels=order.map(dt=>{
+    const m=meta[dt]||{},label=m.label||('类型 '+dt),unit=m.unit||'';
+    const days=(multiDay.byType&&multiDay.byType[dt])||[];
+    const withData=days.filter(d=>Array.isArray(d.rows)&&d.rows.length);
+    const xCount=Math.max(1,...withData.map(d=>d.rows.length));
+    const xLabels=withData[0]?withData[0].rows.map(r=>String(r.hour??'')):[];
+    const width=600,height=170;
+    const vals=withData.flatMap(d=>d.rows.map(r=>number(r.value))).filter(v=>v!==null);
+    const min=vals.length?Math.min(0,...vals):0,max=vals.length?Math.max(1,...vals):1,range=max-min||1;
+    const X=i=>xCount>1?i/(xCount-1)*width:width/2;
+    const Y=v=>height-(v-min)/range*height;
+    const grid=[0,.5,1].map(f=>`<line x1="0" y1="${height*f}" x2="${width}" y2="${height*f}" stroke="#eee7f2" stroke-dasharray="3 5"/><text x="-7" y="${height*f+3}" text-anchor="end">${esc(display(max-(max-min)*f))}</text>`).join('');
+    const lines=withData.map((d,di)=>`<polyline points="${d.rows.map((r,i)=>X(i).toFixed(2)+','+Y(number(r.value)??0).toFixed(2)).join(' ')}" fill="none" stroke="${PT_COLORS[dates.indexOf(d.date)%PT_COLORS.length]}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>`).join('');
+    const legend=withData.map((d,di)=>`<span class="pt-lg"><i style="border-color:${PT_COLORS[dates.indexOf(d.date)%PT_COLORS.length]};color:${PT_COLORS[dates.indexOf(d.date)%PT_COLORS.length]}"></i>${esc(d.date.slice(5))}日 ${esc(label)}</span>`).join('');
+    const xAxis=xLabels.map((lb,i)=>i===0||i===xLabels.length-1||i%Math.max(1,Math.floor(xLabels.length/6))===0?`<text x="${X(i)}" y="${height+25}" text-anchor="middle">${esc(lb)}</text>`:'').join('');
+    const head=`<tr><th>日期</th><th>数据名称</th>${xLabels.map(lb=>`<th>${esc(lb)}</th>`).join('')}</tr>`;
+    const body=days.map(d=>`<tr><th>${esc(d.date.slice(5))}</th><th>${esc(label)}</th>${Array.from({length:xCount},(_,i)=>`<td>${d.rows[i]?esc(display(d.rows[i].value)):'—'}</td>`).join('')}</tr>`).join('');
+    const empty=withData.length?'':`<p class="enterprise-real-notice">${esc(label)}：平台接口当前返回空，不补造数据。</p>`;
+    return `<div class="pt-panel" data-pt="${dt}">`
+      +`<div class="pt-ylab">${unit==='元/MWh'?'价格 ¥/MWh':esc(label+'（'+(unit||'—')+'）')}</div>`
+      +`<div class="pt-legend">${legend}</div>`
+      +`<svg class="enterprise-line-chart" viewBox="0 0 650 210" role="img" aria-label="${esc(label)}各日曲线"><g transform="translate(35,12)">${grid}${lines}${xAxis}</g></svg>`
+      +empty
+      +`<div class="pt-table-scroll"><table><thead>${head}</thead><tbody>${body}</tbody></table></div></div>`;
+  }).join('');
+  return `<section class="enterprise-subsection pt-section"><div class="enterprise-subsection-title"><h3>电价曲线（预测/实际）</h3><span>${esc(multiDay.province||'')} · ${dates.length} 日 · 真实数据</span></div>`
+    +`<p class="chart-note">选数据类型查看该类型各日真实曲线；同一 Y 轴可直接比较，精确值见下表。</p>`
+    +inputs+`<div class="pt-tabs">${tabLabels}</div>${panels}</section>`;
+}
 function prices(data){
-  const byType=data.seriesByType,meta=data.dataTypeMeta||{};
+  const byType=data.seriesByType,meta=data.dataTypeMeta||{},multiDay=data.multiDay;
   const sourceDates=`<p class="data-source-dates">${data.forecastDate?'数据日期：'+esc(data.forecastDate):''}${data.historyDate?' · 对照日期：'+esc(data.historyDate):''}${data.province?' · 省份：'+esc(data.province):''}</p>`;
-  // 真实数据：价格查询与出清电价预测合并为一张 6 类叠加图，避免同一条日前电价曲线重复绘制。
+  // 平台式电价曲线：单类型 × 多日叠加，类型标签切换，数据表行=日期。
+  if(multiDay&&Array.isArray(multiDay.dates)&&multiDay.dates.length){
+    return metrics(data.metrics)+platformPriceChart(multiDay)+sourceDates;
+  }
   if(byType&&typeof byType==='object'&&Object.values(byType).some(rows=>Array.isArray(rows)&&rows.length)){
-    return metrics(data.metrics)
-      +`<section class="enterprise-subsection"><div class="enterprise-subsection-title"><h3>价格查询 · 出清电价预测</h3><span>共 6 类 · 真实数据归一化叠加</span></div>`
-      +unifiedTypeChart(byType,meta)+sourceDates+`</section>`;
+    return metrics(data.metrics)+platformPriceChart({province:data.province,meta,dates:[data.forecastDate||'当日'],byType:Object.fromEntries(Object.entries(byType).map(([dt,rows])=>[dt,[{date:data.forecastDate||'当日',rows}]]))})+sourceDates;
   }
   // 演示 fixture 无 6 类数据时，保留原「实际日前电价曲线」。
   return metrics(data.metrics)+chart(data.series,[{key:'predicted',label:'实际日前电价',color:'#9460b0'},{key:'actual',label:'前一日价格',color:'#9db3d3'}],data.unit||'元/MWh','实际日前电价曲线')+sourceDates+hourlyTable(data.series,[{key:'hour',label:'时刻'},{key:'predicted',label:'日前电价'},{key:'actual',label:'前一日'}]);
