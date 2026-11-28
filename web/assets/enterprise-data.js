@@ -114,10 +114,14 @@ function platformPriceChart(multiDay){
     const Y=value=>height-(value-min)/range*height;
     const grid=[0,.5,1].map(f=>`<line x1="0" y1="${height*f}" x2="${width}" y2="${height*f}" stroke="#eee7f2" stroke-dasharray="3 5"/><text x="-7" y="${height*f+3}" text-anchor="end">${esc(display(max-(max-min)*f))}</text>`).join('');
     const colorOf=day=>PT_COLORS[dates.indexOf(day.date)%PT_COLORS.length];
+    // 先画折线，再叠加抽稀的空心数据点（白底+线色描边），多条线重叠时仍可分辨。
+    const markStep=Math.max(1,Math.floor(xCount/12));
     const lines=defs.flatMap(d=>d.days.map(day=>{
       const dash=d.index>0?' stroke-dasharray="6 4"':'';
+      const color=colorOf(day);
       const points=day.rows.map((r,i)=>X(i).toFixed(2)+','+Y(number(r.value)??0).toFixed(2)).join(' ');
-      return `<polyline points="${points}" fill="none" stroke="${colorOf(day)}" stroke-width="2.2"${dash} stroke-linecap="round" stroke-linejoin="round"/>`;
+      const marks=day.rows.map((r,i)=>i%markStep===0||i===day.rows.length-1?`<circle cx="${X(i).toFixed(2)}" cy="${Y(number(r.value)??0).toFixed(2)}" r="2.2" fill="#fff" stroke="${color}" stroke-width="1.2"/>`:'').join('');
+      return `<polyline points="${points}" fill="none" stroke="${color}" stroke-width="2.2"${dash} stroke-linecap="round" stroke-linejoin="round"/>${marks}`;
     })).join('');
     const legend=defs.flatMap(d=>d.days.map(day=>`<span class="pt-lg"><i class="${d.index>0?'dash':''}" style="border-color:${colorOf(day)};color:${colorOf(day)}"></i>${esc(day.date.slice(5))}日 ${esc(d.short)}</span>`)).join('');
     const xAxis=xLabels.map((lb,i)=>i===0||i===xLabels.length-1||i%Math.max(1,Math.floor(xLabels.length/6))===0?`<text x="${X(i)}" y="${height+25}" text-anchor="middle">${esc(lb)}</text>`:'').join('');
