@@ -55,6 +55,18 @@ function shapeFromBundle(bundle,prov,date){
   const seriesByType={};
   // 负荷(dt5)与其余 5 类统一作为出清电价预测的折叠面板，字段同为 value。
   for(const dt of ['1','2','3','4','5','6'])seriesByType[dt]=toRows(s[dt],'value');
+  // 平台式「单类型 × 多日」数据：该省全部真实日期、全部 6 类，供电价曲线按类型切换叠加各日。
+  const multiDay={province:m.province||bundle.provinces[prov],provinceCode:prov,dates:[],meta:bundle.meta,byType:{}};
+  for(const key of Object.keys(bundle.data||{})){
+    if(!key.startsWith(prov+'_'))continue;
+    const d=key.slice(prov.length+1),rec=bundle.data[key];
+    multiDay.dates.push(d);
+    for(const dt of ['1','2','3','4','5','6']){
+      (multiDay.byType[dt]=multiDay.byType[dt]||[]).push({date:d,rows:toRows((rec.series||{})[dt],'value')});
+    }
+  }
+  multiDay.dates.sort();
+  for(const dt of Object.keys(multiDay.byType))multiDay.byType[dt].sort((a,b)=>a.date.localeCompare(b.date));
   const loadRows=toRows(s['5'],'predicted');
   const load={
     source:bundle.source,forecastDate:date,province:m.province||bundle.provinces[prov],
@@ -64,7 +76,7 @@ function shapeFromBundle(bundle,prov,date){
   return {
     metrics,series,unit:'元/MWh',forecastDate:date,historyDate:date,
     province:m.province||bundle.provinces[prov],source:bundle.source,
-    seriesByType,dataTypeMeta:bundle.meta,load,
+    seriesByType,dataTypeMeta:bundle.meta,load,multiDay,
     query:{provinceCode:prov,date}
   };
 }
@@ -116,7 +128,8 @@ export function createRealElectricity({json,fail}){
         if(selected){
           shaped={...shaped,
             seriesByType:selected.seriesByType,dataTypeMeta:selected.dataTypeMeta,
-            load:selected.load,forecastDate:selected.forecastDate,historyDate:selected.historyDate,
+            load:selected.load,multiDay:selected.multiDay,
+            forecastDate:selected.forecastDate,historyDate:selected.historyDate,
             query:selected.query};
         }
       }
