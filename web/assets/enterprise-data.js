@@ -56,25 +56,25 @@ function energy(data){
 }
 function prices(data){
   const main=metrics(data.metrics)+chart(data.series,[{key:'predicted',label:'实际日前电价',color:'#9460b0'},{key:'actual',label:'前一日价格',color:'#9db3d3'}],data.unit||'元/MWh','实际日前电价曲线')+`<p class="data-source-dates">${data.forecastDate?'数据日期：'+esc(data.forecastDate):''}${data.historyDate?' · 对照日期：'+esc(data.historyDate):''}${data.province?' · 省份：'+esc(data.province):''}</p>`+hourlyTable(data.series,[{key:'hour',label:'时刻'},{key:'predicted',label:'日前电价'},{key:'actual',label:'前一日'}]);
-  // 出清电价预测接口 dataType 1/2/3/4/6：逐类型真实曲线，平台无数据的类型明确标注。
+  // 出清电价预测接口：逐类型真实曲线，平台无数据的类型明确标注。
   const byType=data.seriesByType,meta=data.dataTypeMeta||{};
   let typeSection='';
   if(byType&&typeof byType==='object'){
     const order=['1','2','3','4','6'];
     const panels=order.filter(dt=>Array.isArray(byType[dt])).map(dt=>{
       const m=meta[dt]||{},rows=byType[dt];
-      const label=m.label||('dataType '+dt);
+      const label=m.label||('数据类型 '+dt);
       const unit=m.unit||'元/MWh';
       const desc=m.desc||'';
-      if(!rows.length)return `<details class="data-hourly" data-datatype="${esc(dt)}"><summary>dataType ${esc(dt)} · ${esc(label)} — 平台暂无数据</summary><p class="enterprise-real-notice">该类型平台接口当前返回空，不补造数据。</p></details>`;
-      const c=chart(rows,[{key:'value',label:label,color:'#9460b0'}],unit,label+`曲线（dataType ${dt}）`);
+      if(!rows.length)return `<details class="data-hourly" data-datatype="${esc(dt)}"><summary>${esc(label)} — 平台暂无数据</summary><p class="enterprise-real-notice">该类型平台接口当前返回空，不补造数据。</p></details>`;
+      const c=chart(rows,[{key:'value',label:label,color:'#9460b0'}],unit,label+`曲线`);
       const tbl=hourlyTable(rows,[{key:'hour',label:'时刻'},{key:'value',label:label+' '+unit}]);
-      return `<details class="data-hourly" data-datatype="${esc(dt)}"><summary>dataType ${esc(dt)} · ${esc(label)} · ${rows.length} 点 · ${esc(unit)}</summary>${c}${tbl}${desc?`<p class="enterprise-real-notice">${esc(desc)}</p>`:''}</details>`;
+      return `<details class="data-hourly" data-datatype="${esc(dt)}"><summary>${esc(label)} · ${rows.length} 点 · ${esc(unit)}</summary>${c}${tbl}${desc?`<p class="enterprise-real-notice">${esc(desc)}</p>`:''}</details>`;
     }).join('');
-    if(panels)typeSection=`<section class="enterprise-subsection"><div class="enterprise-subsection-title"><h3>出清电价预测 · 数据类型</h3><span>dataType 1/2/3/4/6</span></div>${panels}</section>`;
+    if(panels)typeSection=`<section class="enterprise-subsection"><div class="enterprise-subsection-title"><h3>出清电价预测 · 数据类型</h3><span>共 5 类 · 真实数据</span></div>${panels}</section>`;
   }
-  // 负荷曲线（dataType 5）：用户要求恢复，用平台真实负荷快照。
-  const loadSection=data.load&&data.load.series?`<section class="enterprise-subsection" data-load-section><div class="enterprise-subsection-title"><h3>24 小时负荷预测</h3><span>dataType 5 · 电价预测辅助要素</span></div>${loadForecast(data.load)}</section>`:'';
+  // 负荷曲线：用平台真实负荷快照。
+  const loadSection=data.load&&data.load.series?`<section class="enterprise-subsection" data-load-section><div class="enterprise-subsection-title"><h3>24 小时负荷预测</h3><span>辅助要素 · 真实数据</span></div>${loadForecast(data.load)}</section>`:'';
   return main+typeSection+loadSection;
 }
 function loadForecast(data){
