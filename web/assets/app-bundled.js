@@ -1,4 +1,4 @@
-var __ASSET_URL__=new URL(\"./app-bundled.js\",document.baseURI).href;
+var __ASSET_URL__=new URL("./app-bundled.js",document.baseURI).href;
 (() => {
   // web/assets/welcome.js
   var WELCOME_SEEN_KEY = "xiaozi.welcome.seen.v1";
@@ -1002,7 +1002,7 @@ var __ASSET_URL__=new URL(\"./app-bundled.js\",document.baseURI).href;
       selectedModule = module2;
       dataMode = module2.id === "prices" ? "real" : module2.capabilities.query ? "enterprise" : "demo";
       lastBusinessResult = null;
-      const demo = dataMode === "demo", placeholder = dataMode === "real" ? "\u771F\u5B9E\u6570\u636E\u5FEB\u7167\uFF0C\u70B9\u51FB\u67E5\u8BE2\u8BFB\u53D6\u6570\u636E" : module2.demoId === "knowledge" ? "\u641C\u7D22\u6587\u6863\u5173\u952E\u8BCD\uFF0C\u5982\u201C\u50A8\u80FD\u201D" : module2.demoId === "projects" ? "\u641C\u7D22\u9879\u76EE\u540D\u79F0\u6216\u5173\u952E\u8BCD" : "\u8F93\u5165\u67E5\u8BE2\u5173\u952E\u8BCD\uFF0C\u6216\u76F4\u63A5\u67E5\u8BE2";
+      const demo = dataMode === "demo", placeholder = dataMode === "real" ? "\u8F93\u5165\u7701\u4EFD\u4E0E\u65E5\u671F\uFF0C\u5982\u201C\u6C5F\u82CF 2026-11-24\u201D\u6216\u201C2026-11-24\u201D" : module2.demoId === "knowledge" ? "\u641C\u7D22\u6587\u6863\u5173\u952E\u8BCD\uFF0C\u5982\u201C\u50A8\u80FD\u201D" : module2.demoId === "projects" ? "\u641C\u7D22\u9879\u76EE\u540D\u79F0\u6216\u5173\u952E\u8BCD" : "\u8F93\u5165\u67E5\u8BE2\u5173\u952E\u8BCD\uFF0C\u6216\u76F4\u63A5\u67E5\u8BE2";
       const sourceTag = dataMode === "real" ? '<span class="enterprise-data-source real">\u771F\u5B9E\u6570\u636E \xB7 meter \u7535\u4EF7\u9884\u6D4B\u5E73\u53F0</span>' : "";
       dom(".management-scroll").innerHTML = `<button class="enterprise-back" data-manage="back">${ico("back")}\u5DE5\u4F5C\u53F0</button><section class="management-detail-head"><span class="module-icon ${module2.icon}">${ico(module2.icon)}</span><div><h2>${escapeHtml2(module2.title)}</h2><p>${escapeHtml2(module2.description)}</p>${sourceTag}</div></section><form class="enterprise-query"><label for="enterprise-query-input">\u4E1A\u52A1\u67E5\u8BE2</label><div><input id="enterprise-query-input" name="query" placeholder="${escapeHtml2(placeholder)}" maxlength="${demo ? 120 : 500}"><button class="button" type="submit">\u67E5\u8BE2</button></div></form><section class="enterprise-query-result" aria-live="polite"><p class="enterprise-loading">\u6B63\u5728\u8BFB\u53D6\u6570\u636E\u2026</p></section>`;
       dom(".management-scroll").scrollTop = 0;

@@ -179,7 +179,7 @@ export function createEnterprisePage({host,tab,api,post,getSession,isCurrent=()=
   }
   function renderModule(id){
     const module=normalizeEnterpriseModules(workspace).find(m=>m.id===id);if(!module)return;selectedModule=module;dataMode=module.id==='prices'?'real':(module.capabilities.query?'enterprise':'demo');lastBusinessResult=null;
-    const demo=dataMode==='demo',placeholder=dataMode==='real'?'真实数据快照，点击查询读取数据':module.demoId==='knowledge'?'搜索文档关键词，如“储能”':module.demoId==='projects'?'搜索项目名称或关键词':'输入查询关键词，或直接查询';
+    const demo=dataMode==='demo',placeholder=dataMode==='real'?'输入省份与日期，如“江苏 2026-11-24”或“2026-11-24”':module.demoId==='knowledge'?'搜索文档关键词，如“储能”':module.demoId==='projects'?'搜索项目名称或关键词':'输入查询关键词，或直接查询';
     const sourceTag=dataMode==='real'?'<span class="enterprise-data-source real">真实数据 · meter 电价预测平台</span>':'';
     dom('.management-scroll').innerHTML=`<button class="enterprise-back" data-manage="back">${ico('back')}工作台</button><section class="management-detail-head"><span class="module-icon ${module.icon}">${ico(module.icon)}</span><div><h2>${escapeHtml(module.title)}</h2><p>${escapeHtml(module.description)}</p>${sourceTag}</div></section><form class="enterprise-query"><label for="enterprise-query-input">业务查询</label><div><input id="enterprise-query-input" name="query" placeholder="${escapeHtml(placeholder)}" maxlength="${demo?120:500}"><button class="button" type="submit">查询</button></div></form><section class="enterprise-query-result" aria-live="polite"><p class="enterprise-loading">正在读取数据…</p></section>`;
     dom('.management-scroll').scrollTop=0;
