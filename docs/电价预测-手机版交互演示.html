@@ -824,16 +824,19 @@ let tt;function toast(msg){const t=document.getElementById('toast');t.textConten
      focusDate=null;
      syncYm();toast('已清空，请点选日期');
    }else{
-    const pds=datesOfPeriod();
-    if(!pds.length){toast('该年月暂无数据，导入后可选');return false}
+    // 「该日近 N 天」以该日为终点往前取满 N 个有数据日，允许跨月，不受当前年月边界截断
+    const all=QDATA.dates;
+    if(!all.length){toast('暂无数据，导入后可选');return false}
     const n=Number(q);
     const cur=QDATA.dates.filter(d=>selected.has(d));
     // 以用户最近点选的日期为基准；即使最新日仍被勾选，也不会把快捷范围弹到最新日
-    const anchor=focusDate&&pds.indexOf(focusDate)>=0?focusDate:(cur.length?cur[cur.length-1]:pds[pds.length-1]);
-    const idx=pds.indexOf(anchor);
-    const end=idx>=0?idx:pds.filter(d=>d<=anchor).length;
-    selected=new Set(pds.slice(Math.max(0,end-n+1),end+1));
+    const anchor=focusDate&&all.indexOf(focusDate)>=0?focusDate:(cur.length?cur[cur.length-1]:all[all.length-1]);
+    const idx=all.indexOf(anchor);
+    const end=idx>=0?idx:all.filter(d=>d<=anchor).length;
+    selected=new Set(all.slice(Math.max(0,end-n+1),end+1));
     focusDate=anchor;
+    const span=QDATA.dates.filter(d=>selected.has(d));
+    if(span.length&&span[0].slice(0,7)!==span[span.length-1].slice(0,7))toast('已跨月取满 '+n+' 天');
    }
    drawList();focusRange();syncTrigger();render();return true;
  }
