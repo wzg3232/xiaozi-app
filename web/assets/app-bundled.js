@@ -157,7 +157,7 @@ var __ASSET_URL__=new URL("./app-bundled.js",document.baseURI).href;
     const byType = data.seriesByType, meta = data.dataTypeMeta || {};
     let typeSection = "";
     if (byType && typeof byType === "object") {
-      const order = ["1", "2", "3", "4", "6"];
+      const order = ["1", "2", "3", "4", "5", "6"];
       const panels = order.filter((dt) => Array.isArray(byType[dt])).map((dt) => {
         const m = meta[dt] || {}, rows = byType[dt];
         const label = m.label || "\u6570\u636E\u7C7B\u578B " + dt;
@@ -168,18 +168,9 @@ var __ASSET_URL__=new URL("./app-bundled.js",document.baseURI).href;
         const tbl = hourlyTable(rows, [{ key: "hour", label: "\u65F6\u523B" }, { key: "value", label: label + " " + unit }]);
         return `<details class="data-hourly" data-datatype="${esc(dt)}"><summary>${esc(label)} \xB7 ${rows.length} \u70B9 \xB7 ${esc(unit)}</summary>${c}${tbl}${desc ? `<p class="enterprise-real-notice">${esc(desc)}</p>` : ""}</details>`;
       }).join("");
-      if (panels) typeSection = `<section class="enterprise-subsection"><div class="enterprise-subsection-title"><h3>\u51FA\u6E05\u7535\u4EF7\u9884\u6D4B \xB7 \u6570\u636E\u7C7B\u578B</h3><span>\u5171 5 \u7C7B \xB7 \u771F\u5B9E\u6570\u636E</span></div>${panels}</section>`;
+      if (panels) typeSection = `<section class="enterprise-subsection"><div class="enterprise-subsection-title"><h3>\u51FA\u6E05\u7535\u4EF7\u9884\u6D4B \xB7 \u6570\u636E\u7C7B\u578B</h3><span>\u5171 6 \u7C7B \xB7 \u771F\u5B9E\u6570\u636E</span></div>${panels}</section>`;
     }
-    const loadSection = data.load && data.load.series ? `<section class="enterprise-subsection" data-load-section><div class="enterprise-subsection-title"><h3>24 \u5C0F\u65F6\u8D1F\u8377\u9884\u6D4B</h3><span>\u8F85\u52A9\u8981\u7D20 \xB7 \u771F\u5B9E\u6570\u636E</span></div>${loadForecast(data.load)}</section>` : "";
-    return main + typeSection + loadSection;
-  }
-  function loadForecast(data) {
-    const hasActual = (Array.isArray(data.series) ? data.series : []).some((row) => row.actual !== null && row.actual !== void 0);
-    const lines = [{ key: "predicted", label: "\u9884\u6D4B\u8D1F\u8377", color: "#9460b0" }];
-    if (hasActual) lines.push({ key: "actual", label: "\u5B9E\u9645\u8D1F\u8377", color: "#9db3d3" });
-    const columns = [{ key: "hour", label: "\u65F6\u523B" }, { key: "predicted", label: "\u9884\u6D4B " + (data.unit || "GW") }];
-    if (hasActual) columns.push({ key: "actual", label: "\u5B9E\u9645 " + (data.unit || "GW") });
-    return metrics(data.metrics) + chart(data.series, lines, data.unit || "GW", "24 \u5C0F\u65F6\u8D1F\u8377\u9884\u6D4B") + `<p class="data-source-dates">${data.forecastDate ? "\u6570\u636E\u65E5\u671F\uFF1A" + esc(data.forecastDate) : ""}${data.province ? " \xB7 \u7701\u4EFD\uFF1A" + esc(data.province) : ""}</p>` + hourlyTable(data.series, columns) + (!hasActual ? '<p class="enterprise-real-notice">\u5B9E\u9645\u8D1F\u8377\u63A5\u53E3\u5F53\u524D\u8FD4\u56DE\u7A7A\uFF0C\u672C\u9875\u4EC5\u5C55\u793A\u9884\u6D4B\u503C\uFF0C\u4E0D\u8865\u9020\u5B9E\u9645\u6570\u636E\u3002</p>' : "");
+    return main + typeSection;
   }
   function knowledge(data, mode) {
     const documents = Array.isArray(data.documents) ? data.documents : [];
