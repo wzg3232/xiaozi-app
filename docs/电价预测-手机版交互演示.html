@@ -898,14 +898,27 @@ function renderPlatform(host,prov,dates,curView,state){
   const fullBtn=host.querySelector('#ptFull');
   if(fullBtn)fullBtn.onclick=()=>{
     state.fsTableOpen=true;  // 进入全屏默认展开详细数据，再点按钮才收起
+    // 全屏=展示态：出清电价版面进入时自动选最近7天复刻多色叠加效果；关闭后恢复进入前日期，不改默认规则
+    const qctl=window.__QCTL;
+    let snap=null,fsDates=dates;
+    if(!isLoad&&qctl&&qctl.setRecentDays){
+      snap=qctl.snapshot?qctl.snapshot():null;
+      const r=qctl.setRecentDays(7);if(r&&r.length)fsDates=r;
+      state.vis={};state.dateOff={};
+    }
     const ov=document.createElement('div');ov.className='pt-fullscreen';
     ov.innerHTML='<button class="pt-close">✕ 关闭</button>'
       +'<div class="pt-fs-card"><div class="pt-fs-status"><span>9:41</span><span>●●● ▰</span></div><div class="pt-fs-host"></div></div>';
     document.body.appendChild(ov);  // 横屏手机覆盖整个浏览器视口，居中显示
-    renderPlatform(ov.querySelector('.pt-fs-host'),prov,dates,curView,state);
-    ov.querySelector('.pt-close').onclick=()=>ov.remove();
+    renderPlatform(ov.querySelector('.pt-fs-host'),prov,fsDates,curView,state);
+    const closeFs=()=>{
+      if(snap&&qctl&&qctl.restore)qctl.restore(snap);  // 恢复主页面进入前的日期选择
+      state.vis={};state.dateOff={};state.fsTableOpen=false;
+      ov.remove();
+    };
+    ov.querySelector('.pt-close').onclick=closeFs;
     ov.onclick=e=>{
-      if(e.target===ov){ov.remove();return}  // 点遮罩空白处关闭全屏
+      if(e.target===ov){closeFs();return}  // 点遮罩空白处关闭全屏
       const fh=ov.querySelector('.pt-fs-host');
       if(fh&&fh._fsCloseDate&&!e.target.closest('.fs-date'))fh._fsCloseDate();  // 点面板外收起日期
     };
@@ -1131,8 +1144,24 @@ let tt;function toast(msg){const t=document.getElementById('toast');t.textConten
      if(!toggleDate(d))return false;
      drawList();syncTrigger();render();return true;
    },
-   quick:q=>handleQuick(q)
- };
+  quick:q=>handleQuick(q),
+  // 全屏展示用：快照/恢复日期状态 + 直接设为最近N天（不走快捷"再点撤销"逻辑）
+  snapshot:()=>({selected:new Set(selected),focusDate:focusDate,period:{...period},activeQuick:activeQuick,quickBackup:quickBackup?{selected:new Set(quickBackup.selected),focusDate:quickBackup.focusDate,period:{...quickBackup.period}}:null}),
+  setRecentDays:n=>{
+    const all=QDATA.dates;if(!all.length)return[];
+    selected=new Set(all.slice(-n));focusDate=all[all.length-1];
+    const last=focusDate;period={year:Number(last.slice(0,4)),month:Number(last.slice(5,7))};
+    activeQuick=null;quickBackup=null;syncQuickBtns();
+    syncYm();drawList();syncTrigger();render();
+    return QDATA.dates.filter(d=>selected.has(d));
+  },
+  restore:snap=>{
+    if(!snap)return;
+    selected=new Set(snap.selected);focusDate=snap.focusDate;period={...snap.period};
+    activeQuick=snap.activeQuick;quickBackup=snap.quickBackup?{selected:new Set(snap.quickBackup.selected),focusDate:snap.quickBackup.focusDate,period:{...snap.quickBackup.period}}:null;
+    syncQuickBtns();syncYm();drawList();syncTrigger();render();
+  }
+};
 })();
 
 // ===== 电价预测板块 · 二级版面切换（出清电价预测 / 用户负荷预测） =====
