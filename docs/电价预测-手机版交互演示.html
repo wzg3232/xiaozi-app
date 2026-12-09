@@ -223,7 +223,7 @@ th{color:#806a8b;font-weight:600;background:#faf6fc;position:sticky;top:0}
 .pt-fullscreen .pt-tab{font-size:11px;padding:6px 6px;border-radius:5px;white-space:nowrap}
 .pt-fullscreen .pt-dl{font-size:11px;padding:5px 7px;white-space:nowrap}
 /* 全屏：清屏(下拉) / 退出 两个按钮悬浮在头栏右侧，两种清屏态下仍可点 */
-.pt-fullscreen .pt-fs-acts{position:absolute;top:32px;left:22px;z-index:9;display:flex;gap:4px}
+.pt-fullscreen .pt-fs-acts{position:absolute;top:32px;left:22px;z-index:9;display:flex;flex-direction:column;gap:2px}
 .pt-fullscreen .pt-fs-clear{position:relative}  /* 下拉框右边缘与清屏按钮右边缘对齐 */
 .pt-fullscreen .pt-fs-act{position:relative;border:1px solid #b98fd0;background:#f3e8fa;color:#7b238c;border-radius:6px;width:40px;min-width:0;padding:4px 1px;font-size:10px;text-align:center;font-family:inherit;cursor:pointer;white-space:nowrap;font-weight:600}
 .pt-fullscreen .pt-fs-act#ptFsExit{width:40px;min-width:0}
@@ -692,8 +692,11 @@ function alignFsActs(ov){
     bar.style.width='auto';  // 先取消旧宽度，避免子元素被压缩后再测量导致宽度不更新
     const bs=[...bar.querySelectorAll('.pt-fs-act')];
     const gap=parseFloat(getComputedStyle(bar).columnGap)||0;
-    ov._actsW=Math.round(bs.reduce((n,b)=>n+b.getBoundingClientRect().width,0)+gap*Math.max(0,bs.length-1));
-    if(s.height)ov._actsTop=Math.max(0,Math.round(s.bottom-c.top-bd+4));  // 放到头栏下方，不遮住窗口/下载按钮
+    const col=getComputedStyle(bar).flexDirection==='column';
+    ov._actsW=col
+      ? Math.max.apply(null,bs.map(b=>Math.round(b.getBoundingClientRect().width)))
+      : Math.round(bs.reduce((n,b)=>n+b.getBoundingClientRect().width,0)+gap*Math.max(0,bs.length-1));
+    if(s.height)ov._actsTop=Math.max(0,Math.round(s.top-c.top-bd));  // 与下载所在头栏同一行，靠右侧空白竖排
     ov._actsLeft=Math.max(0,Math.round(a.right-c.left-bd-ov._actsW));
   }
   if(ov._actsTop!=null){bar.style.top=ov._actsTop+'px';bar.style.left=ov._actsLeft+'px';bar.style.width=ov._actsW+'px'}
@@ -1018,7 +1021,9 @@ function renderPlatform(host,prov,dates,curView,state){
       }
       const cd=ov.querySelector('#fsCurveDate');
       if(cd&&ov._actsTop!=null){
-        cd.style.top=(ov._actsTop+32)+'px';cd.style.left=ov._actsLeft+'px';cd.style.width=ov._actsW+'px';
+        const fsBar=ov.querySelector('.pt-fs-acts');
+        const fsBarH=fsBar?Math.round(fsBar.getBoundingClientRect().height):26;
+        cd.style.top=(ov._actsTop+fsBarH+4)+'px';cd.style.left=ov._actsLeft+'px';cd.style.width=ov._actsW+'px';
       }
     };
     const drawCurveDateList=()=>{
