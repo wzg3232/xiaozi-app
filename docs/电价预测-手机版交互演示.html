@@ -223,10 +223,11 @@ th{color:#806a8b;font-weight:600;background:#faf6fc;position:sticky;top:0}
 .pt-fullscreen .pt-tab{font-size:11px;padding:6px 6px;border-radius:5px;white-space:nowrap}
 .pt-fullscreen .pt-dl{font-size:11px;padding:5px 7px;white-space:nowrap}
 /* 全屏：清屏(下拉) / 退出 两个按钮悬浮在头栏右侧，两种清屏态下仍可点 */
-.pt-fullscreen .pt-fs-acts{position:absolute;top:32px;left:22px;z-index:9;display:flex;flex-direction:column;gap:2px}
+.pt-fullscreen .pt-fs-acts{position:absolute;top:32px;left:22px;z-index:9;display:flex;flex-direction:row;gap:1px}
+.pt-fullscreen.pt-curve .pt-fs-acts,.pt-fullscreen.pt-data .pt-fs-acts{flex-direction:column;gap:2px}
 .pt-fullscreen .pt-fs-clear{position:relative}  /* 下拉框右边缘与清屏按钮右边缘对齐 */
-.pt-fullscreen .pt-fs-act{position:relative;border:1px solid #b98fd0;background:#f3e8fa;color:#7b238c;border-radius:6px;width:40px;min-width:0;padding:4px 1px;font-size:10px;text-align:center;font-family:inherit;cursor:pointer;white-space:nowrap;font-weight:600}
-.pt-fullscreen .pt-fs-act#ptFsExit{width:40px;min-width:0}
+.pt-fullscreen .pt-fs-act{position:relative;border:1px solid #b98fd0;background:#f3e8fa;color:#7b238c;border-radius:6px;width:31px;min-width:0;padding:5px 1px;font-size:9px;text-align:center;font-family:inherit;cursor:pointer;white-space:nowrap;font-weight:600}
+.pt-fullscreen .pt-fs-act#ptFsExit{width:31px;min-width:0}
 .pt-fullscreen .pt-fs-act.on{background:#7b238c;border-color:#7b238c;color:#fff}
 /* 清屏态：两个按钮等宽，与清屏看数据页的竖列同宽 */
 .pt-fullscreen.pt-curve .pt-fs-act,.pt-fullscreen.pt-data .pt-fs-act{width:76px;min-width:0;font-size:10px;text-align:center;padding:5px 3px}
@@ -696,8 +697,10 @@ function alignFsActs(ov){
     ov._actsW=col
       ? Math.max.apply(null,bs.map(b=>Math.round(b.getBoundingClientRect().width)))
       : Math.round(bs.reduce((n,b)=>n+b.getBoundingClientRect().width,0)+gap*Math.max(0,bs.length-1));
-    if(s.height)ov._actsTop=Math.max(0,Math.round(s.top-c.top-bd));  // 与下载所在头栏同一行，靠右侧空白竖排
-    ov._actsLeft=Math.max(0,Math.round(a.right-c.left-bd-ov._actsW));
+    // 普通态横排：锚定卡片内容右缘（下双重边框），填下载右侧空白；清屏态竖排仍锚定原栏右缘
+    const clearMode=ov.classList.contains('pt-curve')||ov.classList.contains('pt-data');
+    if(s.height)ov._actsTop=Math.max(0,Math.round(s.top-c.top-bd));
+    ov._actsLeft=Math.max(0,Math.round((clearMode?a.right:c.right-bd)-c.left-bd-ov._actsW));
   }
   if(ov._actsTop!=null){bar.style.top=ov._actsTop+'px';bar.style.left=ov._actsLeft+'px';bar.style.width=ov._actsW+'px'}
 }
