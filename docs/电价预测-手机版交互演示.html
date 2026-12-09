@@ -1059,28 +1059,29 @@ function renderPlatform(host,prov,dates,curView,state){
       state.vis={};state.dateOff={};state.fsTableOpen=false;
       ov.remove();
     };
+    // 切换清屏模式：清屏态按钮本身改变文字（非下拉框），点它直接在曲线/数据间切换
+    const switchFsMode=(mode)=>{
+      const on=!ov.classList.contains('pt-'+mode);  // 再点同一项=退出清屏
+      ov.classList.remove('pt-curve','pt-data');
+      if(on)ov.classList.add('pt-'+mode);
+      ov.querySelectorAll('.pt-fs-menu button[data-mode]').forEach(b=>b.classList.toggle('on',on&&b.dataset.mode===mode));
+      const clearBtn=ov.querySelector('#ptFsClear');
+      if(clearBtn){
+        clearBtn.classList.toggle('on',on);
+        // 清屏态按钮只变文字、不带下拉箭头；普通态才是「清屏 ▾」下拉框
+        clearBtn.textContent=on?(mode==='curve'?'清屏看曲线':'清屏看数据'):'清屏 ▾';
+      }
+      const exitBtn=ov.querySelector('#ptFsExit');
+      if(exitBtn)exitBtn.textContent=on?'退出清屏':'退出';
+      ov.querySelector('#ptFsMenu').classList.remove('open');
+      const fh=ov.querySelector('.pt-fs-host');
+      if(on&&fh&&fh._fsCloseDate)fh._fsCloseDate();  // 清屏时收起日期面板
+      if(ov._renderFs)ov._renderFs();  // 清屏看数据：按钮并入顶行，需重绘
+    };
     ov.onclick=e=>{
       if(e.target===ov){closeFs();return}  // 点遮罩空白处关闭全屏
       const menuItem=e.target.closest('.pt-fs-menu button[data-mode]');  // 清屏下拉项
-      if(menuItem){
-        const mode=menuItem.dataset.mode;
-        const on=!ov.classList.contains('pt-'+mode);  // 再点同一项=退出清屏
-        ov.classList.remove('pt-curve','pt-data');
-        if(on)ov.classList.add('pt-'+mode);
-        ov.querySelectorAll('.pt-fs-menu button[data-mode]').forEach(b=>b.classList.toggle('on',on&&b.dataset.mode===mode));
-        const clearBtn=ov.querySelector('#ptFsClear');
-        if(clearBtn){
-          clearBtn.classList.toggle('on',on);
-          clearBtn.textContent=on?(mode==='curve'?'清屏看曲线 ▾':'清屏看数据 ▾'):'清屏 ▾';
-        }
-        const exitBtn=ov.querySelector('#ptFsExit');
-        if(exitBtn)exitBtn.textContent=on?'退出清屏':'退出';
-        ov.querySelector('#ptFsMenu').classList.remove('open');
-        const fh=ov.querySelector('.pt-fs-host');
-        if(on&&fh&&fh._fsCloseDate)fh._fsCloseDate();  // 清屏时收起日期面板
-        if(ov._renderFs)ov._renderFs();  // 清屏看数据：按钮并入顶行，需重绘
-        return;
-      }
+      if(menuItem){switchFsMode(menuItem.dataset.mode);return}
       const act=e.target.closest('.pt-fs-act');  // 清屏 / 退出
       if(act){
         if(act.dataset.act==='exit'){
@@ -1096,8 +1097,10 @@ function renderPlatform(host,prov,dates,curView,state){
           closeFs();return;
         }
         if(act.dataset.act==='clear'){
+          const inCurve=ov.classList.contains('pt-curve'),inData=ov.classList.contains('pt-data');
+          if(inCurve||inData){switchFsMode(inCurve?'data':'curve');return}  // 清屏态：按钮切模式，不弹下拉
           const menu=ov.querySelector('#ptFsMenu');
-          if(menu)menu.classList.toggle('open');  // 点清屏展开/收起下拉
+          if(menu)menu.classList.toggle('open');  // 普通态：点清屏展开/收起下拉
           return;
         }
       }
