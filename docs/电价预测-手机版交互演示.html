@@ -228,8 +228,6 @@ th{color:#806a8b;font-weight:600;background:#faf6fc;position:sticky;top:0}
 .pt-fullscreen .pt-tabs{margin:0;gap:5px;flex-wrap:nowrap}
 .pt-fullscreen .pt-tab{font-size:10px;padding:5px 8px;border-radius:5px}
 .pt-fullscreen .pt-dl{font-size:10px;padding:5px 8px;white-space:nowrap}
-.pt-fullscreen .pt-table-toggle{font-size:10px;padding:3px 10px;margin-top:0;background:#f3e8fa;border-color:#e0cdea;color:#7b238c;font-weight:600;border-radius:5px;align-self:flex-start;width:auto}
-.pt-fullscreen .pt-table-toggle,.pt-fullscreen .pt-table-toggle.on{background:#f3e8fa;border-color:#e0cdea;color:#7b238c;font-weight:600}
 .pt-fullscreen .pt-table-wrap{flex:1;min-height:96px;max-height:none;margin-top:0}
 .pt-fullscreen .pt-table-wrap table{font-size:9px}
 .pt-fullscreen .pt-table-wrap th,.pt-fullscreen .pt-table-wrap td{padding:5px 6px}
@@ -750,8 +748,8 @@ function renderPlatform(host,prov,dates,curView,state){
     +'<svg class="qoverlay" id="ptOverlay" viewBox="0 0 340 150" preserveAspectRatio="none"></svg><div class="qtip" id="ptTip"></div></div>'
     +(dataSeries.length?'':'<div class="pt-empty">'+emptyMsg+'</div>');
   // 详细数据表：普通页默认收起，点「详细数据」才展开；全屏页默认展开，点一次才收起（两者状态独立）
-  const tblOpen=inFull?!!state.fsTableOpen:!!state.tableOpen;
-  const tableToggle='<button class="pt-table-toggle'+(tblOpen?' on':'')+'" id="ptTableToggle">'+(tblOpen?'收起详细数据 ▴':'详细数据 ▾')+'</button>';
+  const tblOpen=inFull?true:!!state.tableOpen;  // 全屏无收起按钮，详细数据常显
+  const tableToggle=inFull?'':'<button class="pt-table-toggle'+(tblOpen?' on':'')+'" id="ptTableToggle">'+(tblOpen?'收起详细数据 ▴':'详细数据 ▾')+'</button>';
   const tableWrap='<div class="pt-table-wrap" style="display:'+(tblOpen?'block':'none')+'"><table><thead><tr><th>日期</th><th>数据名称</th>'
       +axis.map(t=>'<th>'+t+'</th>').join('')+'</tr></thead><tbody>'
       +daySeries.map(x=>'<tr><th>'+x.date.slice(5)+'</th><th>'+x.short+'</th>'
@@ -860,7 +858,8 @@ function renderPlatform(host,prov,dates,curView,state){
   // 窗口（粒度）切换
   host.querySelector('#ptWin').onchange=e=>{state.win=Number(e.target.value);state.vis={};renderPlatform(host,prov,dates,curView,state)};  // 日期隐藏状态跨窗口保留
   // 详细数据表展开/收起
-  host.querySelector('#ptTableToggle').onclick=e=>{
+  const tblBtn=host.querySelector('#ptTableToggle');
+  if(tblBtn)tblBtn.onclick=e=>{
     e.stopPropagation();
     if(inFull)state.fsTableOpen=!state.fsTableOpen;else state.tableOpen=!state.tableOpen;
     renderPlatform(host,prov,dates,curView,state);
@@ -922,7 +921,6 @@ function renderPlatform(host,prov,dates,curView,state){
   // 全屏（全屏态内没有该按钮）
   const fullBtn=host.querySelector('#ptFull');
   if(fullBtn)fullBtn.onclick=()=>{
-    state.fsTableOpen=true;  // 进入全屏默认展开详细数据，再点按钮才收起
     // 全屏=展示态：出清电价版面进入时自动选最近7天复刻多色叠加效果；关闭后恢复进入前日期，不改默认规则
     const qctl=window.__QCTL;
     let snap=null,fsDates=dates;
@@ -940,7 +938,7 @@ function renderPlatform(host,prov,dates,curView,state){
     renderPlatform(ov.querySelector('.pt-fs-host'),prov,fsDates,curView,state);
     const closeFs=()=>{
       if(snap&&qctl&&qctl.restore)qctl.restore(snap);  // 恢复主页面进入前的日期选择
-      state.vis={};state.dateOff={};state.fsTableOpen=false;
+      state.vis={};state.dateOff={};
       ov.remove();
     };
     ov.onclick=e=>{
