@@ -216,6 +216,7 @@ th{color:#806a8b;font-weight:600;background:#faf6fc;position:sticky;top:0}
 .pt-fullscreen .pt-fs-acts,.pt-fullscreen .pt-fs-exit{position:absolute;top:32px;right:22px;z-index:8;display:flex;gap:6px}
 .pt-fullscreen .pt-fs-act{border:1px solid #b98fd0;background:#f3e8fa;color:#7b238c;border-radius:5px;padding:2px 4px;font-size:8px;font-family:inherit;cursor:pointer;white-space:nowrap}
 .pt-fullscreen .pt-fs-act.on,.pt-fullscreen .pt-fs-act#ptFsExit{background:#7b238c;border-color:#7b238c;color:#fff;font-weight:600}
+.pt-fullscreen.pt-curve #ptFsDownload,.pt-fullscreen.pt-data #ptFsDownload{display:none}
 /* 实际/预测 + 四个视图标签同一行，给右侧悬浮工具条留出空间 */
 .pt-fullscreen .pt-fs-kind{display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin-top:-2px;min-height:23px;padding-right:145px}
 .pt-fullscreen .pt-fs-kind .pt-toggle{font-size:10px;padding:3px 8px;border-color:#b98fd0;color:#7b238c}
@@ -741,15 +742,19 @@ function renderPlatform(host,prov,dates,curView,state){
     }).join('')+'</div>';
   const clipped='<div class="pt-clip">已显示全部 '+drawnDates.length+' 天 · 窗口 '+win+' 点（每 '+(1440/win)+' 分钟一个真实数据点，不补造）</div>';
   // 视图标签：竖屏在标签栏；全屏并入「实际/预测」行。下载按钮竖屏在标签栏，全屏并入悬浮工具条。
+  // 新排布只用于「曲线+数据同时显示」的默认全屏页；清屏看数据/看曲线页保持原布局
+  const ovEl=inFull?host.closest('.pt-fullscreen'):null;
+  const compactFull=!!(ovEl&&!ovEl.classList.contains('pt-curve')&&!ovEl.classList.contains('pt-data'));
   const viewBtns=isLoad?'':PT_VIEWS.map(v=>
     '<button class="pt-tab'+(v.key===curView?' on':'')+'" data-vk="'+v.key+'">'+v.label+'</button>'
   ).join('');
   const dlBtn='<button class="pt-dl" id="ptDownload">↓ 下载</button>';
-  const tabs=inFull?'':'<div class="pt-tabs">'+viewBtns+dlBtn+'</div>';
+  const tabs=inFull&&compactFull?'':'<div class="pt-tabs">'+viewBtns+dlBtn+'</div>';
 
-  const ylab=inFull?(view.unit==='元/MWh'?'价格':view.label)
+  const ylab=compactFull?(view.unit==='元/MWh'?'价格':view.label)
     :((view.unit==='元/MWh')?'价格 ¥/MWh':(view.label+'（'+(view.unit||'—')+'）'));
-  const winSel='<span class="pt-win"><span class="pt-win-txt">窗口 </span><select id="ptWin">'+WIN_OPTS.map(w=>
+  const winTxt=compactFull?'<span class="pt-win-txt">窗口 </span>':'窗口 ';
+  const winSel='<span class="pt-win">'+winTxt+'<select id="ptWin">'+WIN_OPTS.map(w=>
     '<option value="'+w.n+'"'+(w.n===win?' selected':'')+'>'+w.label+'</option>').join('')+'</select></span>';
   // 实际/预测亮灭开关：亮=显示，灭=隐藏，两个都亮=都显示（负荷/新能源无预测线时隐藏）
   const kindSw=hasPred
@@ -777,8 +782,8 @@ function renderPlatform(host,prov,dates,curView,state){
         +'<div class="dd-foot"><button id="fsDateDone">完成</button></div>'
       +'</div></div>'
     :'';
-  // 全屏头栏：价格 + 窗口下拉框 + 日期下拉框（紧贴窗口，不再独占一行）；普通页保留开关+全屏
-  const headInner='<span class="pt-hd-l"><span class="pt-ylab">'+ylab+'</span>'+winSel+fsDateCtl+'</span>'
+  // 默认全屏头栏内联日期框；清屏页保留原来的「日期独占一行」布局；普通页保留开关+全屏
+  const headInner='<span class="pt-hd-l"><span class="pt-ylab">'+ylab+'</span>'+winSel+(compactFull?fsDateCtl:'')+'</span>'
     +'<span class="pt-hd-r">'+(inFull?'':kindSw+'<button class="pt-full" id="ptFull">全屏</button>')+'</span>';
   const emptyMsg=isLoad
     ?(state.company?'选定公司的负荷曲线平台返回空，不补造。':'所选日期用户负荷预测平台暂无数据，不补造。')
@@ -802,8 +807,9 @@ function renderPlatform(host,prov,dates,curView,state){
        +legend+chartBlock+clipped
      +'</div><div class="pt-ls-side">'
        +'<div class="pt-chart-hd">'+headInner+'</div>'
-       +'<div class="pt-fs-kind">'+kindSw+viewBtns+'</div>'
-       +tableBlock
+       +(compactFull?'':fsDateCtl)
+       +'<div class="pt-fs-kind">'+kindSw+(compactFull?viewBtns:'')+'</div>'
+       +tabs+tableBlock
      +'</div></div>'
     :'<div class="pt-chart-hd">'+headInner+'</div>'+legend+chartBlock+clipped+tabs+tableBlock;
   const legendEl0=host.querySelector('.pt-legend');
@@ -980,6 +986,7 @@ function renderPlatform(host,prov,dates,curView,state){
           });
           const fh=ov.querySelector('.pt-fs-host');
           if(on&&fh&&fh._fsCloseDate)fh._fsCloseDate();  // 清屏时收起日期面板
+          if(fh)renderPlatform(fh,prov,(qctl&&qctl.selectedDates())||fsDates,curView,state);  // 清屏页恢复原布局
           return;
         }
       }
