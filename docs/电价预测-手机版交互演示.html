@@ -236,7 +236,14 @@ th{color:#806a8b;font-weight:600;background:#faf6fc;position:sticky;top:0}
 .pt-fullscreen.pt-curve .pt-ls-main{flex:1 1 100%}
 /* 清屏看数据：隐藏左侧图表，右侧数据栏放大 */
 .pt-fullscreen.pt-data .pt-ls-main{display:none}
-.pt-fullscreen.pt-data .pt-ls-side{flex:1 1 100%;border-left:none;padding-left:0}
+.pt-fullscreen.pt-data .pt-ls-side{flex:1 1 100%;border-left:none;padding-left:0;position:relative}
+/* 清屏看数据：视图/实际预测按钮竖排到顶行下方右侧（退出清屏下面），实际/预测在最上 */
+.pt-fullscreen.pt-data .pt-fs-vbtns{position:absolute;right:8px;top:40px;z-index:6;display:flex;flex-direction:column;gap:5px;width:72px}
+.pt-fullscreen.pt-data .pt-fs-vbtns .pt-tab,.pt-fullscreen.pt-data .pt-fs-vbtns .pt-toggle{width:100%;font-size:11px;padding:6px 3px;text-align:center}
+.pt-fullscreen.pt-data .fs-date{max-width:260px}
+.pt-fullscreen.pt-data .pt-table-wrap{padding-right:88px}
+/* 表格双指缩放：单指仍可横竖滚动 */
+.pt-table-wrap{touch-action:pan-x pan-y}
 .pt-fullscreen .pt-table-wrap{flex:1;min-height:96px;max-height:none;margin-top:0}
 .pt-fullscreen .pt-table-wrap table{font-size:9px}
 .pt-fullscreen .pt-table-wrap th,.pt-fullscreen .pt-table-wrap td{padding:5px 6px}
@@ -750,13 +757,14 @@ function renderPlatform(host,prov,dates,curView,state){
      +'<button class="pt-toggle'+(state.show.forecast?' on':'')+'" data-sk="forecast">预测</button>'
     :'';
   // 全屏：头栏右侧留占位给悬浮的「清屏/退出」工具条；竖屏保持原样
-  const headInner='<span class="pt-hd-l"><span class="pt-ylab">'+ylab+'</span>'+winSel+(inFull?dlBtn:'')
-    +(fsDataMode?viewBtns+kindSw:'')+'</span>'
+  const headInner='<span class="pt-hd-l"><span class="pt-ylab">'+ylab+'</span>'+winSel+(inFull?dlBtn:'')+'</span>'
     +'<span class="pt-hd-r">'+(inFull?'':kindSw+'<button class="pt-full" id="ptFull">全屏</button>')+'</span>';
-  // 全屏：实际/预测 + 4视图按钮同排（无下载）；清屏看数据时并入顶行；竖屏：原标签栏，负荷版面只留下载
+  // 全屏：实际/预测 + 4视图按钮同排（无下载）；清屏看数据时改竖排在退出清屏下方；竖屏：原标签栏，负荷版面只留下载
   const tabs=inFull
     ?(isLoad||fsDataMode?'':'<div class="pt-tabs">'+viewBtns+kindSw+'</div>')  // 四个视图按钮在前，实际/预测在后
     :(isLoad?'<div class="pt-tabs">'+dlBtn+'</div>':'<div class="pt-tabs">'+viewBtns+dlBtn+'</div>');
+  // 清屏看数据：六个按钮竖排，实际/预测在最上面
+  const vbtns=fsDataMode?'<div class="pt-fs-vbtns">'+kindSw+viewBtns+'</div>':'';
   const emptyMsg=isLoad
     ?(state.company?'选定公司的负荷曲线平台返回空，不补造。':'所选日期用户负荷预测平台暂无数据，不补造。')
     :'所选日期该视图平台暂无数据，不补造。';
@@ -767,7 +775,7 @@ function renderPlatform(host,prov,dates,curView,state){
   const tblOpen=inFull?true:!!state.tableOpen;
   const tableToggle=inFull?''
     :'<button class="pt-table-toggle'+(tblOpen?' on':'')+'" id="ptTableToggle">'+(tblOpen?'收起详细数据 ▴':'详细数据 ▾')+'</button>';
-  const tableWrap='<div class="pt-table-wrap" style="display:'+(tblOpen?'block':'none')+'"><table><thead><tr><th>日期</th><th>数据名称</th>'
+  const tableWrap='<div class="pt-table-wrap" style="display:'+(tblOpen?'block':'none')+'"><table style="zoom:'+(state.tableZoom||1)+'"><thead><tr><th>日期</th><th>数据名称</th>'
       +axis.map(t=>'<th>'+t+'</th>').join('')+'</tr></thead><tbody>'
       // 表格与曲线/Excel 同口径：实际/预测开关、图例显隐、日期组显隐都过滤掉
       +daySeries.filter(visible).map(x=>'<tr><th>'+x.date.slice(5)+'</th><th>'+x.short+'</th>'
@@ -802,7 +810,7 @@ function renderPlatform(host,prov,dates,curView,state){
        +legend+chartBlock+clipped
      +'</div><div class="pt-ls-side">'
        +'<div class="pt-chart-hd">'+headInner+'</div>'
-       +fsDateCtl+tabs+tableBlock
+       +vbtns+fsDateCtl+tabs+tableBlock
      +'</div></div>'
     :'<div class="pt-chart-hd">'+headInner+'</div>'+legend+chartBlock+clipped+tabs+tableBlock;
   const legendEl0=host.querySelector('.pt-legend');
@@ -884,6 +892,25 @@ function renderPlatform(host,prov,dates,curView,state){
     const k=b.dataset.sk;state.show[k]=!state.show[k];
     renderPlatform(host,prov,dates,curView,state);
   }});
+  // 表格双指缩放：最小=默认(1倍)，最大2倍；单指仍走原生横竖滚动
+  const twEl=host.querySelector('.pt-table-wrap');
+  if(twEl){
+    let pinch=null;
+    const pinchDist=ts=>Math.hypot(ts[0].clientX-ts[1].clientX,ts[0].clientY-ts[1].clientY);
+    twEl.addEventListener('touchstart',e=>{
+      if(e.touches.length===2){pinch={d:pinchDist(e.touches)||1,z:state.tableZoom||1};e.preventDefault()}
+    },{passive:false});
+    twEl.addEventListener('touchmove',e=>{
+      if(e.touches.length!==2||!pinch)return;
+      e.preventDefault();
+      const z=Math.max(1,Math.min(2,pinch.z*pinchDist(e.touches)/pinch.d));
+      state.tableZoom=z;
+      const t=twEl.querySelector('table');if(t)t.style.zoom=z;
+    },{passive:false});
+    const endPinch=e=>{if(!e.touches||e.touches.length<2)pinch=null};
+    twEl.addEventListener('touchend',endPinch);
+    twEl.addEventListener('touchcancel',endPinch);
+  }
   // 横屏日期下拉：与主页面共用日期状态，改日期后重绘全屏容器
   if(inFull&&qctl){
     const trig=host.querySelector('#fsDateTrigger'),panel=host.querySelector('#fsDatePanel'),list=host.querySelector('#fsDateList');
