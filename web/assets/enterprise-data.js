@@ -94,7 +94,9 @@ const PT_VIEWS=[
   {id:'1',label:'日前电价',price:true,defs:[['1','实际'],['3','预测']]},
   {id:'2',label:'实时电价',price:true,defs:[['2','实际'],['4','预测']]},
   {id:'3',label:'负荷',defs:[['5','负荷']]},
-  {id:'4',label:'新能源出力',defs:[['6','新能源出力']]}
+  {id:'4',label:'新能源出力',defs:[['6','新能源出力']]},
+  // 用户负荷预测（文档接口2）：预测负荷真实曲线(dt f)，实际负荷平台返回空(dt a)，照实展示
+  {id:'5',label:'用户负荷预测',defs:[['a','实际负荷'],['f','预测负荷']]}
 ];
 function platformPriceChart(multiDay){
   const meta=multiDay.meta||{},dates=multiDay.dates||[],views=PT_VIEWS;

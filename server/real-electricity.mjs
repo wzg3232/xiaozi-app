@@ -11,7 +11,8 @@ const sources=Object.freeze({
   prices:'real-price-data.json',
   series:'real-price-series.json',
   load:'real-load-data.json',
-  forecast:'real-forecast-bundle.json'
+  forecast:'real-forecast-bundle.json',
+  loadForecast:'real-load-forecast.json'
 });
 const meta=Object.freeze({
   real:true,
@@ -52,7 +53,7 @@ function parseQuery(q,bundle){
 // 把精简曲线 [{t,v}] 转成前端图表约定的 [{hour,predicted/actual/value}]。
 const toRows=(pts,key)=>(Array.isArray(pts)?pts:[]).map(p=>({hour:p.t,[key]:p.v}));
 
-function shapeFromBundle(bundle,prov,date){
+function shapeFromBundle(bundle,prov,date,loadBundle){
   const rec=bundle.data[prov+'_'+date];
   if(!rec)return null;
   const s=rec.series||{},m=rec.meta||{};
@@ -98,6 +99,21 @@ function shapeFromBundle(bundle,prov,date){
   multiDay.totalAvailable=available.length;
   multiDay.allDates=available;
   multiDay.clipped=available.length>shown.length;
+  // 用户负荷预测（文档接口2）：预测负荷真实曲线注入 dt 'f'；实际负荷平台返回空，注入 dt 'a'（空数组，照实展示）。
+  // 与电价共用同一展示日期窗口，仅取该省真实存在负荷快照的日期；缺失日照实留空，不补造。
+  if(loadBundle&&loadBundle.data){
+    const dayMeta={...(multiDay.meta||{})};
+    dayMeta['f']={label:'预测负荷',unit:'MW'};
+    dayMeta['a']={label:'实际负荷',unit:'MW'};
+    multiDay.meta=dayMeta;
+    for(const d of shown){
+      const lr=loadBundle.data[prov+'_'+d];
+      (multiDay.byType['f']=multiDay.byType['f']||[]).push({date:d,rows:toRows(lr&&lr.forecast,'value')});
+      (multiDay.byType['a']=multiDay.byType['a']||[]).push({date:d,rows:toRows(lr&&lr.actual,'value')});
+    }
+    multiDay.loadCompanies=loadBundle.companies&&loadBundle.companies[prov]||[];
+    multiDay.loadNote=loadBundle.note;
+  }
   const loadRows=toRows(s['5'],'predicted');
   const load={
     source:bundle.source,forecastDate:date,province:m.province||bundle.provinces[prov],
@@ -155,7 +171,8 @@ export function createRealElectricity({json,fail}){
       if(date&&prov&&!bundle.data[keyProv+'_'+keyDate]){
         throw fail(404,`${bundle.provinces[keyProv]||keyProv} ${keyDate} 暂无真实数据，请用可查日期：${Object.keys(bundle.data).filter(k=>k.startsWith(keyProv+'_')).map(k=>k.slice(keyProv.length+1)).sort().slice(-7).join('、')}`);
       }
-      const selected=shapeFromBundle(bundle,keyProv,keyDate);
+      const loadBundle=loadSnapshot('loadForecast');
+      const selected=shapeFromBundle(bundle,keyProv,keyDate,loadBundle);
       // 默认与显式查询统一走同一份「省份+日期」快照：指标、曲线、负荷、多日数据全部同源，
       // 既消除省份/日期错配，也避免默认 6 项、一查询就掉到 2 项的跳变。
       if(selected)shaped=selected;
