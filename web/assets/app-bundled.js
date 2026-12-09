@@ -157,7 +157,8 @@ var __ASSET_URL__=new URL("./app-bundled.js",document.baseURI).href;
     { id: "1", label: "\u65E5\u524D\u7535\u4EF7", price: true, defs: [["1", "\u5B9E\u9645"], ["3", "\u9884\u6D4B"]] },
     { id: "2", label: "\u5B9E\u65F6\u7535\u4EF7", price: true, defs: [["2", "\u5B9E\u9645"], ["4", "\u9884\u6D4B"]] },
     { id: "3", label: "\u8D1F\u8377", defs: [["5", "\u8D1F\u8377"]] },
-    { id: "4", label: "\u65B0\u80FD\u6E90\u51FA\u529B", defs: [["6", "\u65B0\u80FD\u6E90\u51FA\u529B"]] }
+    { id: "4", label: "\u65B0\u80FD\u6E90\u51FA\u529B", defs: [["6", "\u65B0\u80FD\u6E90\u51FA\u529B"]] },
+    { id: "5", label: "\u7528\u6237\u8D1F\u8377\u9884\u6D4B", defs: [["a", "\u5B9E\u9645\u8D1F\u8377"], ["f", "\u9884\u6D4B\u8D1F\u8377"]] }
   ];
   function platformPriceChart(multiDay) {
     const meta = multiDay.meta || {}, dates = multiDay.dates || [], views = PT_VIEWS;
