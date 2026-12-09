@@ -757,7 +757,8 @@ function renderPlatform(host,prov,dates,curView,state){
     :'<button class="pt-table-toggle'+(tblOpen?' on':'')+'" id="ptTableToggle">'+(tblOpen?'收起详细数据 ▴':'详细数据 ▾')+'</button>';
   const tableWrap='<div class="pt-table-wrap" style="display:'+(tblOpen?'block':'none')+'"><table><thead><tr><th>日期</th><th>数据名称</th>'
       +axis.map(t=>'<th>'+t+'</th>').join('')+'</tr></thead><tbody>'
-      +daySeries.map(x=>'<tr><th>'+x.date.slice(5)+'</th><th>'+x.short+'</th>'
+      // 表格与曲线/Excel 同口径：实际/预测开关、图例显隐、日期组显隐都过滤掉
+      +daySeries.filter(visible).map(x=>'<tr><th>'+x.date.slice(5)+'</th><th>'+x.short+'</th>'
         +Array.from({length:xCount},(_,k)=>'<td>'+(x.rows[k]?x.rows[k].v:'—')+'</td>').join('')+'</tr>').join('')
       +'</tbody></table></div>';
   const tableBlock=tableToggle+tableWrap;
