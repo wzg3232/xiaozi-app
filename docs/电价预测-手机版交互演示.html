@@ -193,7 +193,6 @@ th{color:#806a8b;font-weight:600;background:#faf6fc;position:sticky;top:0}
 .pt-clip{text-align:center;color:#7a5f8a;font-size:9px;padding:3px 6px;margin:2px 0;background:#f7f2fa;border-radius:5px}
 /* 全屏=横屏手机：暗色遮罩 + 居中的横屏手机外壳，内部左图表、右选择框+数据表 */
 .pt-fullscreen{position:fixed;inset:0;z-index:99;background:rgba(32,22,42,.72);display:flex;align-items:center;justify-content:center;padding:18px}
-.pt-fullscreen .pt-close{position:absolute;right:22px;top:18px;z-index:5;border:1px solid rgba(255,255,255,.45);background:rgba(255,255,255,.16);color:#fff;border-radius:20px;padding:6px 16px;font-size:12px;cursor:pointer;font-family:inherit}
 .pt-fullscreen .pt-fs-card{position:relative;width:min(100%,880px);aspect-ratio:880/430;max-height:84vh;overflow:hidden;background:#fff;border:11px solid #241b2c;border-radius:36px;box-shadow:0 0 0 2px #4a3d52,0 26px 70px rgba(0,0,0,.55);display:flex;flex-direction:column}
 .pt-fullscreen .pt-fs-status{height:26px;flex:none;background:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 24px;font-size:10px;font-weight:600;color:#4a3d52;border-bottom:1px solid #f1e9f5}
 .pt-fullscreen .pt-fs-host{flex:1;min-height:0;display:flex;flex-direction:column;padding:10px 14px 14px;overflow:hidden}
@@ -907,8 +906,7 @@ function renderPlatform(host,prov,dates,curView,state){
       state.vis={};state.dateOff={};
     }
     const ov=document.createElement('div');ov.className='pt-fullscreen';
-    ov.innerHTML='<button class="pt-close">✕ 关闭</button>'
-      +'<div class="pt-fs-card"><div class="pt-fs-status"><span>9:41</span><span>●●● ▰</span></div><div class="pt-fs-host"></div></div>';
+    ov.innerHTML='<div class="pt-fs-card"><div class="pt-fs-status"><span>9:41</span><span>●●● ▰</span></div><div class="pt-fs-host"></div></div>';
     document.body.appendChild(ov);  // 横屏手机覆盖整个浏览器视口，居中显示
     renderPlatform(ov.querySelector('.pt-fs-host'),prov,fsDates,curView,state);
     const closeFs=()=>{
@@ -916,12 +914,14 @@ function renderPlatform(host,prov,dates,curView,state){
       state.vis={};state.dateOff={};state.fsTableOpen=false;
       ov.remove();
     };
-    ov.querySelector('.pt-close').onclick=closeFs;
     ov.onclick=e=>{
       if(e.target===ov){closeFs();return}  // 点遮罩空白处关闭全屏
       const fh=ov.querySelector('.pt-fs-host');
       if(fh&&fh._fsCloseDate&&!e.target.closest('.fs-date'))fh._fsCloseDate();  // 点面板外收起日期
     };
+    // Esc 关闭（去掉可见关闭按钮后保留键盘兜底）
+    const onKey=e=>{if(e.key==='Escape'){closeFs();document.removeEventListener('keydown',onKey)}};
+    document.addEventListener('keydown',onKey);
   };
   // 下载带内嵌折线图的 Excel（数据表 + 图表两个 sheet）
   host.querySelector('#ptDownload').onclick=()=>{
