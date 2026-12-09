@@ -207,7 +207,7 @@ th{color:#806a8b;font-weight:600;background:#faf6fc;position:sticky;top:0}
 .pt-fullscreen .pt-ylab{font-size:10px;color:#9a89a4}
 .pt-fullscreen .pt-win select{font-size:10px;padding:3px 7px}
 /* 清屏看曲线 / 清屏看数据 / 退出全屏：悬浮在「实际/预测」行右侧，两种清屏态下均保持可点 */
-.pt-fullscreen .pt-fs-acts{position:absolute;top:32px;right:22px;z-index:8;display:flex;gap:6px}
+.pt-fullscreen .pt-fs-acts,.pt-fullscreen .pt-fs-exit{position:absolute;top:32px;right:22px;z-index:8;display:flex;gap:6px}
 .pt-fullscreen .pt-fs-act{border:1px solid #b98fd0;background:#f3e8fa;color:#7b238c;border-radius:5px;padding:4px 8px;font-size:10px;font-family:inherit;cursor:pointer;white-space:nowrap}
 .pt-fullscreen .pt-fs-act.on,.pt-fullscreen .pt-fs-act#ptFsExit{background:#7b238c;border-color:#7b238c;color:#fff;font-weight:600}
 /* 实际/预测开关：下移到日期下拉框上方，独占一行 */
@@ -655,18 +655,24 @@ function buildPriceXlsx(prov,view,axis,daySeries,isVisible){
   ]);
 }
 
-// 全屏工具条对齐「实际/预测」行右侧；清屏隐藏右栏时沿用上次位置，保证按钮始终可点
+// 全屏工具条对齐：清屏按钮跟「实际/预测」行，退出全屏跟「价格/窗口 48点/30分」行；清屏隐藏右栏时沿用上次位置
+function alignFsBar(ov,bar,anchorSels,key){
+  if(!ov||!bar)return;
+  const card=ov.querySelector('.pt-fs-card');
+  let anchor=null;
+  for(const s of anchorSels){anchor=ov.querySelector(s);if(anchor)break;}  // 按优先级取，不按文档顺序
+  if(!card)return;
+  if(anchor&&anchor.getBoundingClientRect().height){
+    const s=anchor.getBoundingClientRect(),a=bar.getBoundingClientRect(),c=card.getBoundingClientRect();
+    const border=parseFloat(getComputedStyle(card).borderTopWidth)||0;
+    ov[key]=Math.max(0,Math.round(s.top-c.top-border+(s.height-a.height)/2));
+  }
+  if(ov[key]!=null)bar.style.top=ov[key]+'px';
+}
 function alignFsActs(ov){
   if(!ov)return;
-  const acts=ov.querySelector('.pt-fs-acts'),card=ov.querySelector('.pt-fs-card');
-  const anchor=ov.querySelector('.pt-fs-kind')||ov.querySelector('#fsDateTrigger')||ov.querySelector('#ptWin');
-  if(!acts||!card)return;
-  if(anchor&&anchor.getBoundingClientRect().height){
-    const s=anchor.getBoundingClientRect(),a=acts.getBoundingClientRect(),c=card.getBoundingClientRect();
-    const border=parseFloat(getComputedStyle(card).borderTopWidth)||0;
-    ov._actsTop=Math.max(0,Math.round(s.top-c.top-border+(s.height-a.height)/2));
-  }
-  if(ov._actsTop!=null)acts.style.top=ov._actsTop+'px';
+  alignFsBar(ov,ov.querySelector('.pt-fs-acts'),['.pt-fs-kind','#fsDateTrigger','#ptWin'],'_actsTop');
+  alignFsBar(ov,ov.querySelector('.pt-fs-exit'),['#ptWin','.pt-chart-hd'],'_exitTop');
 }
 // 渲染一张「视图 × 多日」图：电价组同图叠实际实线+预测虚线；数据表行=日期、列=时刻
 function renderPlatform(host,prov,dates,curView,state){
@@ -937,8 +943,8 @@ function renderPlatform(host,prov,dates,curView,state){
     ov.innerHTML='<div class="pt-fs-card"><div class="pt-fs-status"><span>9:41</span><span>●●● ▰</span></div>'
       +'<div class="pt-fs-acts">'
       +'<button class="pt-fs-act" data-mode="curve" data-label="清屏看曲线">清屏看曲线</button>'
-      +'<button class="pt-fs-act" data-mode="data" data-label="清屏看数据">清屏看数据</button>'
-      +'<button class="pt-fs-act" id="ptFsExit" data-act="exit">退出全屏</button></div>'
+      +'<button class="pt-fs-act" data-mode="data" data-label="清屏看数据">清屏看数据</button></div>'
+      +'<div class="pt-fs-exit"><button class="pt-fs-act" id="ptFsExit" data-act="exit">退出全屏</button></div>'
       +'<div class="pt-fs-host"></div></div>';
     document.body.appendChild(ov);  // 横屏手机覆盖整个浏览器视口，居中显示
     renderPlatform(ov.querySelector('.pt-fs-host'),prov,fsDates,curView,state);
