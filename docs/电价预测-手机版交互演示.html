@@ -728,12 +728,13 @@ function renderPlatform(host,prov,dates,curView,state){
       return '<div class="pt-lg-group'+(state.dateOff[d]?' off':'')+'" data-date="'+d+'"><span class="pt-lg-date" data-date="'+d+'">'+d.slice(5)+'日</span>'+items+'</div>';
     }).join('')+'</div>';
   const clipped='<div class="pt-clip">已显示全部 '+drawnDates.length+' 天 · 窗口 '+win+' 点（每 '+(1440/win)+' 分钟一个真实数据点，不补造）</div>';
-  // 独立用户负荷版面不显示电价视图标签栏，只保留下载；电价版面维持原4视图标签。
+  // 独立用户负荷版面不显示电价视图标签栏；下载按钮全屏时移到头栏窗口下拉框右侧，竖屏仍在标签栏。
+  const dlBtn='<button class="pt-dl" id="ptDownload">↓ 下载</button>';
   const tabs=isLoad
-    ?'<div class="pt-tabs"><button class="pt-dl" id="ptDownload">↓ 下载</button></div>'
+    ?(inFull?'':'<div class="pt-tabs">'+dlBtn+'</div>')
     :'<div class="pt-tabs">'+PT_VIEWS.map(v=>
         '<button class="pt-tab'+(v.key===curView?' on':'')+'" data-vk="'+v.key+'">'+v.label+'</button>'
-      ).join('')+'<button class="pt-dl" id="ptDownload">↓ 下载</button></div>';
+      ).join('')+(inFull?'':dlBtn)+'</div>';
 
   const ylab=(view.unit==='元/MWh')?'价格 ¥/MWh':(view.label+'（'+(view.unit||'—')+'）');
   const winSel='<span class="pt-win"><span class="pt-win-txt">窗口 </span><select id="ptWin">'+WIN_OPTS.map(w=>
@@ -743,7 +744,7 @@ function renderPlatform(host,prov,dates,curView,state){
     ?'<button class="pt-toggle'+(state.show.actual?' on':'')+'" data-sk="actual">实际</button>'
      +'<button class="pt-toggle'+(state.show.forecast?' on':'')+'" data-sk="forecast">预测</button>'
     :'';
-  const headInner='<span class="pt-hd-l"><span class="pt-ylab">'+ylab+'</span>'+winSel+'</span>'
+  const headInner='<span class="pt-hd-l"><span class="pt-ylab">'+ylab+'</span>'+winSel+(inFull?dlBtn:'')+'</span>'
     +'<span class="pt-hd-r">'+kindSw+(inFull?'':'<button class="pt-full" id="ptFull">全屏</button>')+'</span>';
   const emptyMsg=isLoad
     ?(state.company?'选定公司的负荷曲线平台返回空，不补造。':'所选日期用户负荷预测平台暂无数据，不补造。')
