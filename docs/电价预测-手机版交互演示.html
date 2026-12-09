@@ -206,17 +206,20 @@ th{color:#806a8b;font-weight:600;background:#faf6fc;position:sticky;top:0}
 .pt-fullscreen .pt-hd-l,.pt-fullscreen .pt-hd-r{flex-wrap:wrap}
 .pt-fullscreen .pt-ylab{font-size:10px;color:#9a89a4}
 .pt-fullscreen .pt-win select{font-size:10px;padding:3px 7px}
-/* 清屏(左) / 退出全屏(右) 悬浮工具条：定位在右栏头栏右侧，清屏隐藏右栏后仍可见 */
+/* 清屏看曲线 / 清屏看数据 / 退出全屏：悬浮在「实际/预测」行右侧，两种清屏态下均保持可点 */
 .pt-fullscreen .pt-fs-acts{position:absolute;top:32px;right:22px;z-index:8;display:flex;gap:6px}
-.pt-fullscreen .pt-fs-act{border:1px solid #b98fd0;background:#f3e8fa;color:#7b238c;border-radius:5px;padding:4px 10px;font-size:10px;font-family:inherit;cursor:pointer;white-space:nowrap}
-.pt-fullscreen .pt-fs-act#ptFsExit{background:#7b238c;border-color:#7b238c;color:#fff;font-weight:600}
+.pt-fullscreen .pt-fs-act{border:1px solid #b98fd0;background:#f3e8fa;color:#7b238c;border-radius:5px;padding:4px 8px;font-size:10px;font-family:inherit;cursor:pointer;white-space:nowrap}
+.pt-fullscreen .pt-fs-act.on,.pt-fullscreen .pt-fs-act#ptFsExit{background:#7b238c;border-color:#7b238c;color:#fff;font-weight:600}
 /* 实际/预测开关：下移到日期下拉框上方，独占一行 */
 .pt-fullscreen .pt-fs-kind{display:flex;gap:6px;align-items:center;margin-top:-2px}
 .pt-fullscreen .pt-toggle{font-size:10px;padding:4px 11px;border-color:#b98fd0;color:#7b238c}
 .pt-fullscreen .pt-toggle.on{background:#f3e8fa;border-color:#b98fd0;color:#7b238c;font-weight:600}
-/* 清屏态：隐藏右侧数据栏，左侧图表占满 */
-.pt-fullscreen.pt-clean .pt-ls-side{display:none}
-.pt-fullscreen.pt-clean .pt-ls-main{flex:1 1 100%}
+/* 清屏看曲线：隐藏右栏，左侧图表放大 */
+.pt-fullscreen.pt-curve .pt-ls-side{display:none}
+.pt-fullscreen.pt-curve .pt-ls-main{flex:1 1 100%}
+/* 清屏看数据：隐藏左侧图表，右侧数据栏放大 */
+.pt-fullscreen.pt-data .pt-ls-main{display:none}
+.pt-fullscreen.pt-data .pt-ls-side{flex:1 1 100%;border-left:none;padding-left:0}
 .pt-fullscreen .qchart-wrap{position:relative;width:100%;flex:1;min-height:0}
 .pt-fullscreen .chart,.pt-fullscreen .qchart-wrap .qoverlay{width:100%;height:100%;aspect-ratio:auto}
 .pt-fullscreen .pt-legend{flex-wrap:nowrap;overflow-x:auto;gap:8px 22px;padding-bottom:8px}
@@ -652,13 +655,14 @@ function buildPriceXlsx(prov,view,axis,daySeries,isVisible){
   ]);
 }
 
-// 全屏清屏/退出工具条与「窗口 48 点 / 30分」下拉框对齐到同一水平线（清屏隐藏右栏后保持上次位置）
+// 全屏工具条对齐「实际/预测」行右侧；清屏隐藏右栏时沿用上次位置，保证按钮始终可点
 function alignFsActs(ov){
   if(!ov)return;
-  const acts=ov.querySelector('.pt-fs-acts'),card=ov.querySelector('.pt-fs-card'),sel=ov.querySelector('#ptWin');
+  const acts=ov.querySelector('.pt-fs-acts'),card=ov.querySelector('.pt-fs-card');
+  const anchor=ov.querySelector('.pt-fs-kind')||ov.querySelector('#fsDateTrigger')||ov.querySelector('#ptWin');
   if(!acts||!card)return;
-  if(sel&&sel.getBoundingClientRect().height){
-    const s=sel.getBoundingClientRect(),a=acts.getBoundingClientRect(),c=card.getBoundingClientRect();
+  if(anchor&&anchor.getBoundingClientRect().height){
+    const s=anchor.getBoundingClientRect(),a=acts.getBoundingClientRect(),c=card.getBoundingClientRect();
     const border=parseFloat(getComputedStyle(card).borderTopWidth)||0;
     ov._actsTop=Math.max(0,Math.round(s.top-c.top-border+(s.height-a.height)/2));
   }
@@ -931,7 +935,9 @@ function renderPlatform(host,prov,dates,curView,state){
     }
     const ov=document.createElement('div');ov.className='pt-fullscreen';
     ov.innerHTML='<div class="pt-fs-card"><div class="pt-fs-status"><span>9:41</span><span>●●● ▰</span></div>'
-      +'<div class="pt-fs-acts"><button class="pt-fs-act" id="ptFsClear" data-act="clear">清屏</button>'
+      +'<div class="pt-fs-acts">'
+      +'<button class="pt-fs-act" data-mode="curve" data-label="清屏看曲线">清屏看曲线</button>'
+      +'<button class="pt-fs-act" data-mode="data" data-label="清屏看数据">清屏看数据</button>'
       +'<button class="pt-fs-act" id="ptFsExit" data-act="exit">退出全屏</button></div>'
       +'<div class="pt-fs-host"></div></div>';
     document.body.appendChild(ov);  // 横屏手机覆盖整个浏览器视口，居中显示
@@ -943,12 +949,19 @@ function renderPlatform(host,prov,dates,curView,state){
     };
     ov.onclick=e=>{
       if(e.target===ov){closeFs();return}  // 点遮罩空白处关闭全屏
-      const act=e.target.closest('.pt-fs-act');  // 清屏 / 退出全屏
+      const act=e.target.closest('.pt-fs-act');  // 清屏看曲线 / 清屏看数据 / 退出全屏
       if(act){
         if(act.dataset.act==='exit'){closeFs();return}
-        if(act.dataset.act==='clear'){
-          const on=ov.classList.toggle('pt-clean');  // 清屏：隐藏右栏，只留左侧图表
-          act.textContent=on?'恢复数据':'清屏';
+        const mode=act.dataset.mode;
+        if(mode){
+          const on=!ov.classList.contains('pt-'+mode);  // 再点同一个=退出该清屏态
+          ov.classList.remove('pt-curve','pt-data');
+          if(on)ov.classList.add('pt-'+mode);
+          ov.querySelectorAll('.pt-fs-act[data-mode]').forEach(b=>{
+            const active=on&&b.dataset.mode===mode;
+            b.classList.toggle('on',active);
+            b.textContent=active?'退出清屏':b.dataset.label;
+          });
           const fh=ov.querySelector('.pt-fs-host');
           if(on&&fh&&fh._fsCloseDate)fh._fsCloseDate();  // 清屏时收起日期面板
           return;
