@@ -171,6 +171,9 @@ th{color:#806a8b;font-weight:600;background:#faf6fc;position:sticky;top:0}
 .pt-legend .pt-lg i{width:14px;height:0;border-top:2px solid;border-radius:2px;display:inline-block;position:relative}
 .pt-legend .pt-lg i::after{content:'';position:absolute;left:5px;top:-3px;width:5px;height:5px;border:1.5px solid currentColor;border-radius:50%;background:#fff}
 .pt-legend .pt-lg i.dash{border-top-style:dashed}
+.sub-switch{display:flex;gap:6px;margin:2px 0 9px;padding:3px;background:#f3eef7;border-radius:9px}
+.sub-switch button{flex:1;border:none;background:transparent;color:#7b6a88;border-radius:7px;padding:8px 4px;font-size:10px;font-family:inherit;cursor:pointer;white-space:nowrap}
+.sub-switch button.on{background:#fff;color:#7b238c;font-weight:700;box-shadow:0 1px 4px rgba(123,35,140,.14)}
 .pt-tabs{display:flex;gap:5px;flex-wrap:wrap;align-items:center;margin:7px 0 5px}
 .pt-tab{border:1px solid #e2d6ec;background:#f4f5f7;color:#6b6f78;border-radius:5px;padding:5px 9px;font-size:9px;font-family:inherit;cursor:pointer;white-space:nowrap}
 .pt-tab.on{background:#409eff;border-color:#409eff;color:#fff;font-weight:600}
@@ -294,32 +297,69 @@ th{color:#806a8b;font-weight:600;background:#faf6fc;position:sticky;top:0}
     <!-- 电价预测页 -->
     <div class="page" id="page-price">
       <button class="wb-back" id="priceBack">‹ 工作台</button>
-      <div class="panel" style="padding:12px 13px">
-        <h3>电价曲线（预测/实际） <span class="chip">按省份 + 时间</span></h3>
-        <div class="qform">
-          <div class="wide"><label>省份名称（provinceName）</label><select id="qProv"></select></div>
-          <div class="wide" id="qCompanyRow" style="display:none"><label>公司（companyName，不传=省级汇总）</label><select id="qCompany"></select></div>
-        </div>
-        <div class="dd-wrap" id="dateDD">
-          <label>日期（先选年份/月份，再下拉滑动多选）</label>
-          <button class="dd-trigger" id="ddTrigger"><span id="ddText">—</span><span class="dd-arrow">▾</span></button>
-          <div class="dd-panel" id="ddPanel">
-            <div class="dd-ym">
-              <select id="ddYear" aria-label="年份"></select>
-              <select id="ddMonth" aria-label="月份"></select>
-            </div>
-            <div class="dd-quick" id="dateQuick">
-              <button data-q="3">该日近3天</button><button data-q="7">该日近7天</button><button data-q="clear">清空</button>
-            </div>
-            <div class="dd-list" id="dateList"></div>
-            <div class="dd-foot"><button id="ddDone">完成</button></div>
-          </div>
-        </div>
-        <div class="qresult" id="qResult"></div>
+      <div class="sub-switch" id="priceSubSwitch">
+        <button data-sub="price" class="on">出清电价预测</button>
+        <button data-sub="userload">用户负荷预测</button>
       </div>
-      <div class="subhead"><h2>核心指标</h2><span>共 6 项 · 真实数据</span></div>
-      <div class="cards" id="cards"></div>
-      <div class="src">数据来源：meter.zdflower.com 真实抓取快照<br>点击卡片 / 图例 / 日期均可交互</div>
+
+      <!-- 版面一：出清电价预测（原有能力和交互不变） -->
+      <div id="sub-price">
+        <div class="panel" style="padding:12px 13px">
+          <h3>电价曲线（预测/实际） <span class="chip">按省份 + 时间</span></h3>
+          <div class="qform">
+            <div class="wide"><label>省份名称（provinceName）</label><select id="qProv"></select></div>
+          </div>
+          <div class="dd-wrap" id="dateDD">
+            <label>日期（先选年份/月份，再下拉滑动多选）</label>
+            <button class="dd-trigger" id="ddTrigger"><span id="ddText">—</span><span class="dd-arrow">▾</span></button>
+            <div class="dd-panel" id="ddPanel">
+              <div class="dd-ym">
+                <select id="ddYear" aria-label="年份"></select>
+                <select id="ddMonth" aria-label="月份"></select>
+              </div>
+              <div class="dd-quick" id="dateQuick">
+                <button data-q="3">该日近3天</button><button data-q="7">该日近7天</button><button data-q="clear">清空</button>
+              </div>
+              <div class="dd-list" id="dateList"></div>
+              <div class="dd-foot"><button id="ddDone">完成</button></div>
+            </div>
+          </div>
+          <div class="qresult" id="qResult"></div>
+        </div>
+        <div class="subhead"><h2>核心指标</h2><span>共 6 项 · 真实数据</span></div>
+        <div class="cards" id="cards"></div>
+        <div class="src">数据来源：meter.zdflower.com 真实抓取快照<br>点击卡片 / 图例 / 日期均可交互</div>
+      </div>
+
+      <!-- 版面二：用户负荷预测（独立版面，不与出清电价混合） -->
+      <div id="sub-userload" style="display:none">
+        <div class="panel" style="padding:12px 13px">
+          <h3>用户负荷预测（预测/实际） <span class="chip">按省份 + 公司 + 时间</span></h3>
+          <div class="qform">
+            <div class="wide"><label>省份名称（provinceName）</label><select id="ulProv"></select></div>
+            <div class="wide"><label>公司（companyName，不传=省级汇总）</label><select id="ulCompany"></select></div>
+          </div>
+          <div class="dd-wrap" id="ulDateDD">
+            <label>日期（先选年份/月份，再下拉滑动多选）</label>
+            <button class="dd-trigger" id="ulDdTrigger"><span id="ulDdText">—</span><span class="dd-arrow">▾</span></button>
+            <div class="dd-panel" id="ulDdPanel">
+              <div class="dd-ym">
+                <select id="ulDdYear" aria-label="年份"></select>
+                <select id="ulDdMonth" aria-label="月份"></select>
+              </div>
+              <div class="dd-quick" id="ulDateQuick">
+                <button data-q="3">该日近3天</button><button data-q="7">该日近7天</button><button data-q="clear">清空</button>
+              </div>
+              <div class="dd-list" id="ulDateList"></div>
+              <div class="dd-foot"><button id="ulDdDone">完成</button></div>
+            </div>
+          </div>
+          <div class="qresult" id="ulResult"></div>
+        </div>
+        <div class="subhead"><h2>负荷核心指标</h2><span>共 6 项 · 真实数据</span></div>
+        <div class="cards" id="ulCards"></div>
+        <div class="src">数据来源：meter.zdflower.com 用户负荷预测真实接口快照<br>预测负荷为真实曲线；实际负荷平台返回空，不补造</div>
+      </div>
     </div>
 
     <!-- 其他模块占位页 -->
@@ -362,14 +402,15 @@ const METRIC_ICONS={
 };
 const FALLBACK_ICON='<svg viewBox="0 0 16 16"><circle cx="8" cy="4.7" r="2"/><circle cx="11.3" cy="7.4" r="2"/><circle cx="10" cy="11.1" r="2"/><circle cx="6" cy="11.1" r="2"/><circle cx="4.7" cy="7.4" r="2"/><circle cx="8" cy="8" r="1" fill="currentColor" stroke="none"/></svg>';
 const cards=document.getElementById('cards');
-function renderMetrics(metrics){
-  cards.innerHTML='';
+function renderMetrics(metrics,host){
+  const box=host||cards;
+  box.innerHTML='';
   metrics.forEach(m=>{
     const d=document.createElement('div');d.className='card';
     const icon=METRIC_ICONS[m.label]||FALLBACK_ICON;
     d.innerHTML='<div class="card-top"><small>'+m.label+'</small><span class="card-ic" aria-hidden="true">'+icon+'</span></div><p><b>'+fmt(m.value)+'</b><span>'+m.unit+'</span></p><em>'+m.hint+'</em>';
     d.onclick=()=>toast(m.label+'：'+fmt(m.value)+' '+m.unit);
-    cards.appendChild(d);
+    box.appendChild(d);
   });
 }
 renderMetrics(DATA.metrics);
@@ -409,6 +450,7 @@ function lineChart(svg,series,opts){
   const W=340,H=150,pad={l:34,r:8,t:10,b:20};
   const xCount=opts.xCount, axisHours=opts.axisHours;
   const vals=[];series.forEach(s=>s.data.forEach(p=>vals.push(p.v)));
+  if(!vals.length||!xCount){if(svg)svg.innerHTML='';return}  // 空数据(如公司曲线空态)留空图，不抛错不造网格
   let max=Math.max.apply(null,vals),min=Math.min.apply(null,vals);
   max=Math.ceil(max*1.05);min=opts.zero?0:Math.floor(min*0.9);
   const x=idx=>pad.l+(W-pad.l-pad.r)*(xCount>1?idx/(xCount-1):0);
@@ -433,10 +475,11 @@ const PT_VIEWS=[
   {key:'day',label:'日前电价',lines:[{dt:'1',short:'实际',full:'实际日前电价',dash:false},{dt:'3',short:'预测',full:'日前预测电价',dash:true}],unit:'元/MWh'},
   {key:'real',label:'实时电价',lines:[{dt:'2',short:'实际',full:'实际实时电价',dash:false},{dt:'4',short:'预测',full:'实时预测电价',dash:true}],unit:'元/MWh'},
   {key:'load',label:'负荷',lines:[{dt:'5',short:'负荷',full:'负荷',dash:false}],unit:'MW'},
-  {key:'renew',label:'新能源出力',lines:[{dt:'6',short:'新能源出力',full:'新能源出力',dash:false}],unit:'MW'},
-  // 用户负荷预测（文档接口2 /api/public/electricity/load）：预测负荷真实曲线，实际负荷平台返回空、照实展示
-  {key:'userload',label:'用户负荷预测',lines:[{dt:'a',short:'实际负荷',full:'实际负荷',dash:false},{dt:'f',short:'预测负荷',full:'预测负荷',dash:true}],unit:'MW',source:'load'}
+  {key:'renew',label:'新能源出力',lines:[{dt:'6',short:'新能源出力',full:'新能源出力',dash:false}],unit:'MW'}
 ];
+// 用户负荷预测是独立版面（文档接口2 /api/public/electricity/load），不并入电价视图标签栏。
+// 预测负荷真实曲线(dt f)，实际负荷平台返回空(dt a)，照实展示。
+const UL_VIEW={key:'userload',label:'用户负荷预测',lines:[{dt:'a',short:'实际负荷',full:'实际负荷',dash:false},{dt:'f',short:'预测负荷',full:'预测负荷',dash:true}],unit:'MW',source:'load'};
 // 按日期顺序渐进的冷色渐变：青→蓝青→蓝→蓝紫→紫→粉紫→玫红，同一色系不杂乱；所选日期均匀铺满色带，最新一天固定玫红。
 // 时间选项：年份/月份先做成可切换控件；未导入数据的年月只显示空态，不补造数据
 const LATEST_DATE=QDATA.dates[QDATA.dates.length-1];
@@ -446,7 +489,7 @@ const TIME_MONTHS=Array.from({length:12},(_,i)=>i+1);
 const pad2=n=>String(n).padStart(2,'0');
 const ymKey=(y,m)=>y+'-'+pad2(m);
 const PT_COLORS=['#0e9aa7','#2f8fc4','#5a7fd0','#856fd0','#ac69c4','#c46ca6','#d4537e'];
-function ptView(key){return PT_VIEWS.find(v=>v.key===key)||PT_VIEWS[0]}
+function ptView(key){return key==='userload'?UL_VIEW:(PT_VIEWS.find(v=>v.key===key)||PT_VIEWS[0])}
 
 // ===== 纯前端导出带内嵌折线图的 Excel（xlsx），无需任何外部库 =====
 // 自己算 CRC32、用 store 模式打包 OOXML；导出「数据表」+「图表」两个 sheet。
@@ -596,9 +639,10 @@ function buildPriceXlsx(prov,view,axis,daySeries,isVisible){
 function renderPlatform(host,prov,dates,curView,state){
   if(!host)return;
   const inFull=!!host.closest('.pt-fullscreen');  // 全屏态不再重复显示"全屏"按钮
-  // 核心指标卡随视图切换：用户负荷预测显示负荷指标，其余电价视图显示电价指标（仅主页面刷新）
+  // 核心指标卡随视图切换：独立用户负荷版面刷到 ulCards，电价版面刷到主 cards（仅主页面刷新）
   if(!inFull&&typeof renderMetrics==='function'){
-    renderMetrics(curView==='userload'?userloadMetrics(prov,dates):metricsFromRecord(QDATA.records[prov+'_'+dates[dates.length-1]]||{}));
+    const cardHost=state.cardHost||cards;
+    renderMetrics(curView==='userload'?userloadMetrics(prov,dates,state.company):metricsFromRecord(QDATA.records[prov+'_'+dates[dates.length-1]]||{}),cardHost);
   }
   const prevLegendScroll=(host.querySelector('.pt-legend')||{scrollTop:0}).scrollTop;  // 重绘后保留日期行滚动位置
   const view=ptView(curView);
@@ -630,7 +674,7 @@ function renderPlatform(host,prov,dates,curView,state){
     });
   });
   const drawn=daySeries;
-  const axis=(drawn.find(x=>x.rows.length)||{}).rows.map(r=>r.t)||[];
+  const axis=((drawn.find(x=>x.rows.length)||{}).rows||[]).map(r=>r.t);  // 全部为空(如公司曲线空态)时给空轴，不抛错
   const xCount=axis.length;
   const dataSeries=drawn.filter(x=>x.rows.length);
 
@@ -650,9 +694,12 @@ function renderPlatform(host,prov,dates,curView,state){
       return '<div class="pt-lg-group'+(state.dateOff[d]?' off':'')+'" data-date="'+d+'"><span class="pt-lg-date" data-date="'+d+'">'+d.slice(5)+'日</span>'+items+'</div>';
     }).join('')+'</div>';
   const clipped='<div class="pt-clip">已显示全部 '+drawnDates.length+' 天 · 窗口 '+win+' 点（每 '+(1440/win)+' 分钟一个真实数据点，不补造）</div>';
-  const tabs='<div class="pt-tabs">'+PT_VIEWS.map(v=>
-      '<button class="pt-tab'+(v.key===curView?' on':'')+'" data-vk="'+v.key+'">'+v.label+'</button>'
-    ).join('')+'<button class="pt-dl" id="ptDownload">↓ 下载</button></div>';
+  // 独立用户负荷版面不显示电价视图标签栏，只保留下载；电价版面维持原4视图标签。
+  const tabs=isLoad
+    ?'<div class="pt-tabs"><button class="pt-dl" id="ptDownload">↓ 下载</button></div>'
+    :'<div class="pt-tabs">'+PT_VIEWS.map(v=>
+        '<button class="pt-tab'+(v.key===curView?' on':'')+'" data-vk="'+v.key+'">'+v.label+'</button>'
+      ).join('')+'<button class="pt-dl" id="ptDownload">↓ 下载</button></div>';
 
   const ylab=(view.unit==='元/MWh')?'价格 ¥/MWh':(view.label+'（'+(view.unit||'—')+'）');
   const winSel='<span class="pt-win">窗口 <select id="ptWin">'+WIN_OPTS.map(w=>
@@ -772,7 +819,6 @@ function renderPlatform(host,prov,dates,curView,state){
   // 视图标签切换
   host.querySelectorAll('.pt-tab').forEach(b=>{b.onclick=()=>{
     const vk=b.dataset.vk;state.view=vk;state.vis={};  // 日期隐藏状态跨视图保留
-    if(!inFull&&window.__syncCompanyRow)window.__syncCompanyRow();  // 用户负荷预测视图才显示公司下拉
     // 重绘到当前 host（全屏时为全屏容器）
     renderPlatform(host,prov,dates,vk,state);
   }});
@@ -869,8 +915,12 @@ function showPage(id){
   document.querySelectorAll('.page').forEach(pg=>pg.classList.remove('active'));
   document.getElementById('page-'+id).classList.add('active');
   document.querySelector('.scroll').scrollTop=0;
-  // 每次进入电价预测页都恢复初始状态：河北 + 最新一天 + 日前电价 + 窗口48 + 开关全亮。不记住上次选择。
-  if(id==='price'&&window.__QCTL&&window.__QCTL.reset)window.__QCTL.reset();
+  // 每次进入电价预测页都恢复初始状态：默认回「出清电价预测」版面，河北 + 最新一天 + 窗口48，不记住上次选择。
+  if(id==='price'){
+    if(window.__SUBSWITCH&&window.__SUBSWITCH.reset)window.__SUBSWITCH.reset();
+    if(window.__ULCTL&&window.__ULCTL.reset)window.__ULCTL.reset();
+    if(window.__QCTL&&window.__QCTL.reset)window.__QCTL.reset();
+  }
 }
 // 工作台：管理 tab 进入工作台
 document.getElementById('priceBack').onclick=()=>showPage('workbench');
@@ -904,20 +954,7 @@ let tt;function toast(msg){const t=document.getElementById('toast');t.textConten
  let focusDate=LATEST_DATE;  // 最近一次点选的日期；快捷"该日近N天"以此为基准，不受同时勾选的最新日干扰
  // 色点与图上一致：按选中日期在渐变色带上取色，未选中的灰点。
  const colOf=d=>{const sel=QDATA.dates.filter(x=>selected.has(x));return selected.has(d)?PT_COLORS[sel.length>1?Math.round(sel.indexOf(d)/(sel.length-1)*(PT_COLORS.length-1)):PT_COLORS.length-1]:'#d8d0de'};
- const state={view:'day',vis:{},dateOff:{},win:48,show:{actual:true,forecast:true},tableOpen:false,fsTableOpen:false,company:''};
- // 公司下拉：仅用户负荷预测视图显示；公司清单来自真实接口 queryCompanyByProvinceId（安徽2家，其余省0家）
- const qCompanyRow=document.getElementById('qCompanyRow'),qCompany=document.getElementById('qCompany');
- function syncCompanyRow(){
-   qCompanyRow.style.display=(state.view==='userload')?'block':'none';
- }
- function syncCompanySelect(){
-   const comps=LOADFB.companies[provSel.value]||[];
-   qCompany.innerHTML='<option value="">全部（省级汇总）</option>'+comps.map(c=>'<option value="'+c.id+'">'+c.name+'</option>').join('');
-   qCompany.value=(state.company&&comps.some(c=>String(c.id)===String(state.company)))?state.company:'';
-   state.company=qCompany.value;
-   syncCompanyRow();
- }
- qCompany.onchange=()=>{state.company=qCompany.value;state.vis={};state.dateOff={};render()};
+ const state={view:'day',vis:{},dateOff:{},win:48,show:{actual:true,forecast:true},tableOpen:false,fsTableOpen:false};
  let quickBackup=null,activeQuick=null;  // 快捷筛选的上一步状态；再次点同一按钮即回退
 
  function syncQuickBtns(){
@@ -1051,7 +1088,7 @@ let tt;function toast(msg){const t=document.getElementById('toast');t.textConten
 
  ymYear.onchange=()=>setPeriod(ymYear.value,ymMonth.value);
  ymMonth.onchange=()=>setPeriod(ymYear.value,ymMonth.value);
- provSel.onchange=()=>{state.vis={};state.dateOff={};state.company='';syncCompanySelect();render()};
+ provSel.onchange=()=>{state.vis={};state.dateOff={};render()};
  trigger.onclick=e=>{
    e.stopPropagation();const open=!panel.classList.contains('open');openPanel(open);
    if(open){prepareSelection();const ds=QDATA.dates.filter(d=>selected.has(d));ds.length>1?focusRange():focusList(focusDate||ds[0])}
@@ -1059,8 +1096,7 @@ let tt;function toast(msg){const t=document.getElementById('toast');t.textConten
  document.getElementById('ddDone').onclick=()=>openPanel(false);
  document.getElementById('dateQuick').onclick=e=>{e.stopPropagation();const q=e.target.dataset.q;if(q)handleQuick(q)};
  document.addEventListener('click',e=>{if(!document.getElementById('dateDD').contains(e.target))openPanel(false)});
- window.__syncCompanyRow=syncCompanyRow;
- syncYm();drawList();syncTrigger();syncQuickBtns();syncCompanySelect();render();
+ syncYm();drawList();syncTrigger();syncQuickBtns();render();
  // 暴露给全屏日期控件：与主页面共用同一份日期选择状态
  window.__QCTL={
    reset:()=>{
@@ -1087,6 +1123,159 @@ let tt;function toast(msg){const t=document.getElementById('toast');t.textConten
    },
    quick:q=>handleQuick(q)
  };
+})();
+
+// ===== 电价预测板块 · 二级版面切换（出清电价预测 / 用户负荷预测） =====
+(function(){
+  const sw=document.getElementById('priceSubSwitch');
+  const subPrice=document.getElementById('sub-price'),subUl=document.getElementById('sub-userload');
+  function activate(sub){
+    sw.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.sub===sub));
+    subPrice.style.display=sub==='price'?'block':'none';
+    subUl.style.display=sub==='userload'?'block':'none';
+    document.querySelector('.scroll').scrollTop=0;
+    if(sub==='userload'&&window.__ULCTL)window.__ULCTL.refresh();
+  }
+  sw.querySelectorAll('button').forEach(b=>{b.onclick=()=>activate(b.dataset.sub)});
+  window.__SUBSWITCH={activate,reset:()=>activate('price')};
+})();
+
+// ===== 用户负荷预测（独立版面）：省份/公司/日期多选 + 负荷曲线（预测真实/实际空态） =====
+(function(){
+  const provSel=document.getElementById('ulProv');
+  const companySel=document.getElementById('ulCompany');
+  const trigger=document.getElementById('ulDdTrigger'),panel=document.getElementById('ulDdPanel');
+  const list=document.getElementById('ulDateList'),ddText=document.getElementById('ulDdText');
+  const ymYear=document.getElementById('ulDdYear'),ymMonth=document.getElementById('ulDdMonth');
+  const ULDATES=LOADFB.dates;
+  const UL_LATEST=ULDATES[ULDATES.length-1];
+  const UL_YEARS=Array.from({length:4},(_,i)=>Number(UL_LATEST.slice(0,4))-2+i);
+  const UL_MONTHS=Array.from({length:12},(_,i)=>i+1);
+  ULDATES.forEach(d=>{});
+  LOADFB.provinces&&Object.entries(LOADFB.provinces).forEach(([code,name])=>{
+    const o=document.createElement('option');o.value=code;o.textContent=name;provSel.appendChild(o);
+  });
+  UL_YEARS.forEach(y=>{const o=document.createElement('option');o.value=String(y);o.textContent=y+' 年';ymYear.appendChild(o)});
+  UL_MONTHS.forEach(m=>{const o=document.createElement('option');o.value=String(m);o.textContent=m+' 月';ymMonth.appendChild(o)});
+
+  let period={year:Number(UL_LATEST.slice(0,4)),month:Number(UL_LATEST.slice(5,7))};
+  let selected=new Set([UL_LATEST]);
+  let focusDate=UL_LATEST;
+  let quickBackup=null,activeQuick=null;
+  const ulState={view:'userload',vis:{},dateOff:{},win:48,show:{actual:true,forecast:true},tableOpen:false,fsTableOpen:false,company:'',
+                 cardHost:document.getElementById('ulCards')};
+  const colOf=d=>{const sel=ULDATES.filter(x=>selected.has(x));return selected.has(d)?PT_COLORS[sel.length>1?Math.round(sel.indexOf(d)/(sel.length-1)*(PT_COLORS.length-1)):PT_COLORS.length-1]:'#d8d0de'};
+
+  function syncQuickBtns(){document.querySelectorAll('#ulDateQuick button').forEach(b=>b.classList.toggle('on',b.dataset.q===activeQuick))}
+  function clearQuick(){activeQuick=null;quickBackup=null;syncQuickBtns()}
+  function datesOfPeriod(){const key=ymKey(period.year,period.month);return ULDATES.filter(d=>d.startsWith(key))}
+  function syncYm(){ymYear.value=String(period.year);ymMonth.value=String(period.month)}
+  function openPanel(on){panel.classList.toggle('open',on);trigger.classList.toggle('open',on)}
+  function syncCompany(){
+    const comps=LOADFB.companies[provSel.value]||[];
+    companySel.innerHTML='<option value="">全部（省级汇总）</option>'+comps.map(c=>'<option value="'+c.id+'">'+c.name+'</option>').join('');
+    ulState.company='';companySel.value='';
+  }
+  function toggleDate(d){
+    if(selected.has(d)){
+      if(selected.size===1){toast('至少保留一天');return false}
+      selected.delete(d);focusDate=ULDATES.filter(x=>selected.has(x)).pop()||null;
+    }else{selected.add(d);focusDate=d}
+    clearQuick();return true;
+  }
+  function itemTop(el){return el.getBoundingClientRect().top-list.getBoundingClientRect().top+list.scrollTop}
+  function focusList(d){const el=d&&list.querySelector('[data-d="'+d+'"]');if(el)list.scrollTop=Math.max(0,itemTop(el)-list.clientHeight/2+el.clientHeight/2)}
+  function focusRange(){const ds=ULDATES.filter(d=>selected.has(d));const el=ds.length&&list.querySelector('[data-d="'+ds[0]+'"]');if(el)list.scrollTop=Math.max(0,itemTop(el))}
+  function prepareSelection(){
+    if(selected.size===1&&selected.has(UL_LATEST)){selected=new Set();focusDate=null;clearQuick();syncTrigger();drawList();render()}
+  }
+  function drawList(){
+    const sl=list.scrollTop,pds=datesOfPeriod();
+    list.innerHTML=pds.length?pds.map(d=>{
+      const on=selected.has(d);
+      return '<div class="dd-item'+(on?' on':'')+'" data-d="'+d+'"><i style="background:'+colOf(d)+'"></i>'+d+'<span class="dd-check">✓</span></div>';
+    }).join(''):'<div class="dd-empty">该年月暂无真实数据，导入后可选具体日期</div>';
+    list.querySelectorAll('.dd-item').forEach(el=>{el.onclick=e=>{
+      e.stopPropagation();if(!toggleDate(el.dataset.d))return;drawList();syncTrigger();render();
+    }});
+    list.scrollTop=sl;
+  }
+  function syncTrigger(){
+    const ds=ULDATES.filter(d=>selected.has(d));
+    ddText.textContent=ds.length
+      ?(ds.length===1?ds[0]:(ds[0]+' ~ '+ds[ds.length-1]+'（'+ds.length+' 天）'))
+      :(datesOfPeriod().length?ymKey(period.year,period.month)+' · 未选日期（请点选）':ymKey(period.year,period.month)+' · 暂无数据（待导入）');
+  }
+  function render(){
+    const prov=provSel.value;
+    const dates=ULDATES.filter(d=>selected.has(d));
+    const box=document.getElementById('ulResult');
+    const emptyHtml=datesOfPeriod().length
+      ?'<div class="qempty">'+ymKey(period.year,period.month)+' 已清空，未选日期<br>请在下拉列表里点选具体日期</div>'
+      :'<div class="qempty">'+ymKey(period.year,period.month)+' 暂无真实数据（不补造）<br>导入数据后即可在此年月选择具体日期</div>';
+    if(!dates.length){renderMetrics([],ulState.cardHost);box.innerHTML=emptyHtml;return}
+    ulState.vis={};ulState.dateOff={};
+    box.innerHTML='<div id="ulPtHost"></div>';
+    renderPlatform(document.getElementById('ulPtHost'),prov,dates,'userload',ulState);
+  }
+  function setPeriod(y,m){
+    period={year:Number(y),month:Number(m)};
+    const pds=datesOfPeriod();
+    selected=new Set(pds.length?pds.slice(-1):[]);focusDate=pds.length?pds[pds.length-1]:null;
+    clearQuick();syncYm();drawList();focusList(focusDate);syncTrigger();render();
+  }
+  function applyQuick(q){
+    if(q==='clear'){
+      period={year:Number(UL_LATEST.slice(0,4)),month:Number(UL_LATEST.slice(5,7))};
+      selected=new Set();focusDate=null;syncYm();toast('已清空，请点选日期');
+    }else{
+      if(!ULDATES.length){toast('暂无数据，导入后可选');return false}
+      const n=Number(q),all=ULDATES,cur=ULDATES.filter(d=>selected.has(d));
+      const anchor=focusDate&&all.indexOf(focusDate)>=0?focusDate:(cur.length?cur[cur.length-1]:all[all.length-1]);
+      const idx=all.indexOf(anchor),end=idx>=0?idx:all.filter(d=>d<=anchor).length;
+      selected=new Set(all.slice(Math.max(0,end-n+1),end+1));focusDate=anchor;
+      const span=ULDATES.filter(d=>selected.has(d));
+      if(span.length&&span[0].slice(0,7)!==span[span.length-1].slice(0,7))toast('已跨月取满 '+n+' 天');
+    }
+    drawList();focusRange();syncTrigger();render();return true;
+  }
+  function handleQuick(q){
+    if(q==='clear'){clearQuick();applyQuick('clear');return true}
+    if(activeQuick===q&&quickBackup){
+      selected=new Set(quickBackup.selected);focusDate=quickBackup.focusDate;period={...quickBackup.period};
+      activeQuick=null;quickBackup=null;syncYm();drawList();focusRange();syncTrigger();render();syncQuickBtns();
+      toast('已恢复上一步');return true;
+    }
+    quickBackup={selected:new Set(selected),focusDate:focusDate,period:{...period}};
+    const ok=applyQuick(q);if(!ok){quickBackup=null;return false}
+    activeQuick=q;syncQuickBtns();toast('再点一次可恢复上一步');return true;
+  }
+
+  ymYear.onchange=()=>setPeriod(ymYear.value,ymMonth.value);
+  ymMonth.onchange=()=>setPeriod(ymYear.value,ymMonth.value);
+  provSel.onchange=()=>{ulState.vis={};ulState.dateOff={};syncCompany();render()};
+  companySel.onchange=()=>{ulState.company=companySel.value;ulState.vis={};ulState.dateOff={};render()};
+  trigger.onclick=e=>{
+    e.stopPropagation();const open=!panel.classList.contains('open');openPanel(open);
+    if(open){prepareSelection();const ds=ULDATES.filter(d=>selected.has(d));ds.length>1?focusRange():focusList(focusDate||ds[0])}
+  };
+  document.getElementById('ulDdDone').onclick=()=>openPanel(false);
+  document.getElementById('ulDateQuick').onclick=e=>{e.stopPropagation();const q=e.target.dataset.q;if(q)handleQuick(q)};
+  document.getElementById('ulDateDD').addEventListener('click',e=>e.stopPropagation());
+  document.addEventListener('click',e=>{if(!document.getElementById('ulDateDD').contains(e.target))openPanel(false)});
+
+  syncCompany();syncYm();drawList();syncTrigger();syncQuickBtns();render();
+  window.__ULCTL={
+    reset:()=>{
+      period={year:Number(UL_LATEST.slice(0,4)),month:Number(UL_LATEST.slice(5,7))};
+      selected=new Set([UL_LATEST]);focusDate=UL_LATEST;
+      provSel.value=QDATA.provinces[0].code;
+      ulState.view='userload';ulState.vis={};ulState.dateOff={};ulState.win=48;ulState.show={actual:true,forecast:true};
+      ulState.tableOpen=false;ulState.fsTableOpen=false;ulState.company='';
+      clearQuick();syncCompany();syncYm();openPanel(false);drawList();syncTrigger();render();
+    },
+    refresh:()=>render()
+  };
 })();
 
 </script>
