@@ -226,8 +226,8 @@ th{color:#806a8b;font-weight:600;background:#faf6fc;position:sticky;top:0}
 .pt-fullscreen .pt-fs-acts{position:absolute;top:32px;left:22px;z-index:9;display:flex;flex-direction:row;gap:1px}
 .pt-fullscreen.pt-curve .pt-fs-acts,.pt-fullscreen.pt-data .pt-fs-acts{flex-direction:column;gap:2px}
 .pt-fullscreen .pt-fs-clear{position:relative}  /* 下拉框右边缘与清屏按钮右边缘对齐 */
-.pt-fullscreen .pt-fs-act{position:relative;border:1px solid #b98fd0;background:#f3e8fa;color:#7b238c;border-radius:6px;width:31px;min-width:0;padding:5px 1px;font-size:9px;text-align:center;font-family:inherit;cursor:pointer;white-space:nowrap;font-weight:600}
-.pt-fullscreen .pt-fs-act#ptFsExit{width:31px;min-width:0}
+.pt-fullscreen .pt-fs-act{position:relative;border:1px solid #b98fd0;background:#f3e8fa;color:#7b238c;border-radius:6px;width:28px;min-width:0;padding:5px 1px;font-size:9px;text-align:center;font-family:inherit;cursor:pointer;white-space:nowrap;font-weight:600}
+.pt-fullscreen .pt-fs-act#ptFsExit{width:28px;min-width:0}
 .pt-fullscreen .pt-fs-act.on{background:#7b238c;border-color:#7b238c;color:#fff}
 /* 清屏态：两个按钮等宽，与清屏看数据页的竖列同宽 */
 .pt-fullscreen.pt-curve .pt-fs-act,.pt-fullscreen.pt-data .pt-fs-act{width:76px;min-width:0;font-size:10px;text-align:center;padding:5px 3px}
@@ -242,7 +242,13 @@ th{color:#806a8b;font-weight:600;background:#faf6fc;position:sticky;top:0}
 /* 清屏看曲线：两个按钮下方新增日期下拉 */
 .pt-fullscreen .pt-fs-curve-date{display:none;position:absolute;z-index:8}
 .pt-fullscreen.pt-curve .pt-fs-curve-date{display:block}
-.pt-fullscreen .pt-fs-curve-date .fs-date-panel{left:auto;right:0;width:260px;max-height:250px;overflow-y:auto}
+/* 曲线页日期面板：缩短弹出高度，只有日期列表滚动，"完成"始终固定在底部可见 */
+.pt-fullscreen .pt-fs-curve-date .fs-date-panel{left:auto;right:0;width:260px;max-height:none;overflow:visible}
+.pt-fullscreen .pt-fs-curve-date .fs-date-panel.open{display:flex;flex-direction:column;overflow:hidden;max-height:150px}
+.pt-fullscreen .pt-fs-curve-date .fs-date-panel .dd-ym,
+.pt-fullscreen .pt-fs-curve-date .fs-date-panel .dd-quick,
+.pt-fullscreen .pt-fs-curve-date .fs-date-panel .dd-foot{flex:none}
+.pt-fullscreen .pt-fs-curve-date .fs-date-panel .dd-list{flex:1;min-height:0;max-height:none}
 .pt-fullscreen .pt-fs-curve-date .fs-date-trigger{font-size:10px;padding:5px 7px}
 /* 清屏看数据：隐藏左侧图表，右侧数据栏放大 */
 .pt-fullscreen.pt-data .pt-ls-main{display:none}
@@ -697,10 +703,10 @@ function alignFsActs(ov){
     ov._actsW=col
       ? Math.max.apply(null,bs.map(b=>Math.round(b.getBoundingClientRect().width)))
       : Math.round(bs.reduce((n,b)=>n+b.getBoundingClientRect().width,0)+gap*Math.max(0,bs.length-1));
-    // 普通态横排：锚定卡片内容右缘（下双重边框），填下载右侧空白；清屏态竖排仍锚定原栏右缘
+    // 普通态横排：落在下载右侧空白内、与卡片内容右缘留 3px 间隙，不顶到边框；清屏态竖排仍锚定原栏右缘
     const clearMode=ov.classList.contains('pt-curve')||ov.classList.contains('pt-data');
     if(s.height)ov._actsTop=Math.max(0,Math.round(s.top-c.top-bd));
-    ov._actsLeft=Math.max(0,Math.round((clearMode?a.right:c.right-bd)-c.left-bd-ov._actsW));
+    ov._actsLeft=Math.max(0,Math.round((clearMode?a.right:c.right-bd-3)-c.left-bd-ov._actsW));
   }
   if(ov._actsTop!=null){bar.style.top=ov._actsTop+'px';bar.style.left=ov._actsLeft+'px';bar.style.width=ov._actsW+'px'}
 }
