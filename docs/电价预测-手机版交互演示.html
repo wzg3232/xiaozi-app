@@ -208,7 +208,7 @@ th{color:#806a8b;font-weight:600;background:#faf6fc;position:sticky;top:0}
 .pt-fullscreen .pt-ylab{font-size:11px;color:#9a89a4}  /* 顶行整体略放大 */
 .pt-fullscreen .pt-win-txt{display:none}  /* 全屏隐藏「窗口」二字，下拉框左移贴近价格标签 */
 .pt-fullscreen .pt-hd-l{gap:2px}
-.pt-fullscreen .pt-win select{font-size:11px;padding:4px 8px}
+.pt-fullscreen .pt-win select{font-size:11px;padding:4px 4px}
 .pt-fullscreen .pt-toggle{font-size:11px;padding:6px 8px;border-color:#b98fd0;color:#7b238c}
 .pt-fullscreen .pt-toggle.on{background:#f3e8fa;border-color:#b98fd0;color:#7b238c;font-weight:600}
 .pt-fullscreen .qchart-wrap{position:relative;width:100%;flex:1;min-height:0}
@@ -221,10 +221,11 @@ th{color:#806a8b;font-weight:600;background:#faf6fc;position:sticky;top:0}
 .pt-fullscreen .pt-clip{font-size:10px;text-align:left}
 .pt-fullscreen .pt-tabs{margin:0;gap:4px;flex-wrap:wrap}
 .pt-fullscreen .pt-tab{font-size:11px;padding:6px 6px;border-radius:5px;white-space:nowrap}
-.pt-fullscreen .pt-dl{font-size:11px;padding:5px 9px;white-space:nowrap}
+.pt-fullscreen .pt-dl{font-size:11px;padding:5px 7px;white-space:nowrap}
 /* 全屏：清屏(下拉) / 退出 两个按钮悬浮在头栏右侧，两种清屏态下仍可点 */
-.pt-fullscreen .pt-fs-acts{position:absolute;top:32px;left:22px;z-index:9;display:flex;gap:6px}
-.pt-fullscreen .pt-fs-act{position:relative;border:1px solid #b98fd0;background:#f3e8fa;color:#7b238c;border-radius:6px;padding:5px 9px;font-size:11px;font-family:inherit;cursor:pointer;white-space:nowrap;font-weight:600}
+.pt-fullscreen .pt-fs-acts{position:absolute;top:32px;left:22px;z-index:9;display:flex;gap:4px}
+.pt-fullscreen .pt-fs-act{position:relative;border:1px solid #b98fd0;background:#f3e8fa;color:#7b238c;border-radius:6px;padding:5px 7px;font-size:11px;font-family:inherit;cursor:pointer;white-space:nowrap;font-weight:600}
+.pt-fullscreen .pt-fs-act#ptFsExit{min-width:62px}
 .pt-fullscreen .pt-fs-act.on{background:#7b238c;border-color:#7b238c;color:#fff}
 .pt-fullscreen .pt-fs-menu{display:none;position:absolute;right:0;top:100%;margin-top:4px;min-width:104px;background:#fff;border:1px solid #d9c8e4;border-radius:8px;box-shadow:0 6px 18px rgba(80,50,100,.18);padding:4px;z-index:10}
 .pt-fullscreen .pt-fs-menu.open{display:block}
@@ -667,7 +668,9 @@ function alignFsActs(ov){
   const s=hd.getBoundingClientRect(),c=card.getBoundingClientRect();
   const bd=parseFloat(getComputedStyle(card).borderTopWidth)||0;
   if(s.height){
-    ov._actsW=104;
+    const bs=[...bar.querySelectorAll('.pt-fs-act')];
+    const gap=parseFloat(getComputedStyle(bar).columnGap)||0;
+    ov._actsW=Math.max(104,Math.round(bs.reduce((n,b)=>n+b.getBoundingClientRect().width,0)+gap*Math.max(0,bs.length-1)));
     ov._actsTop=Math.max(0,Math.round(s.top-c.top-bd+(s.height-26)/2));
     ov._actsLeft=Math.max(0,Math.round(s.right-c.left-bd-ov._actsW));
   }
@@ -677,6 +680,8 @@ function alignFsActs(ov){
 function renderPlatform(host,prov,dates,curView,state){
   if(!host)return;
   const inFull=!!host.closest('.pt-fullscreen');  // 全屏态不再重复显示"全屏"按钮
+  // 清屏看数据态：视图/实际预测按钮并入顶行（与下载同一行），不再单独占一行
+  const fsDataMode=inFull&&host.closest('.pt-fullscreen').classList.contains('pt-data');
   // 核心指标卡随视图切换：独立用户负荷版面刷到 ulCards，电价版面刷到主 cards（仅主页面刷新）
   if(!inFull&&typeof renderMetrics==='function'){
     const cardHost=state.cardHost||cards;
@@ -745,11 +750,12 @@ function renderPlatform(host,prov,dates,curView,state){
      +'<button class="pt-toggle'+(state.show.forecast?' on':'')+'" data-sk="forecast">预测</button>'
     :'';
   // 全屏：头栏右侧留占位给悬浮的「清屏/退出」工具条；竖屏保持原样
-  const headInner='<span class="pt-hd-l"><span class="pt-ylab">'+ylab+'</span>'+winSel+(inFull?dlBtn:'')+'</span>'
+  const headInner='<span class="pt-hd-l"><span class="pt-ylab">'+ylab+'</span>'+winSel+(inFull?dlBtn:'')
+    +(fsDataMode?viewBtns+kindSw:'')+'</span>'
     +'<span class="pt-hd-r">'+(inFull?'':kindSw+'<button class="pt-full" id="ptFull">全屏</button>')+'</span>';
-  // 全屏：实际/预测 + 4视图按钮同排（无下载）；竖屏：原标签栏，负荷版面只留下载
+  // 全屏：实际/预测 + 4视图按钮同排（无下载）；清屏看数据时并入顶行；竖屏：原标签栏，负荷版面只留下载
   const tabs=inFull
-    ?(isLoad?'':'<div class="pt-tabs">'+viewBtns+kindSw+'</div>')  // 四个视图按钮在前，实际/预测在后
+    ?(isLoad||fsDataMode?'':'<div class="pt-tabs">'+viewBtns+kindSw+'</div>')  // 四个视图按钮在前，实际/预测在后
     :(isLoad?'<div class="pt-tabs">'+dlBtn+'</div>':'<div class="pt-tabs">'+viewBtns+dlBtn+'</div>');
   const emptyMsg=isLoad
     ?(state.company?'选定公司的负荷曲线平台返回空，不补造。':'所选日期用户负荷预测平台暂无数据，不补造。')
@@ -950,6 +956,10 @@ function renderPlatform(host,prov,dates,curView,state){
       +'<div class="pt-fs-host"></div></div>';
     document.body.appendChild(ov);  // 横屏手机覆盖整个浏览器视口，居中显示
     renderPlatform(ov.querySelector('.pt-fs-host'),prov,fsDates,curView,state);
+    ov._renderFs=()=>{  // 切换清屏态后重绘：按钮位置随模式变化
+      const ds=qctl&&qctl.selectedDates().length?qctl.selectedDates():fsDates;
+      renderPlatform(ov.querySelector('.pt-fs-host'),prov,ds,state.view||curView,state);
+    };
     const closeFs=()=>{
       if(snap&&qctl&&qctl.restore)qctl.restore(snap);  // 恢复主页面进入前的日期选择
       state.vis={};state.dateOff={};state.fsTableOpen=false;
@@ -966,14 +976,28 @@ function renderPlatform(host,prov,dates,curView,state){
         ov.querySelectorAll('.pt-fs-menu button[data-mode]').forEach(b=>b.classList.toggle('on',on&&b.dataset.mode===mode));
         const clearBtn=ov.querySelector('#ptFsClear');
         if(clearBtn)clearBtn.classList.toggle('on',on);
+        const exitBtn=ov.querySelector('#ptFsExit');
+        if(exitBtn)exitBtn.textContent=on?'退出清屏':'退出';
         ov.querySelector('#ptFsMenu').classList.remove('open');
         const fh=ov.querySelector('.pt-fs-host');
         if(on&&fh&&fh._fsCloseDate)fh._fsCloseDate();  // 清屏时收起日期面板
+        if(ov._renderFs)ov._renderFs();  // 清屏看数据：按钮并入顶行，需重绘
         return;
       }
       const act=e.target.closest('.pt-fs-act');  // 清屏 / 退出
       if(act){
-        if(act.dataset.act==='exit'){closeFs();return}
+        if(act.dataset.act==='exit'){
+          // 清屏态下「退出清屏」先回到双栏；普通态「退出」关闭全屏
+          if(ov.classList.contains('pt-curve')||ov.classList.contains('pt-data')){
+            ov.classList.remove('pt-curve','pt-data');
+            ov.querySelectorAll('.pt-fs-menu button[data-mode]').forEach(b=>b.classList.remove('on'));
+            const clearBtn=ov.querySelector('#ptFsClear');if(clearBtn)clearBtn.classList.remove('on');
+            act.textContent='退出';
+            if(ov._renderFs)ov._renderFs();
+            return;
+          }
+          closeFs();return;
+        }
         if(act.dataset.act==='clear'){
           const menu=ov.querySelector('#ptFsMenu');
           if(menu)menu.classList.toggle('open');  // 点清屏展开/收起下拉
