@@ -62,7 +62,7 @@ th{color:#806a8b;font-weight:600;background:#faf6fc;position:sticky;top:0}
 .qform label{font-size:10px;color:#806a8b;display:block;margin-bottom:4px}
 .qform select{width:100%;padding:9px 10px;border:1px solid #e2d6ec;border-radius:9px;background:#fff;color:#5d4a68;font-size:12px;font-family:inherit;outline:none}
 .qform select:focus{border-color:#b98fd0}
-.dd-wrap{position:relative;margin:6px 0 14px}
+.dd-wrap{position:relative;margin:6px 0 7px}
 .dd-wrap>label{font-size:10px;color:#806a8b;display:block;margin-bottom:4px}
 .dd-trigger{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 10px;border:1px solid #e2d6ec;border-radius:9px;background:#fff;color:#5d4a68;font-size:12px;font-family:inherit;cursor:pointer;text-align:left}
 .dd-trigger.open{border-color:#b98fd0;box-shadow:0 0 0 2px rgba(185,143,208,.14)}
@@ -152,11 +152,11 @@ th{color:#806a8b;font-weight:600;background:#faf6fc;position:sticky;top:0}
 .pt-chart-hd .pt-hd-l,.pt-chart-hd .pt-hd-r{display:inline-flex;align-items:center;gap:5px;flex-wrap:nowrap}
 .pt-chart-hd .pt-hd-l{gap:6px}
 .pt-chart-hd .pt-ylab{font-size:8px;color:#9a8aa4}
-.pt-toggle{border:1px solid #e2d6ec;background:#f4f5f7;color:#9a8aa4;border-radius:5px;padding:2px 6px;font-size:8px;font-family:inherit;cursor:pointer;white-space:nowrap;line-height:1.3}
+.pt-toggle{border:1px solid #e2d6ec;background:#f4f5f7;color:#9a8aa4;border-radius:5px;padding:4px 10px;font-size:10px;font-family:inherit;cursor:pointer;white-space:nowrap;line-height:1.3}
 .pt-toggle.on{background:#f3e8fa;border-color:#b98fd0;color:#7b238c;font-weight:600}
 .pt-win{display:inline-flex;align-items:center;gap:4px;font-size:8px;color:#9a8aa4}
 .pt-win select{border:1px solid #e2d6ec;background:#fff;color:#7b238c;border-radius:5px;padding:2px 4px;font-size:8px;font-family:inherit;cursor:pointer;outline:none}
-.pt-chart-hd .pt-full{border:1px solid #e2d6ec;background:#fff;color:#7b238c;border-radius:6px;padding:2px 8px;font-size:8px;cursor:pointer;font-family:inherit}
+.pt-chart-hd .pt-full{border:1px solid #e2d6ec;background:#fff;color:#7b238c;border-radius:6px;padding:4px 10px;font-size:10px;cursor:pointer;font-family:inherit}
 .pt-legend{display:flex;flex-wrap:nowrap;gap:4px 12px;justify-content:flex-start;margin:1px 0 3px;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;scrollbar-color:rgba(160,130,180,.18) transparent;padding-bottom:7px}
 .pt-legend::-webkit-scrollbar{height:2px}
 .pt-legend::-webkit-scrollbar-track{background:transparent}
@@ -198,7 +198,7 @@ th{color:#806a8b;font-weight:600;background:#faf6fc;position:sticky;top:0}
 .pt-fullscreen .pt-fs-host{flex:1;min-height:0;display:flex;flex-direction:column;padding:10px 14px 14px;overflow:hidden}
 .pt-fullscreen .pt-ls-grid{display:flex;gap:14px;flex:1;min-height:0}
 .pt-fullscreen .pt-ls-main{flex:5.8 1 0;min-width:0;display:flex;flex-direction:column;overflow-y:auto;scrollbar-width:thin;padding-right:4px}
-.pt-fullscreen .pt-ls-side{flex:4.2 1 0;min-width:0;border-left:1px solid #eee2f5;padding-left:18px;display:flex;flex-direction:column;gap:11px;overflow-y:auto;scrollbar-width:thin}
+.pt-fullscreen .pt-ls-side{flex:4.2 1 0;min-width:0;border-left:1px solid #eee2f5;padding-left:18px;display:flex;flex-direction:column;gap:8px;overflow-y:auto;scrollbar-width:thin}
 .pt-fullscreen .pt-ls-legend-title{font-size:12px;color:#7b238c;font-weight:600;margin:2px 0 5px}
 .pt-fullscreen .pt-chart-hd{padding-right:0;flex-wrap:wrap;gap:8px}
 .pt-fullscreen .pt-ls-side .pt-chart-hd{padding-top:2px}
@@ -653,6 +653,18 @@ function buildPriceXlsx(prov,view,axis,daySeries,isVisible){
   ]);
 }
 
+// 全屏清屏/退出工具条与「窗口 48 点 / 30分」下拉框对齐到同一水平线（清屏隐藏右栏后保持上次位置）
+function alignFsActs(ov){
+  if(!ov)return;
+  const acts=ov.querySelector('.pt-fs-acts'),card=ov.querySelector('.pt-fs-card'),sel=ov.querySelector('#ptWin');
+  if(!acts||!card)return;
+  if(sel&&sel.getBoundingClientRect().height){
+    const s=sel.getBoundingClientRect(),a=acts.getBoundingClientRect(),c=card.getBoundingClientRect();
+    const border=parseFloat(getComputedStyle(card).borderTopWidth)||0;
+    ov._actsTop=Math.max(0,Math.round(s.top-c.top-border+(s.height-a.height)/2));
+  }
+  if(ov._actsTop!=null)acts.style.top=ov._actsTop+'px';
+}
 // 渲染一张「视图 × 多日」图：电价组同图叠实际实线+预测虚线；数据表行=日期、列=时刻
 function renderPlatform(host,prov,dates,curView,state){
   if(!host)return;
@@ -757,7 +769,7 @@ function renderPlatform(host,prov,dates,curView,state){
     +'<select id="fsMonth" aria-label="月份">'+TIME_MONTHS.map(m=>'<option value="'+m+'"'+(m===period.month?' selected':'')+'>'+m+' 月</option>').join('')+'</select>'
     +'</div>';
   const fsDateCtl=inFull&&qctl
-    ?'<div class="fs-date"><label>日期（年份/月份 + 可多选）</label>'
+    ?'<div class="fs-date">'
       +'<button class="fs-date-trigger'+dateOpen+'" id="fsDateTrigger"><span>'+dateLabel+'</span><span class="dd-arrow">▾</span></button>'
       +'<div class="fs-date-panel'+dateOpen+'" id="fsDatePanel">'
         +ymSel
@@ -773,8 +785,9 @@ function renderPlatform(host,prov,dates,curView,state){
        +legend+chartBlock+clipped
      +'</div><div class="pt-ls-side">'
        +'<div class="pt-chart-hd">'+headInner+'</div>'
+       +fsDateCtl
        +(inFull&&kindSw?'<div class="pt-fs-kind">'+kindSw+'</div>':'')
-       +fsDateCtl+tabs+tableBlock
+       +tabs+tableBlock
      +'</div></div>'
     :'<div class="pt-chart-hd">'+headInner+'</div>'+legend+chartBlock+clipped+tabs+tableBlock;
   const legendEl0=host.querySelector('.pt-legend');
@@ -835,6 +848,7 @@ function renderPlatform(host,prov,dates,curView,state){
   wrap.addEventListener('mousemove',e=>update(e));
   wrap.addEventListener('mouseleave',hide);
   wrap.addEventListener('touchmove',e=>update(e),{passive:true});
+  if(inFull)alignFsActs(host.closest('.pt-fullscreen'));  // 重绘后仍与窗口下拉框同一水平线
 
   // 视图标签切换
   host.querySelectorAll('.pt-tab').forEach(b=>{b.onclick=()=>{
