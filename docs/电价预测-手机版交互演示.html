@@ -201,18 +201,25 @@ th{color:#806a8b;font-weight:600;background:#faf6fc;position:sticky;top:0}
 .pt-fullscreen .pt-ls-main::-webkit-scrollbar{display:none;width:0}
 .pt-fullscreen .pt-ls-side{flex:4.2 1 0;min-width:0;border-left:1px solid #eee2f5;padding-left:18px;display:flex;flex-direction:column;gap:8px;overflow-y:auto;scrollbar-width:thin}
 .pt-fullscreen .pt-ls-legend-title{font-size:12px;color:#7b238c;font-weight:600;margin:2px 0 5px}
-.pt-fullscreen .pt-chart-hd{padding-right:0;flex-wrap:wrap;gap:8px}
+.pt-fullscreen .pt-chart-hd{padding-right:0;flex-wrap:nowrap;gap:8px;min-width:0}
 .pt-fullscreen .pt-ls-side .pt-chart-hd{padding-top:2px}
-.pt-fullscreen .pt-hd-l,.pt-fullscreen .pt-hd-r{flex-wrap:wrap}
-.pt-fullscreen .pt-ylab{font-size:10px;color:#9a89a4}
+.pt-fullscreen .pt-hd-l,.pt-fullscreen .pt-hd-r{flex-wrap:nowrap;min-width:0}
+.pt-fullscreen .pt-ylab{font-size:10px;color:#9a89a4;white-space:nowrap}
 .pt-fullscreen .pt-win select{font-size:10px;padding:3px 7px}
-/* 清屏看曲线 / 清屏看数据 / 退出全屏：悬浮在「实际/预测」行右侧，两种清屏态下均保持可点 */
+/* 日期下拉框内联到窗口下拉框右侧，不再独占一行 */
+.pt-fullscreen .pt-hd-l .fs-date{flex:none;margin:0;max-width:80px}
+.pt-fullscreen .pt-win-txt{display:none}
+.pt-fullscreen .pt-hd-l .fs-date-trigger{padding:3px 7px;font-size:10px;gap:4px}
+.pt-fullscreen .pt-hd-l .fs-date-trigger>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pt-fullscreen .pt-hd-l .fs-date-panel{width:260px;right:0;left:auto;max-height:250px;overflow-y:auto}
+/* 下载 / 清屏 / 退出：悬浮在对应行右侧，两种清屏态下均保持可点 */
 .pt-fullscreen .pt-fs-acts,.pt-fullscreen .pt-fs-exit{position:absolute;top:32px;right:22px;z-index:8;display:flex;gap:6px}
-.pt-fullscreen .pt-fs-act{border:1px solid #b98fd0;background:#f3e8fa;color:#7b238c;border-radius:5px;padding:4px 8px;font-size:10px;font-family:inherit;cursor:pointer;white-space:nowrap}
+.pt-fullscreen .pt-fs-act{border:1px solid #b98fd0;background:#f3e8fa;color:#7b238c;border-radius:5px;padding:2px 4px;font-size:8px;font-family:inherit;cursor:pointer;white-space:nowrap}
 .pt-fullscreen .pt-fs-act.on,.pt-fullscreen .pt-fs-act#ptFsExit{background:#7b238c;border-color:#7b238c;color:#fff;font-weight:600}
-/* 实际/预测开关：下移到日期下拉框上方，独占一行 */
-.pt-fullscreen .pt-fs-kind{display:flex;gap:6px;align-items:center;margin-top:-2px}
-.pt-fullscreen .pt-toggle{font-size:10px;padding:4px 11px;border-color:#b98fd0;color:#7b238c}
+/* 实际/预测 + 四个视图标签同一行，给右侧悬浮工具条留出空间 */
+.pt-fullscreen .pt-fs-kind{display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin-top:-2px;min-height:23px;padding-right:145px}
+.pt-fullscreen .pt-fs-kind .pt-toggle{font-size:10px;padding:3px 8px;border-color:#b98fd0;color:#7b238c}
+.pt-fullscreen .pt-fs-kind .pt-tab{font-size:9px;padding:3px 5px;border-radius:4px}
 .pt-fullscreen .pt-toggle.on{background:#f3e8fa;border-color:#b98fd0;color:#7b238c;font-weight:600}
 /* 清屏看曲线：隐藏右栏，左侧图表放大 */
 .pt-fullscreen.pt-curve .pt-ls-side{display:none}
@@ -733,39 +740,22 @@ function renderPlatform(host,prov,dates,curView,state){
       return '<div class="pt-lg-group'+(state.dateOff[d]?' off':'')+'" data-date="'+d+'"><span class="pt-lg-date" data-date="'+d+'">'+d.slice(5)+'日</span>'+items+'</div>';
     }).join('')+'</div>';
   const clipped='<div class="pt-clip">已显示全部 '+drawnDates.length+' 天 · 窗口 '+win+' 点（每 '+(1440/win)+' 分钟一个真实数据点，不补造）</div>';
-  // 独立用户负荷版面不显示电价视图标签栏，只保留下载；电价版面维持原4视图标签。
-  const tabs=isLoad
-    ?'<div class="pt-tabs"><button class="pt-dl" id="ptDownload">↓ 下载</button></div>'
-    :'<div class="pt-tabs">'+PT_VIEWS.map(v=>
-        '<button class="pt-tab'+(v.key===curView?' on':'')+'" data-vk="'+v.key+'">'+v.label+'</button>'
-      ).join('')+'<button class="pt-dl" id="ptDownload">↓ 下载</button></div>';
+  // 视图标签：竖屏在标签栏；全屏并入「实际/预测」行。下载按钮竖屏在标签栏，全屏并入悬浮工具条。
+  const viewBtns=isLoad?'':PT_VIEWS.map(v=>
+    '<button class="pt-tab'+(v.key===curView?' on':'')+'" data-vk="'+v.key+'">'+v.label+'</button>'
+  ).join('');
+  const dlBtn='<button class="pt-dl" id="ptDownload">↓ 下载</button>';
+  const tabs=inFull?'':'<div class="pt-tabs">'+viewBtns+dlBtn+'</div>';
 
-  const ylab=(view.unit==='元/MWh')?'价格 ¥/MWh':(view.label+'（'+(view.unit||'—')+'）');
-  const winSel='<span class="pt-win">窗口 <select id="ptWin">'+WIN_OPTS.map(w=>
+  const ylab=inFull?(view.unit==='元/MWh'?'价格':view.label)
+    :((view.unit==='元/MWh')?'价格 ¥/MWh':(view.label+'（'+(view.unit||'—')+'）'));
+  const winSel='<span class="pt-win"><span class="pt-win-txt">窗口 </span><select id="ptWin">'+WIN_OPTS.map(w=>
     '<option value="'+w.n+'"'+(w.n===win?' selected':'')+'>'+w.label+'</option>').join('')+'</select></span>';
   // 实际/预测亮灭开关：亮=显示，灭=隐藏，两个都亮=都显示（负荷/新能源无预测线时隐藏）
   const kindSw=hasPred
     ?'<button class="pt-toggle'+(state.show.actual?' on':'')+'" data-sk="actual">实际</button>'
      +'<button class="pt-toggle'+(state.show.forecast?' on':'')+'" data-sk="forecast">预测</button>'
     :'';
-  // 全屏时头栏右侧留空（清屏/退出按钮由卡片层悬浮工具条提供，清屏后仍可见）；普通页保留开关+全屏
-  const headInner='<span class="pt-hd-l"><span class="pt-ylab">'+ylab+'</span>'+winSel+'</span>'
-    +'<span class="pt-hd-r">'+(inFull?'':kindSw+'<button class="pt-full" id="ptFull">全屏</button>')+'</span>';
-  const emptyMsg=isLoad
-    ?(state.company?'选定公司的负荷曲线平台返回空，不补造。':'所选日期用户负荷预测平台暂无数据，不补造。')
-    :'所选日期该视图平台暂无数据，不补造。';
-  const chartBlock='<div class="qchart-wrap" id="ptWrap"><svg class="chart qchart" id="ptChart" viewBox="0 0 340 150" preserveAspectRatio="none"></svg>'
-    +'<svg class="qoverlay" id="ptOverlay" viewBox="0 0 340 150" preserveAspectRatio="none"></svg><div class="qtip" id="ptTip"></div></div>'
-    +(dataSeries.length?'':'<div class="pt-empty">'+emptyMsg+'</div>');
-  // 详细数据表：普通页默认收起，点「详细数据」才展开；全屏页默认展开，点一次才收起（两者状态独立）
-  const tblOpen=inFull?true:!!state.tableOpen;  // 全屏无收起按钮，详细数据常显
-  const tableToggle=inFull?'':'<button class="pt-table-toggle'+(tblOpen?' on':'')+'" id="ptTableToggle">'+(tblOpen?'收起详细数据 ▴':'详细数据 ▾')+'</button>';
-  const tableWrap='<div class="pt-table-wrap" style="display:'+(tblOpen?'block':'none')+'"><table><thead><tr><th>日期</th><th>数据名称</th>'
-      +axis.map(t=>'<th>'+t+'</th>').join('')+'</tr></thead><tbody>'
-      +daySeries.map(x=>'<tr><th>'+x.date.slice(5)+'</th><th>'+x.short+'</th>'
-        +Array.from({length:xCount},(_,k)=>'<td>'+(x.rows[k]?x.rows[k].v:'—')+'</td>').join('')+'</tr>').join('')
-      +'</tbody></table></div>';
-  const tableBlock=tableToggle+tableWrap;
   // 横屏日期控件：与主页面共用日期选择状态（window.__QCTL）
   const qctl=window.__QCTL;
   const fsDates=qctl?qctl.selectedDates():allDates;
@@ -787,6 +777,24 @@ function renderPlatform(host,prov,dates,curView,state){
         +'<div class="dd-foot"><button id="fsDateDone">完成</button></div>'
       +'</div></div>'
     :'';
+  // 全屏头栏：价格 + 窗口下拉框 + 日期下拉框（紧贴窗口，不再独占一行）；普通页保留开关+全屏
+  const headInner='<span class="pt-hd-l"><span class="pt-ylab">'+ylab+'</span>'+winSel+fsDateCtl+'</span>'
+    +'<span class="pt-hd-r">'+(inFull?'':kindSw+'<button class="pt-full" id="ptFull">全屏</button>')+'</span>';
+  const emptyMsg=isLoad
+    ?(state.company?'选定公司的负荷曲线平台返回空，不补造。':'所选日期用户负荷预测平台暂无数据，不补造。')
+    :'所选日期该视图平台暂无数据，不补造。';
+  const chartBlock='<div class="qchart-wrap" id="ptWrap"><svg class="chart qchart" id="ptChart" viewBox="0 0 340 150" preserveAspectRatio="none"></svg>'
+    +'<svg class="qoverlay" id="ptOverlay" viewBox="0 0 340 150" preserveAspectRatio="none"></svg><div class="qtip" id="ptTip"></div></div>'
+    +(dataSeries.length?'':'<div class="pt-empty">'+emptyMsg+'</div>');
+  // 详细数据表：普通页默认收起，点「详细数据」才展开；全屏页默认展开，点一次才收起（两者状态独立）
+  const tblOpen=inFull?true:!!state.tableOpen;  // 全屏无收起按钮，详细数据常显
+  const tableToggle=inFull?'':'<button class="pt-table-toggle'+(tblOpen?' on':'')+'" id="ptTableToggle">'+(tblOpen?'收起详细数据 ▴':'详细数据 ▾')+'</button>';
+  const tableWrap='<div class="pt-table-wrap" style="display:'+(tblOpen?'block':'none')+'"><table><thead><tr><th>日期</th><th>数据名称</th>'
+      +axis.map(t=>'<th>'+t+'</th>').join('')+'</tr></thead><tbody>'
+      +daySeries.map(x=>'<tr><th>'+x.date.slice(5)+'</th><th>'+x.short+'</th>'
+        +Array.from({length:xCount},(_,k)=>'<td>'+(x.rows[k]?x.rows[k].v:'—')+'</td>').join('')+'</tr>').join('')
+      +'</tbody></table></div>';
+  const tableBlock=tableToggle+tableWrap;
   // 横屏=左右分栏：左侧图表(图例放大)，右侧选择框+数据表；竖屏维持原纵向排布
   host.innerHTML=inFull
     ?'<div class="pt-ls-grid"><div class="pt-ls-main">'
@@ -794,9 +802,8 @@ function renderPlatform(host,prov,dates,curView,state){
        +legend+chartBlock+clipped
      +'</div><div class="pt-ls-side">'
        +'<div class="pt-chart-hd">'+headInner+'</div>'
-       +fsDateCtl
-       +(inFull&&kindSw?'<div class="pt-fs-kind">'+kindSw+'</div>':'')
-       +tabs+tableBlock
+       +'<div class="pt-fs-kind">'+kindSw+viewBtns+'</div>'
+       +tableBlock
      +'</div></div>'
     :'<div class="pt-chart-hd">'+headInner+'</div>'+legend+chartBlock+clipped+tabs+tableBlock;
   const legendEl0=host.querySelector('.pt-legend');
@@ -942,12 +949,15 @@ function renderPlatform(host,prov,dates,curView,state){
     const ov=document.createElement('div');ov.className='pt-fullscreen';
     ov.innerHTML='<div class="pt-fs-card"><div class="pt-fs-status"><span>9:41</span><span>●●● ▰</span></div>'
       +'<div class="pt-fs-acts">'
+      +'<button class="pt-fs-act" id="ptFsDownload">↓ 下载</button>'
       +'<button class="pt-fs-act" data-mode="curve" data-label="清屏看曲线">清屏看曲线</button>'
       +'<button class="pt-fs-act" data-mode="data" data-label="清屏看数据">清屏看数据</button></div>'
       +'<div class="pt-fs-exit"><button class="pt-fs-act" id="ptFsExit" data-act="exit">退出全屏</button></div>'
       +'<div class="pt-fs-host"></div></div>';
     document.body.appendChild(ov);  // 横屏手机覆盖整个浏览器视口，居中显示
-    renderPlatform(ov.querySelector('.pt-fs-host'),prov,fsDates,curView,state);
+    const fsHost=ov.querySelector('.pt-fs-host');
+    renderPlatform(fsHost,prov,fsDates,curView,state);
+    ov.querySelector('#ptFsDownload').onclick=()=>{if(fsHost._download)fsHost._download()};
     const closeFs=()=>{
       if(snap&&qctl&&qctl.restore)qctl.restore(snap);  // 恢复主页面进入前的日期选择
       state.vis={};state.dateOff={};
@@ -980,14 +990,17 @@ function renderPlatform(host,prov,dates,curView,state){
     const onKey=e=>{if(e.key==='Escape'){closeFs();document.removeEventListener('keydown',onKey)}};
     document.addEventListener('keydown',onKey);
   };
-  // 下载带内嵌折线图的 Excel（数据表 + 图表两个 sheet）
-  host.querySelector('#ptDownload').onclick=()=>{
+  // 下载带内嵌折线图的 Excel（数据表 + 图表两个 sheet）；全屏时按钮在卡片层工具条，经 host._download 调用
+  const doDownload=()=>{
     const provName=(PFB.provinces&&PFB.provinces[prov])||prov;
     const u8=buildPriceXlsx(provName,view,axis,daySeries,visible);
     const blob=new Blob([u8],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
     const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=view.label+'_'+provName+'_数据表与图表.xlsx';a.click();URL.revokeObjectURL(a.href);
     toast('已下载带图表的 Excel');
   };
+  host._download=doDownload;
+  const dlHost=host.querySelector('#ptDownload');
+  if(dlHost)dlHost.onclick=doDownload;
 }
 
 // 页面通用切换
