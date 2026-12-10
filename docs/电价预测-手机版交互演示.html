@@ -683,8 +683,12 @@ function alignFsActs(ov){
   const s=hd.getBoundingClientRect(),c=card.getBoundingClientRect();
   // 清屏看曲线时右栏隐藏、头栏高度为0：沿用上次 top，右端改用占满整宽的左栏
   const main=ov.querySelector('.pt-ls-main');
+  const sideEl=ov.querySelector('.pt-ls-side');
   const m=main?main.getBoundingClientRect():s;
-  const a=s.height?s:m;
+  // 清屏看曲线：右栏头栏被隐藏（s.height=0），改用右栏作右缘锚点，
+  // 使「清屏/退出」两键落入右栏竖列（与数据态同为 979–1055），不再贴到曲线旁
+  const sr=sideEl?sideEl.getBoundingClientRect():null;
+  const a=s.height?s:(ov.classList.contains('pt-curve')&&sr&&sr.height?sr:m);
   const bd=parseFloat(getComputedStyle(card).borderTopWidth)||0;
   if(a.height){
     bar.style.width='auto';  // 先取消旧宽度，避免子元素被压缩后再测量导致宽度不更新
