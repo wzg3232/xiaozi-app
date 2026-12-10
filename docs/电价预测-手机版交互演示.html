@@ -1032,7 +1032,7 @@ function renderPlatform(host,prov,dates,curView,state){
       if(clearBtn){
         clearBtn.classList.toggle('on',on);
         // 清屏态按钮只变文字、不带下拉箭头；普通态才是「清屏 ▾」下拉框
-        clearBtn.textContent=on?(mode==='curve'?'清屏看曲线':'清屏看数据'):'清屏 ▾';
+        clearBtn.textContent=on?(mode==='curve'?'清屏看数据':'清屏看曲线'):'清屏 ▾';
       }
       const exitBtn=ov.querySelector('#ptFsExit');
       if(exitBtn)exitBtn.textContent=on?'退出清屏':'退出';
