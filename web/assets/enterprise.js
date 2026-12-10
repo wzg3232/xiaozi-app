@@ -1,6 +1,8 @@
 import {renderBusinessData,renderKnowledgeDocument} from './enterprise-data.js';
 import {createWorkflowCenter} from './workflows.js';
 import {attachChatViewport} from './chat-viewport.js';
+// 新能源看板（小紫原生页面）：点击【能源管理】卡片时在 App 内渲染，不跳外部链接
+let activeEnergyDashboard=null;
 
 const escapeHtml=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const svg=path=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`;
@@ -210,7 +212,24 @@ export function createEnterprisePage({host,tab,api,post,getSession,isCurrent=()=
     else if(action==='workflow'){epoch++;workflowPage?.destroy();workflowPage=createWorkflowCenter({host:dom('.management-scroll'),api,post,notify,isCurrent:current,onBack:renderWorkspace});workflowPage.open({templateId:button.dataset.template||null,list:button.dataset.list||'drafts'});}
     else if(action==='collaboration'){const kind=button.dataset.kind;if(['moments','favorites','scan-code','my-code'].includes(kind))openCollaboration(kind);}
     else if(action==='control-info'){dom('.management-scroll').innerHTML=`<button class="enterprise-back" data-manage="back">${ico('back')}工作台</button><div class="management-unavailable"><span>${ico('shield')}</span><h2>设备控制未开通</h2><button class="button secondary" data-manage="back">返回工作台</button></div>`;}
-    else if(action==='refresh'){epoch++;workflowPage?.destroy();workflowPage=null;await loadWorkspace();}else if(action==='module'){epoch++;renderModule(button.dataset.id);}else if(action==='back'){epoch++;renderWorkspace();}
+    else if(action==='refresh'){epoch++;workflowPage?.destroy();workflowPage=null;await loadWorkspace();}else if(action==='module'){
+      epoch++;
+      if(button.dataset.id==='energy'){
+        // 能源管理：在 App 内部渲染原生看板页面
+        if(activeEnergyDashboard){activeEnergyDashboard();activeEnergyDashboard=null;}
+        activeEnergyDashboard=window.renderEnergyDashboard(dom('.management-scroll'),{
+          backHtml:`<button class="enterprise-back" data-manage="back">${ico('back')}工作台</button>`,
+          onBack:()=>renderWorkspace()
+        });
+      }else{
+        if(activeEnergyDashboard){activeEnergyDashboard();activeEnergyDashboard=null;}
+        renderModule(button.dataset.id);
+      }
+    }else if(action==='back'){
+      epoch++;
+      if(activeEnergyDashboard){activeEnergyDashboard();activeEnergyDashboard=null;}
+      renderWorkspace();
+    }
     else if(action==='entry'){
       if(button.dataset.kind==='query'){const modules=normalizeEnterpriseModules(workspace),first=modules.find(m=>m.capabilities.query)||modules[0];renderModule(first.id);}
       else{const approval=button.dataset.kind==='approval';dom('.management-scroll').innerHTML=`<button class="enterprise-back" data-manage="back">${ico('back')}工作台</button><div class="management-unavailable"><span>${ico(approval?'shield':'energy')}</span><h2>${approval?'审批流程尚未接入':'设备控制未开通'}</h2><button class="button secondary" data-manage="back">返回工作台</button></div>`;}
