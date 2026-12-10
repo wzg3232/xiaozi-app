@@ -236,27 +236,16 @@ th{color:#806a8b;font-weight:600;background:#faf6fc;position:sticky;top:0}
 .pt-fullscreen .pt-fs-menu.open{display:block}
 .pt-fullscreen .pt-fs-menu button{display:block;width:100%;border:0;background:#fff;color:#7b238c;border-radius:5px;padding:7px 8px;font-size:11px;font-family:inherit;text-align:left;cursor:pointer;white-space:nowrap}
 .pt-fullscreen .pt-fs-menu button:hover,.pt-fullscreen .pt-fs-menu button.on{background:#f3e8fa}
-/* 清屏看曲线：隐藏右栏，左侧图表放大 */
+/* 清屏看曲线：隐藏右栏，左侧图表放大（已删除曲线页日期下拉） */
 .pt-fullscreen.pt-curve .pt-ls-side{display:none}
-.pt-fullscreen.pt-curve .pt-ls-main{flex:1 1 100%;padding-right:170px}
-/* 清屏看曲线：两个按钮下方新增日期下拉 */
-.pt-fullscreen .pt-fs-curve-date{display:none;position:absolute;z-index:8}
-.pt-fullscreen.pt-curve .pt-fs-curve-date{display:block}
-/* 曲线页日期面板：缩短弹出高度，只有日期列表滚动，"完成"始终固定在底部可见 */
-.pt-fullscreen .pt-fs-curve-date .fs-date-panel{left:auto;right:0;width:260px;max-height:none;overflow:visible}
-.pt-fullscreen .pt-fs-curve-date .fs-date-panel.open{display:flex;flex-direction:column;overflow:hidden;max-height:150px}
-.pt-fullscreen .pt-fs-curve-date .fs-date-panel .dd-ym,
-.pt-fullscreen .pt-fs-curve-date .fs-date-panel .dd-quick,
-.pt-fullscreen .pt-fs-curve-date .fs-date-panel .dd-foot{flex:none}
-.pt-fullscreen .pt-fs-curve-date .fs-date-panel .dd-list{flex:1;min-height:0;max-height:none}
-.pt-fullscreen .pt-fs-curve-date .fs-date-trigger{font-size:10px;padding:5px 7px}
+.pt-fullscreen.pt-curve .pt-ls-main{flex:1 1 100%;padding-right:4px}
 /* 清屏看数据：隐藏左侧图表，右侧数据栏放大 */
 .pt-fullscreen.pt-data .pt-ls-main{display:none}
 .pt-fullscreen.pt-data .pt-ls-side{flex:1 1 100%;border-left:none;padding-left:0;position:relative}
 /* 清屏看数据：视图/实际预测按钮竖排到顶行下方右侧（退出清屏下面），实际/预测在最上 */
 .pt-fullscreen.pt-data .pt-fs-vbtns{position:absolute;right:0;top:40px;z-index:6;display:flex;flex-direction:column;gap:5px;width:76px}
 .pt-fullscreen.pt-data .pt-fs-vbtns .pt-tab,.pt-fullscreen.pt-data .pt-fs-vbtns .pt-toggle{width:100%;font-size:11px;padding:6px 3px;text-align:center}
-.pt-fullscreen.pt-data .fs-date{max-width:260px}
+.pt-fullscreen.pt-data .fs-date{display:none}  /* 清屏看数据：删除日期下拉框 */
 .pt-fullscreen.pt-data .pt-dl{display:none}  /* 清屏态顶行让位给工具条 */
 .pt-fullscreen.pt-data .pt-table-wrap{padding-right:96px}
 /* 表格双指缩放：单指仍可横竖滚动 */
@@ -1008,64 +997,18 @@ function renderPlatform(host,prov,dates,curView,state){
       state.vis={};state.dateOff={};
     }
     const ov=document.createElement('div');ov.className='pt-fullscreen';
-    const fsPeriod=qctl?qctl.period():{year:Number(LATEST_DATE.slice(0,4)),month:Number(LATEST_DATE.slice(5,7))};
-    const curveDateLabel=qctl?qctl.dateLabel():fsDates[0];
     ov.innerHTML='<div class="pt-fs-card"><div class="pt-fs-status"><span>9:41</span><span>●●● ▰</span></div>'
       +'<div class="pt-fs-acts">'
       +'<div class="pt-fs-clear"><button class="pt-fs-act" id="ptFsClear" data-act="clear">清屏 ▾</button>'
       +'<div class="pt-fs-menu" id="ptFsMenu">'
       +'<button data-mode="curve">清屏看曲线</button><button data-mode="data">清屏看数据</button></div></div>'
       +'<button class="pt-fs-act" id="ptFsExit" data-act="exit">退出</button></div>'
-      +'<div class="pt-fs-curve-date" id="fsCurveDate">'
-      +'<button class="fs-date-trigger" id="fsCurveDateBtn"><span>'+curveDateLabel+'</span><span class="dd-arrow">▾</span></button>'
-      +'<div class="fs-date-panel" id="fsCurveDatePanel">'
-      +'<div class="dd-ym"><select id="fsCurveYear">'+TIME_YEARS.map(y=>'<option value="'+y+'"'+(y===fsPeriod.year?' selected':'')+'>'+y+' 年</option>').join('')+'</select>'
-      +'<select id="fsCurveMonth">'+TIME_MONTHS.map(m=>'<option value="'+m+'"'+(m===fsPeriod.month?' selected':'')+'>'+m+' 月</option>').join('')+'</select></div>'
-      +'<div class="dd-quick"><button data-q="3">该日近3天</button><button data-q="7">该日近7天</button><button data-q="clear">清空</button></div>'
-      +'<div class="dd-list" id="fsCurveDateList"></div>'
-      +'<div class="dd-foot"><button id="fsCurveDateDone">完成</button></div>'
-      +'</div></div>'
       +'<div class="pt-fs-host"></div></div>';
     document.body.appendChild(ov);  // 横屏手机覆盖整个浏览器视口，居中显示
     renderPlatform(ov.querySelector('.pt-fs-host'),prov,fsDates,curView,state);
-    // 清屏看曲线：工具条下方的日期下拉（与主页面共用日期状态）
-    const cdBtn=ov.querySelector('#fsCurveDateBtn'),cdPanel=ov.querySelector('#fsCurveDatePanel'),cdList=ov.querySelector('#fsCurveDateList'),cdYear=ov.querySelector('#fsCurveYear'),cdMonth=ov.querySelector('#fsCurveMonth');
-    const syncCurveDate=()=>{
-      if(qctl){
-        if(cdBtn)cdBtn.querySelector('span').textContent=qctl.dateLabel();
-        const p=qctl.period();cdYear.value=p.year;cdMonth.value=p.month;
-      }
-      const cd=ov.querySelector('#fsCurveDate');
-      if(cd&&ov._actsTop!=null){
-        const fsBar=ov.querySelector('.pt-fs-acts');
-        const fsBarH=fsBar?Math.round(fsBar.getBoundingClientRect().height):26;
-        cd.style.top=(ov._actsTop+fsBarH+4)+'px';cd.style.left=ov._actsLeft+'px';cd.style.width=ov._actsW+'px';
-      }
-    };
-    const drawCurveDateList=()=>{
-      if(!qctl)return;
-      const pds=qctl.periodDates();
-      if(!pds.length){cdList.innerHTML='<div class="dd-empty">该年月暂无真实数据，导入后可选具体日期</div>';return}
-      cdList.innerHTML=pds.map(d=>'<div class="dd-item'+(qctl.isOn(d)?' on':'')+'" data-d="'+d+'"><i style="background:'+qctl.colorOf(d)+'"></i>'+d+'<span class="dd-check">✓</span></div>').join('');
-      cdList.querySelectorAll('.dd-item').forEach(el=>{el.onclick=e=>{
-        e.stopPropagation();
-        if(!qctl.toggle(el.dataset.d))return;
-        drawCurveDateList();syncCurveDate();if(ov._renderFs)ov._renderFs();
-      }});
-    };
-    const closeCurveDate=()=>{cdPanel.classList.remove('open');cdBtn.classList.remove('open')};
-    cdBtn.onclick=e=>{e.stopPropagation();
-      if(cdPanel.classList.contains('open')){closeCurveDate();return}
-      qctl.prepareSelection();syncCurveDate();drawCurveDateList();
-      cdPanel.classList.add('open');cdBtn.classList.add('open');
-    };
-    [cdYear,cdMonth].forEach(sel=>{sel.onchange=e=>{e.stopPropagation();qctl.setPeriod(Number(cdYear.value),Number(cdMonth.value));syncCurveDate();drawCurveDateList()}});
-    cdPanel.querySelector('.dd-quick').onclick=e=>{e.stopPropagation();const q=e.target.dataset.q;if(!q||!qctl.quick(q))return;syncCurveDate();drawCurveDateList();if(ov._renderFs)ov._renderFs()};
-    ov.querySelector('#fsCurveDateDone').onclick=e=>{e.stopPropagation();closeCurveDate()};
     ov._renderFs=()=>{  // 切换清屏态后重绘：按钮位置随模式变化
       const ds=qctl&&qctl.selectedDates().length?qctl.selectedDates():fsDates;
       renderPlatform(ov.querySelector('.pt-fs-host'),prov,ds,state.view||curView,state);
-      syncCurveDate();
     };
     const closeFs=()=>{
       if(snap&&qctl&&qctl.restore)qctl.restore(snap);  // 恢复主页面进入前的日期选择
@@ -1119,11 +1062,6 @@ function renderPlatform(host,prov,dates,curView,state){
       }
       const menu=ov.querySelector('#ptFsMenu');
       if(menu)menu.classList.remove('open');  // 点别处收起清屏下拉
-      const cdPanel=ov.querySelector('#fsCurveDatePanel');
-      if(cdPanel&&cdPanel.classList.contains('open')&&!e.target.closest('.pt-fs-curve-date')){
-        cdPanel.classList.remove('open');
-        const cdBtn=ov.querySelector('#fsCurveDateBtn');if(cdBtn)cdBtn.classList.remove('open');
-      }
       const fh=ov.querySelector('.pt-fs-host');
       if(fh&&fh._fsCloseDate&&!e.target.closest('.fs-date'))fh._fsCloseDate();  // 点面板外收起日期
     };
