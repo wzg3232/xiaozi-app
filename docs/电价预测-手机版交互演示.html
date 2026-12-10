@@ -242,8 +242,10 @@ th{color:#806a8b;font-weight:600;background:#faf6fc;position:sticky;top:0}
 /* 清屏看数据：隐藏左侧图表，右侧数据栏放大 */
 .pt-fullscreen.pt-data .pt-ls-main{display:none}
 .pt-fullscreen.pt-data .pt-ls-side{flex:1 1 100%;border-left:none;padding-left:0;position:relative}
+/* 清屏看数据：上排清屏/退出键统一为「负荷」键同尺寸（76×28、11px、圆角5） */
+.pt-fullscreen.pt-data .pt-fs-act{height:28px;font-size:11px;padding:6px 3px;border-radius:5px;line-height:14px}
 /* 清屏看数据：视图/实际预测按钮竖排到顶行下方右侧（退出清屏下面），实际/预测在最上 */
-.pt-fullscreen.pt-data .pt-fs-vbtns{position:absolute;right:0;top:64px;z-index:6;display:flex;flex-direction:column;gap:5px;width:76px}  /* 下移避开「退出清屏」键 */
+.pt-fullscreen.pt-data .pt-fs-vbtns{position:absolute;right:0;top:70px;z-index:6;display:flex;flex-direction:column;gap:5px;width:76px}  /* 下移避开「退出清屏」键 */
 .pt-fullscreen.pt-data .pt-fs-vbtns .pt-tab,.pt-fullscreen.pt-data .pt-fs-vbtns .pt-toggle{width:100%;font-size:11px;padding:6px 3px;text-align:center}
 .pt-fullscreen.pt-data .fs-date{display:none}  /* 清屏看数据：删除日期下拉框 */
 .pt-fullscreen.pt-data .pt-dl{display:none}  /* 清屏态顶行让位给工具条 */
