@@ -243,11 +243,11 @@ th{color:#806a8b;font-weight:600;background:#faf6fc;position:sticky;top:0}
 .pt-fullscreen.pt-data .pt-ls-main{display:none}
 .pt-fullscreen.pt-data .pt-ls-side{flex:1 1 100%;border-left:none;padding-left:0;position:relative}
 /* 清屏看数据：视图/实际预测按钮竖排到顶行下方右侧（退出清屏下面），实际/预测在最上 */
-.pt-fullscreen.pt-data .pt-fs-vbtns{position:absolute;right:0;top:40px;z-index:6;display:flex;flex-direction:column;gap:5px;width:76px}
+.pt-fullscreen.pt-data .pt-fs-vbtns{position:absolute;right:0;top:64px;z-index:6;display:flex;flex-direction:column;gap:5px;width:76px}  /* 下移避开「退出清屏」键 */
 .pt-fullscreen.pt-data .pt-fs-vbtns .pt-tab,.pt-fullscreen.pt-data .pt-fs-vbtns .pt-toggle{width:100%;font-size:11px;padding:6px 3px;text-align:center}
 .pt-fullscreen.pt-data .fs-date{display:none}  /* 清屏看数据：删除日期下拉框 */
 .pt-fullscreen.pt-data .pt-dl{display:none}  /* 清屏态顶行让位给工具条 */
-.pt-fullscreen.pt-data .pt-table-wrap{padding-right:96px}
+.pt-fullscreen.pt-data .pt-table-wrap{padding-right:0;margin-right:88px}  /* 表格左移让出右侧竖排键，键不盖表格 */
 /* 表格双指缩放：单指仍可横竖滚动 */
 .pt-table-wrap{touch-action:pan-x pan-y}
 .pt-fullscreen .pt-table-wrap{flex:1;min-height:96px;max-height:none;margin-top:0}
