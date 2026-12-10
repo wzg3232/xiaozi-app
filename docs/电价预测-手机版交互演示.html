@@ -223,16 +223,16 @@ th{color:#806a8b;font-weight:600;background:#faf6fc;position:sticky;top:0}
 .pt-fullscreen .pt-tab{font-size:11px;padding:6px 6px;border-radius:5px;white-space:nowrap}
 .pt-fullscreen .pt-dl{font-size:11px;padding:5px 3px;white-space:nowrap;height:25px;box-sizing:border-box;flex:none}
 /* 全屏：清屏(下拉) / 退出 两个按钮悬浮在头栏右侧，两种清屏态下仍可点 */
-.pt-fullscreen .pt-fs-acts{position:absolute;top:32px;left:22px;z-index:9;display:flex;flex-direction:row;gap:1px}
-.pt-fullscreen.pt-curve .pt-fs-acts,.pt-fullscreen.pt-data .pt-fs-acts{flex-direction:column;gap:2px}
-.pt-fullscreen .pt-fs-clear{position:relative}  /* 下拉框右边缘与清屏按钮右边缘对齐 */
-.pt-fullscreen .pt-fs-act{position:relative;border:1px solid #b98fd0;background:#f3e8fa;color:#7b238c;border-radius:6px;width:39px;min-width:0;padding:5px 1px;font-size:10px;text-align:center;font-family:inherit;cursor:pointer;white-space:nowrap;font-weight:600}
-.pt-fullscreen .pt-fs-act#ptFsExit{width:39px;min-width:0}
+.pt-fullscreen .pt-fs-acts{position:absolute;top:32px;left:22px;z-index:9;display:flex;flex-direction:row;gap:6px}
+.pt-fullscreen.pt-curve .pt-fs-acts,.pt-fullscreen.pt-data .pt-fs-acts{flex-direction:column;gap:4px}
+.pt-fullscreen .pt-fs-clear{position:static}  /* 菜单以整条工具条为定位基准，右缘与「退出」按钮右缘齐平 */
+.pt-fullscreen .pt-fs-act{position:relative;border:1px solid #b98fd0;background:#f3e8fa;color:#7b238c;border-radius:7px;width:52px;min-width:0;height:25px;box-sizing:border-box;padding:0 4px;font-size:11px;line-height:23px;text-align:center;font-family:inherit;cursor:pointer;white-space:nowrap;font-weight:600}
+.pt-fullscreen .pt-fs-act#ptFsExit{width:52px;min-width:0}
 .pt-fullscreen .pt-fs-act.on{background:#7b238c;border-color:#7b238c;color:#fff}
 /* 清屏态：两个按钮等宽，与清屏看数据页的竖列同宽 */
-.pt-fullscreen.pt-curve .pt-fs-act,.pt-fullscreen.pt-data .pt-fs-act{width:76px;min-width:0;font-size:10px;text-align:center;padding:5px 3px}
+.pt-fullscreen.pt-curve .pt-fs-act,.pt-fullscreen.pt-data .pt-fs-act{width:76px;min-width:0;font-size:10px;text-align:center;padding:0 3px}
 .pt-fullscreen.pt-curve .pt-fs-act#ptFsExit,.pt-fullscreen.pt-data .pt-fs-act#ptFsExit{width:76px;min-width:0}
-.pt-fullscreen .pt-fs-menu{display:none;position:absolute;right:0;top:100%;margin-top:4px;min-width:104px;background:#fff;border:1px solid #d9c8e4;border-radius:8px;box-shadow:0 6px 18px rgba(80,50,100,.18);padding:4px;z-index:10}
+.pt-fullscreen .pt-fs-menu{display:none;position:absolute;right:0;top:100%;margin-top:4px;min-width:110px;background:#fff;border:1px solid #d9c8e4;border-radius:8px;box-shadow:0 6px 18px rgba(80,50,100,.18);padding:4px;z-index:10}
 .pt-fullscreen .pt-fs-menu.open{display:block}
 .pt-fullscreen .pt-fs-menu button{display:block;width:100%;border:0;background:#fff;color:#7b238c;border-radius:5px;padding:7px 8px;font-size:11px;font-family:inherit;text-align:left;cursor:pointer;white-space:nowrap}
 .pt-fullscreen .pt-fs-menu button:hover,.pt-fullscreen .pt-fs-menu button.on{background:#f3e8fa}
