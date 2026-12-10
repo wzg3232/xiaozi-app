@@ -229,24 +229,24 @@ th{color:#806a8b;font-weight:600;background:#faf6fc;position:sticky;top:0}
 .pt-fullscreen .pt-fs-act{position:relative;border:1px solid #b98fd0;background:#f3e8fa;color:#7b238c;border-radius:7px;width:52px;min-width:0;height:25px;box-sizing:border-box;padding:0 4px;font-size:11px;line-height:23px;text-align:center;font-family:inherit;cursor:pointer;white-space:nowrap;font-weight:600}
 .pt-fullscreen .pt-fs-act#ptFsExit{width:52px;min-width:0}
 .pt-fullscreen .pt-fs-act.on{background:#7b238c;border-color:#7b238c;color:#fff}
-/* 清屏态：两个按钮等宽，与清屏看数据页的竖列同宽 */
-.pt-fullscreen.pt-curve .pt-fs-act,.pt-fullscreen.pt-data .pt-fs-act{width:76px;min-width:0;font-size:10px;text-align:center;padding:0 3px}
+/* 清屏态：两个按钮等宽，与竖排键栏同宽（76×28、11px、圆角5） */
+.pt-fullscreen.pt-curve .pt-fs-act,.pt-fullscreen.pt-data .pt-fs-act{width:76px;min-width:0;height:28px;font-size:11px;text-align:center;padding:6px 3px;border-radius:5px;line-height:14px}
 .pt-fullscreen.pt-curve .pt-fs-act#ptFsExit,.pt-fullscreen.pt-data .pt-fs-act#ptFsExit{width:76px;min-width:0}
 .pt-fullscreen .pt-fs-menu{display:none;position:absolute;right:0;top:100%;margin-top:4px;min-width:110px;background:#fff;border:1px solid #d9c8e4;border-radius:8px;box-shadow:0 6px 18px rgba(80,50,100,.18);padding:4px;z-index:10}
 .pt-fullscreen .pt-fs-menu.open{display:block}
 .pt-fullscreen .pt-fs-menu button{display:block;width:100%;border:0;background:#fff;color:#7b238c;border-radius:5px;padding:7px 8px;font-size:11px;font-family:inherit;text-align:left;cursor:pointer;white-space:nowrap}
 .pt-fullscreen .pt-fs-menu button:hover,.pt-fullscreen .pt-fs-menu button.on{background:#f3e8fa}
-/* 清屏看曲线：隐藏右栏，左侧图表放大（已删除曲线页日期下拉） */
-.pt-fullscreen.pt-curve .pt-ls-side{display:none}
-.pt-fullscreen.pt-curve .pt-ls-main{flex:1 1 100%;padding-right:4px}
+/* 清屏看曲线：右栏收成窄键栏（与清屏看数据一致），左侧图表左移让位；已删除曲线页日期下拉 */
+.pt-fullscreen.pt-curve .pt-ls-side{flex:0 0 76px;position:relative;border-left:none;padding-left:0;overflow:visible}
+.pt-fullscreen.pt-curve .pt-ls-main{flex:1 1 100%;padding-right:4px;margin-right:88px}
+.pt-fullscreen.pt-curve .pt-ls-side>.pt-chart-hd,.pt-fullscreen.pt-curve .pt-ls-side>.fs-date,.pt-fullscreen.pt-curve .pt-ls-side>.pt-tabs,.pt-fullscreen.pt-curve .pt-ls-side>.pt-table-toggle{display:none}  /* 曲线页右栏只留竖排键，隐藏价格/日期/表格 */
+.pt-fullscreen.pt-curve .pt-ls-side>.pt-table-wrap{display:none!important}  /* 表格为 inline display:block，需 !important 覆盖 */
 /* 清屏看数据：隐藏左侧图表，右侧数据栏放大 */
 .pt-fullscreen.pt-data .pt-ls-main{display:none}
 .pt-fullscreen.pt-data .pt-ls-side{flex:1 1 100%;border-left:none;padding-left:0;position:relative}
-/* 清屏看数据：上排清屏/退出键统一为「负荷」键同尺寸（76×28、11px、圆角5） */
-.pt-fullscreen.pt-data .pt-fs-act{height:28px;font-size:11px;padding:6px 3px;border-radius:5px;line-height:14px}
-/* 清屏看数据：视图/实际预测按钮竖排到顶行下方右侧（退出清屏下面），实际/预测在最上 */
-.pt-fullscreen.pt-data .pt-fs-vbtns{position:absolute;right:0;top:70px;z-index:6;display:flex;flex-direction:column;gap:5px;width:76px}  /* 下移避开「退出清屏」键 */
-.pt-fullscreen.pt-data .pt-fs-vbtns .pt-tab,.pt-fullscreen.pt-data .pt-fs-vbtns .pt-toggle{width:100%;font-size:11px;padding:6px 3px;text-align:center}
+/* 清屏态：视图/实际预测按钮竖排到顶行下方右侧（退出清屏下面），实际/预测在最上 */
+.pt-fullscreen.pt-data .pt-fs-vbtns,.pt-fullscreen.pt-curve .pt-fs-vbtns{position:absolute;right:0;top:70px;z-index:6;display:flex;flex-direction:column;gap:5px;width:76px}  /* 下移避开「退出清屏」键 */
+.pt-fullscreen.pt-data .pt-fs-vbtns .pt-tab,.pt-fullscreen.pt-data .pt-fs-vbtns .pt-toggle,.pt-fullscreen.pt-curve .pt-fs-vbtns .pt-tab,.pt-fullscreen.pt-curve .pt-fs-vbtns .pt-toggle{width:100%;font-size:11px;padding:6px 3px;text-align:center}
 .pt-fullscreen.pt-data .fs-date{display:none}  /* 清屏看数据：删除日期下拉框 */
 .pt-fullscreen.pt-data .pt-dl{display:none}  /* 清屏态顶行让位给工具条 */
 .pt-fullscreen.pt-data .pt-table-wrap{padding-right:0;margin-right:88px}  /* 表格左移让出右侧竖排键，键不盖表格 */
@@ -712,7 +712,8 @@ function alignFsActs(ov){
 function renderPlatform(host,prov,dates,curView,state){
   if(!host)return;
   const inFull=!!host.closest('.pt-fullscreen');  // 全屏态不再重复显示"全屏"按钮
-  // 清屏看数据态：视图/实际预测按钮并入顶行（与下载同一行），不再单独占一行
+  // 清屏态（曲线/数据）：视图/实际预测按钮竖排在右栏，与「清屏/退出」同列
+  const fsClearMode=inFull&&(()=>{const o=host.closest('.pt-fullscreen');return !!(o&&(o.classList.contains('pt-data')||o.classList.contains('pt-curve')))})();
   const fsDataMode=inFull&&host.closest('.pt-fullscreen').classList.contains('pt-data');
   // 核心指标卡随视图切换：独立用户负荷版面刷到 ulCards，电价版面刷到主 cards（仅主页面刷新）
   if(!inFull&&typeof renderMetrics==='function'){
@@ -786,10 +787,10 @@ function renderPlatform(host,prov,dates,curView,state){
     +'<span class="pt-hd-r">'+(inFull?'':kindSw+'<button class="pt-full" id="ptFull">全屏</button>')+'</span>';
   // 全屏：实际/预测 + 4视图按钮同排（无下载）；清屏看数据时改竖排在退出清屏下方；竖屏：原标签栏，负荷版面只留下载
   const tabs=inFull
-    ?(isLoad||fsDataMode?'':'<div class="pt-tabs">'+viewBtns+kindSw+'</div>')  // 四个视图按钮在前，实际/预测在后
+    ?(isLoad||fsClearMode?'':'<div class="pt-tabs">'+viewBtns+kindSw+'</div>')  // 四个视图按钮在前，实际/预测在后
     :(isLoad?'<div class="pt-tabs">'+dlBtn+'</div>':'<div class="pt-tabs">'+viewBtns+dlBtn+'</div>');
-  // 清屏看数据：六个按钮竖排，实际/预测在最上面
-  const vbtns=fsDataMode?'<div class="pt-fs-vbtns">'+kindSw+viewBtns+'</div>':'';
+  // 清屏态（曲线/数据）：六个按钮竖排在右栏，实际/预测在最上面
+  const vbtns=fsClearMode?'<div class="pt-fs-vbtns">'+kindSw+viewBtns+'</div>':'';
   const emptyMsg=isLoad
     ?(state.company?'选定公司的负荷曲线平台返回空，不补造。':'所选日期用户负荷预测平台暂无数据，不补造。')
     :'所选日期该视图平台暂无数据，不补造。';
