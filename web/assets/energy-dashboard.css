@@ -1,0 +1,459 @@
+/* 新能源项目组合管理系统 - 原生页面样式
+ * 所有选择器限定在 .ene-dash 内，避免污染小紫 App 其他页面。
+ */
+.ene-dash{background:#f7f4f9;color:#38263f;margin:0;padding-bottom:24px;font-family:inherit;-webkit-font-smoothing:antialiased;max-width:100%;overflow-x:hidden}
+.ene-dash *{box-sizing:border-box}
+
+/* 顶部标题栏 */
+.ene-header{position:sticky;top:0;z-index:5;background:linear-gradient(135deg,#7b238c,#9334a6);color:#fff;padding:12px 14px;box-shadow:0 2px 12px rgba(90,20,110,.25)}
+.ene-title-row{display:flex;align-items:center;gap:10px}
+.ene-title-text{flex:1;min-width:0}
+.ene-title-text h1{margin:0;font-size:17px;font-weight:700;line-height:1.25}
+.ene-title-text p{margin:3px 0 0;font-size:11px;color:rgba(255,255,255,.78)}
+.ene-refresh{flex:none;width:34px;height:34px;border:0;border-radius:10px;background:rgba(255,255,255,.16);color:#fff;font-size:19px;cursor:pointer}
+.ene-refresh:hover{background:rgba(255,255,255,.28)}
+.ene-refresh.spinning{animation:ene-spin .8s linear infinite}
+@keyframes ene-spin{to{transform:rotate(360deg)}}
+.ene-period-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px}
+.ene-period-tabs{display:inline-flex;padding:3px;border-radius:10px;background:rgba(0,0,0,.16)}
+.ene-period-tab{border:0;background:transparent;color:rgba(255,255,255,.85);font-size:13px;padding:6px 14px;border-radius:8px;cursor:pointer;white-space:nowrap}
+.ene-period-tab.active{background:#fff;color:#7b238c;font-weight:700;box-shadow:0 1px 4px rgba(0,0,0,.15)}
+.ene-status{font-size:11px;color:rgba(255,255,255,.85);white-space:nowrap}
+.ene-status.err{color:#ffe0e6}
+
+/* ===== 顶部行：一级 Tab（左） + 折叠时间筛选器（右） ===== */
+.ene-top-row{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;max-width:760px;margin:14px auto 0;padding:0 12px}
+.ene-top-right{display:flex;flex-direction:column;align-items:flex-end;gap:6px;min-width:120px}
+
+/* 折叠时间筛选器 */
+.ene-period-picker{position:relative;display:inline-block}
+.ene-period-picker-btn{display:inline-flex;align-items:center;gap:6px;padding:7px 14px;border:1px solid #eee5f2;border-radius:20px;background:#fff;color:#7b238c;font-size:13px;font-weight:600;cursor:pointer;-webkit-tap-highlight-color:transparent;box-shadow:0 2px 8px rgba(123,35,140,.08)}
+.ene-period-picker-btn:active{background:#f6e8fa}
+.ene-period-picker-label{white-space:nowrap}
+.ene-period-picker-arrow{font-size:10px;color:#a99bb3;transition:transform .18s}
+[aria-expanded="true"] .ene-period-picker-arrow{transform:rotate(180deg)}
+.ene-period-picker-menu{position:absolute;top:calc(100% + 6px);right:0;min-width:110px;background:#fff;border:1px solid #eee5f2;border-radius:10px;box-shadow:0 4px 16px rgba(123,35,140,.12);z-index:20;overflow:hidden}
+.ene-period-picker-menu[hidden]{display:none}
+.ene-period-item{display:block;width:100%;padding:10px 14px;border:0;background:transparent;color:#5a3d6b;font-size:13px;cursor:pointer;text-align:left;-webkit-tap-highlight-color:transparent}
+.ene-period-item:hover{background:#faf5fc}
+.ene-period-item.active{color:#7b238c;font-weight:700;background:#f6e8fa}
+
+/* 数据更新时间（筛选器正下方） */
+.ene-updatetime{font-size:11px;color:#806a8b;white-space:nowrap;text-align:right}
+
+/* 主 Tab 栏（项目总览 / 项目列表） */
+.ene-primary-tabs{display:flex;width:100%;background:#fff;border:1px solid #eee5f2;border-bottom:1px solid #f0e8f4;border-radius:12px;overflow:hidden;box-shadow:0 2px 12px rgba(123,35,140,.05);max-width:760px;margin:14px auto 0}
+.ene-primary-tab{flex:1 1 0;min-width:0;display:flex;align-items:center;justify-content:center;gap:4px;border:0;background:transparent;color:#806a8b;font-size:14px;line-height:1.2;padding:13px 6px 12px;position:relative;cursor:pointer;white-space:nowrap;-webkit-tap-highlight-color:transparent;font:inherit}
+.ene-primary-tab:active{background:#faf5fc}
+.ene-primary-tab.active{color:#7b238c;font-weight:700}
+.ene-primary-tab.active::after{content:"";position:absolute;left:50%;bottom:0;transform:translateX(-50%);width:28px;height:3px;border-radius:3px;background:#7b238c}
+.ene-primary-panes{max-width:760px;margin:0 auto;padding:0 12px}
+.ene-primary-pane{display:none}
+.ene-primary-pane.active{display:block;animation:ov-pane-in .18s ease}
+
+/* 项目总览内部：左侧 2 折叠 + 中间地图 + 右侧 3 Tab */
+.ov-grid{display:grid;grid-template-columns:1fr;gap:0}
+@media (min-width:700px){
+  .ov-grid{grid-template-columns:1fr 1fr;gap:10px}
+  .ov-col-left{order:1}
+  .ov-col-right{order:2}
+}
+.ov-col{min-width:0}
+.ov-col-left{display:flex;flex-direction:column;gap:10px;padding:12px 0}
+.ov-col-right{padding:12px 0}
+.ov-left-fold{margin-top:0}
+.ov-left-fold .am-detail-inner{padding:12px 14px}
+.ov-right-tabs{display:flex;width:100%;background:#fff;border:1px solid #eee5f2;border-radius:12px 12px 0 0;border-bottom:1px solid #f0e8f4;overflow:hidden;box-shadow:0 2px 12px rgba(123,35,140,.05)}
+.ov-right-tab{flex:1 1 0;min-width:0;display:flex;align-items:center;justify-content:center;gap:4px;border:0;background:transparent;color:#806a8b;font-size:13px;line-height:1.2;padding:11px 4px 10px;position:relative;cursor:pointer;white-space:nowrap;-webkit-tap-highlight-color:transparent;font:inherit}
+.ov-right-tab:active{background:#faf5fc}
+.ov-right-tab.active{color:#7b238c;font-weight:700}
+.ov-right-tab.active::after{content:"";position:absolute;left:50%;bottom:0;transform:translateX(-50%);width:26px;height:3px;border-radius:3px;background:#7b238c}
+.ov-right-ico{font-size:14px}
+.ov-right-panes{position:relative;background:#fff;border:1px solid #eee5f2;border-top:0;border-radius:0 0 12px 12px}
+.ov-right-pane{display:none;padding:12px 14px}
+.ov-right-pane.active{display:block;animation:ov-pane-in .18s ease}
+.ov-right-pane .ov-block{padding:0;border:0}
+.ov-right-pane .ov-block-title{margin:0 0 10px;padding:0;background:transparent}
+
+/* 项目列表区：二级 Tab + 搜索 + 三级折叠 */
+.ene-secondary-tabs{display:flex;width:100%;background:#fff;border:1px solid #eee5f2;border-radius:12px;overflow:hidden;box-shadow:0 2px 12px rgba(123,35,140,.05);margin-top:12px}
+.ene-secondary-tab{flex:1 1 0;min-width:0;display:flex;align-items:center;justify-content:center;gap:4px;border:0;background:transparent;color:#806a8b;font-size:13px;line-height:1.2;padding:11px 4px 10px;position:relative;cursor:pointer;white-space:nowrap;-webkit-tap-highlight-color:transparent;font:inherit}
+.ene-secondary-tab:active{background:#faf5fc}
+.ene-secondary-tab.active{color:#7b238c;font-weight:700}
+.ene-secondary-tab.active::after{content:"";position:absolute;left:50%;bottom:0;transform:translateX(-50%);width:26px;height:3px;border-radius:3px;background:#7b238c}
+.ene-searchbar{display:flex;align-items:center;gap:8px;background:#fff;border:1px solid #eee5f2;border-radius:12px;padding:9px 12px;box-shadow:0 2px 12px rgba(123,35,140,.05);margin-top:12px}
+.ene-search-ico{flex:none;font-size:14px;color:#a99bb3}
+.ene-search{flex:1;width:auto;min-width:0;border:1px solid #e6d9ed;border-radius:9px;padding:8px 10px;font-size:13px;color:#38263f;background:#fff;outline:none;-webkit-appearance:none}
+.ene-search:focus{border-color:#a23bb5;box-shadow:0 0 0 3px rgba(162,59,181,.12)}
+.ene-search::placeholder{color:#b4a6bd}
+.ene-group-area{margin-top:12px}
+.ene-group-area .am-group-item{border-radius:16px;box-shadow:0 2px 12px rgba(123,35,140,.05);background:#fff;overflow:hidden;border:1px solid #ece2f1}
+
+/* ===== 一级 Tab 栏（项目总览 / 项目列表）===== */
+.ene-primary-tabs{display:flex;width:100%;background:#fff;border:1px solid #eee5f2;border-bottom:1px solid #f0e8f4;border-radius:12px;overflow:hidden;box-shadow:0 2px 12px rgba(123,35,140,.05);margin:14px 0 0;max-width:760px;margin-left:auto;margin-right:auto}
+.ene-primary-tab{flex:1 1 0;min-width:0;display:flex;align-items:center;justify-content:center;gap:4px;border:0;background:transparent;color:#806a8b;font-size:14px;line-height:1.2;padding:13px 6px 12px;position:relative;cursor:pointer;white-space:nowrap;-webkit-tap-highlight-color:transparent;font:inherit}
+.ene-primary-tab:active{background:#faf5fc}
+.ene-primary-tab.active{color:#7b238c;font-weight:700}
+.ene-primary-tab.active::after{content:"";position:absolute;left:50%;bottom:0;transform:translateX(-50%);width:28px;height:3px;border-radius:3px;background:#7b238c}
+.ene-primary-panes{max-width:760px;margin:0 auto;padding:0 12px}
+.ene-primary-pane{display:none}
+.ene-primary-pane.active{display:block;animation:ov-pane-in .18s ease}
+
+/* ===== 二级 Tab 栏（光伏项目 / 储能项目 / 节能项目）===== */
+.ene-secondary-tabs{display:flex;width:100%;background:#fff;border:1px solid #eee5f2;border-radius:12px;overflow:hidden;box-shadow:0 2px 12px rgba(123,35,140,.05);margin-top:12px}
+.ene-secondary-tab{flex:1 1 0;min-width:0;display:flex;align-items:center;justify-content:center;gap:4px;border:0;background:transparent;color:#806a8b;font-size:13px;line-height:1.2;padding:11px 4px 10px;position:relative;cursor:pointer;white-space:nowrap;-webkit-tap-highlight-color:transparent;font:inherit}
+.ene-secondary-tab:active{background:#faf5fc}
+.ene-secondary-tab.active{color:#7b238c;font-weight:700}
+.ene-secondary-tab.active::after{content:"";position:absolute;left:50%;bottom:0;transform:translateX(-50%);width:26px;height:3px;border-radius:3px;background:#7b238c}
+
+/* ===== 搜索栏（项目列表区）===== */
+.ene-searchbar{display:flex;align-items:center;gap:8px;background:#fff;border:1px solid #eee5f2;border-radius:12px;padding:9px 12px;box-shadow:0 2px 12px rgba(123,35,140,.05);margin-top:12px}
+.ene-search-ico{flex:none;font-size:14px;color:#a99bb3}
+.ene-search{flex:1;width:auto;min-width:0;border:1px solid #e6d9ed;border-radius:9px;padding:8px 10px;font-size:13px;color:#38263f;background:#fff;outline:none;-webkit-appearance:none}
+.ene-search:focus{border-color:#a23bb5;box-shadow:0 0 0 3px rgba(162,59,181,.12)}
+.ene-search::placeholder{color:#b4a6bd}
+
+/* ===== 项目列表区（三级折叠）===== */
+.ene-group-area{margin-top:12px}
+.ene-group-area .am-group-item{border-radius:16px;box-shadow:0 2px 12px rgba(123,35,140,.05);background:#fff;overflow:hidden;border:1px solid #ece2f1}
+
+/* 统计区 2x2 */
+.ene-stats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;padding:14px 12px 0}
+.ene-stat-card{background:#fff;border:1px solid #eee5f2;border-radius:14px;padding:13px 14px;box-shadow:0 2px 10px rgba(123,35,140,.05);min-width:0}
+.ene-stat-card .label{font-size:12px;color:#806a8b;display:flex;align-items:center;gap:5px}
+.ene-stat-card .value{margin-top:7px;font-size:18px;font-weight:700;color:#7b238c;line-height:1.2;word-break:break-all}
+.ene-stat-card .value small{font-size:11px;font-weight:500;color:#806a8b;margin-left:2px}
+.ene-stat-card.accent{background:linear-gradient(135deg,#f6e8fa,#fdf6ff);border-color:#e7d5ef}
+.ene-stat-card.today .value{color:#1f5fbf}
+.ene-loading,.ene-error{grid-column:1/-1;padding:18px;border-radius:12px;background:#fff;border:1px solid #eee5f2;color:#806a8b;font-size:13px}
+.ene-error{color:#b4485b}
+
+/* 项目分组列表（一级 Collapse 手风琴） */
+.ene-groups{max-width:760px;margin:14px auto 0;padding:0 12px}
+.ene-busy .ene-groups{opacity:.55;transition:opacity .2s}
+.ene-group-searchbar{display:flex;align-items:center;gap:8px;background:#fff;border:1px solid #eee5f2;border-radius:12px;padding:9px 12px;box-shadow:0 2px 12px rgba(123,35,140,.05);margin-bottom:12px}
+.ene-search-ico{flex:none;font-size:14px;color:#a99bb3}
+.ene-search{flex:1;width:auto;min-width:0;border:1px solid #e6d9ed;border-radius:9px;padding:8px 10px;font-size:13px;color:#38263f;background:#fff;outline:none;-webkit-appearance:none}
+.ene-search:focus{border-color:#a23bb5;box-shadow:0 0 0 3px rgba(162,59,181,.12)}
+.ene-search::placeholder{color:#b4a6bd}
+/* ===== 项目分组区 Tabs（antd-mobile 风格，与项目总览 Tabs 统一）===== */
+.grp-tabs{display:flex;width:100%;background:#fff;border:1px solid #eee5f2;border-radius:12px 12px 0 0;border-bottom:1px solid #f0e8f4;overflow:hidden;box-shadow:0 2px 12px rgba(123,35,140,.05)}
+.grp-tab{flex:1 1 0;min-width:0;display:flex;align-items:center;justify-content:center;border:0;background:transparent;color:#806a8b;font-size:13px;line-height:1.2;padding:12px 3px 11px;position:relative;cursor:pointer;white-space:nowrap;-webkit-tap-highlight-color:transparent;font:inherit}
+.grp-tab:active{background:#faf5fc}
+.grp-tab.active{color:#7b238c;font-weight:700}
+.grp-tab.active::after{content:"";position:absolute;left:50%;bottom:0;transform:translateX(-50%);width:26px;height:3px;border-radius:3px;background:#7b238c}
+.grp-panes{padding-top:12px}
+.grp-pane{display:none}
+.grp-pane.active{display:block;animation:ov-pane-in .18s ease}
+/* ===== 组级整体折叠开关（每个 Tab 一个，控制本组全部项目，antd-mobile Collapse 风格）===== */
+.am-group-item{border-radius:16px;box-shadow:0 2px 12px rgba(123,35,140,.05);background:#fff;overflow:hidden;border:1px solid #ece2f1}
+.am-group-item>.am-collapse-header{display:flex;align-items:center;gap:10px;width:100%;border:0;background:linear-gradient(90deg,#fbf6fd,#fff);padding:14px;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent;font:inherit}
+.am-group-item>.am-collapse-header:active{background:#f6eef9}
+.am-group-icon{flex:none;width:26px;height:26px;display:grid;place-items:center;border-radius:8px;background:linear-gradient(135deg,#7b238c,#a23bb5);color:#fff;font-size:13px}
+.am-collapse-title{flex:1;min-width:0;font-size:15px;font-weight:700;color:#2b153c}
+.ene-group-cards{display:flex;flex-direction:column;gap:10px}
+.ene-search-hit{border-color:#a23bb5!important;box-shadow:0 0 0 3px rgba(162,59,181,.18)!important;background:#fdf9ff}
+.ene-card-summary{font-size:12px;color:#8b7a95;line-height:1.4;word-break:break-all;margin-top:3px}
+.ene-card-summary b{color:#c0392b;font-weight:700;font-variant-numeric:tabular-nums}
+
+/* 项目卡片：与「明细信息」同款折叠面板，复用 .am-detail-* 样式（图标+标题+右箭头、默认收起、独立开关）
+ * 外层 .ene-group-cards 已有 gap:10px，这里清掉 .am-detail-fold 自带的 margin-top 避免间距翻倍 */
+.ene-group-cards .am-detail-fold{margin-top:0}
+.ene-card-fold>.am-detail-header{padding:12px 13px}
+.ene-card-fold>.am-detail-header .am-detail-title{font-size:13px}
+.ene-card-fold .am-detail-inner{padding:12px 14px 13px}
+.ene-card-title{font-size:14px;font-weight:700;color:#2b153c;line-height:1.45;word-break:break-all}
+.ene-remark{display:flex;align-items:flex-start;gap:6px;margin-top:8px;font-size:12px;color:#a86a2c;background:#fff7ea;border:1px solid #f6e4c5;border-radius:8px;padding:6px 8px}
+.ene-remark .ico{flex:none}
+.ene-income{margin-top:11px;display:flex;flex-direction:column;gap:8px}
+/* 网页同款：四项收益两行两列（累计/上月/当月/今日），整数金额，当前周期项红色高亮 */
+.ene-web-income{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 10px;margin-top:10px}
+.ene-web-income-cell{display:flex;align-items:baseline;gap:5px;min-width:0;font-size:11px;line-height:1.5}
+.ene-web-income-cell .k{color:#9a8aa4;white-space:nowrap}
+.ene-web-income-cell .v{font-variant-numeric:tabular-nums;font-weight:600;color:#6b5a74;word-break:break-all;text-align:right}
+.ene-web-income-cell .v small{font-weight:400;color:#a99bb3;font-size:10px;margin-left:1px}
+.ene-web-income-cell.on .k{color:#c0392b;font-weight:700}
+.ene-web-income-cell.on .v{color:#c0392b;font-weight:700}
+/* 当期收益主行（随年/月/日映射高亮） */
+.ene-income-primary{display:flex;align-items:center;justify-content:space-between;gap:10px;background:linear-gradient(90deg,#f6e8fa,#fdf6ff);border:1px solid #e7d5ef;border-radius:9px;padding:9px 10px}
+.ene-income-primary .k{color:#7b238c;font-weight:700;font-size:13px}
+.ene-income-primary .v{font-variant-numeric:tabular-nums;font-weight:700;color:#c0392b;font-size:16px;word-break:break-all;text-align:right}
+.ene-income-primary .v small{font-weight:400;color:#a99bb3;font-size:11px;margin-left:2px}
+/* 其余收益小字参考 */
+.ene-income-more{display:flex;flex-wrap:wrap;gap:5px 14px;font-size:11px;color:#9a8aa4}
+.ene-income-more span{white-space:nowrap}
+.ene-income-more b{font-weight:600;color:#6b5a74;font-variant-numeric:tabular-nums}
+.ene-income-row{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px}
+.ene-income-row .k{color:#806a8b}
+.ene-income-row .v{font-variant-numeric:tabular-nums;font-weight:600;color:#c0392b;word-break:break-all;text-align:right}
+.ene-income-row .v small{font-weight:400;color:#a99bb3;font-size:11px;margin-left:2px}
+.ene-income-row.today{background:#eef5ff;border:1px solid #d6e6ff;border-radius:8px;padding:7px 9px;margin:1px -2px}
+.ene-income-row.today .k{color:#2f6fbf;font-weight:600}
+.ene-income-row.today .v{color:#1f5fbf;font-weight:700}
+.ene-income-row.today .v small{color:#5b86c4}
+/* ===== 项目折叠面板（Collapse 手风琴，antd-mobile 风格原生实现）===== */
+.am-collapse{display:flex;flex-direction:column;gap:10px}
+.am-collapse-item{border:1px solid #ece2f1;border-radius:13px;background:#fff;box-shadow:0 1px 6px rgba(123,35,140,.04);overflow:hidden}
+.am-collapse-header{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;border:0;background:#fff;padding:13px 14px;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent;font:inherit}
+.am-collapse-title{flex:1;min-width:0;font-size:14px;font-weight:700;color:#2b153c;line-height:1.45;word-break:break-all}
+.am-collapse-arrow{flex:none;width:8px;height:8px;border-right:2px solid #a99bb3;border-bottom:2px solid #a99bb3;transform:rotate(45deg);transition:transform .2s;margin-right:3px;margin-top:-3px}
+/* 仅旋转第一层组折叠条自身的箭头；第二层箭头由 .am-detail-open 单独控制，不受组展开影响 */
+.am-group-item.am-collapse-open>.am-collapse-header .am-collapse-arrow{transform:rotate(-135deg);margin-top:3px}
+.am-collapse-content{display:none;border-top:1px solid #f1eaf4}
+.am-collapse-open .am-collapse-content{display:block}
+.am-collapse-inner{padding:12px 14px 13px}
+.am-collapse-income{margin-top:2px}
+.am-collapse-income-title{font-size:12px;font-weight:700;color:#7b238c;margin-bottom:8px}
+.am-collapse-income-title small{font-weight:400;color:#a99bb3;font-size:11px}
+.am-collapse-income-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;border:1px solid #f0e8f4;border-radius:9px;margin-bottom:6px;font-size:12px;color:#7b6a84;background:#fcf9fd}
+.am-collapse-income-row .k{color:#806a8b}
+.am-collapse-income-row .k em{font-style:normal;font-size:10px;color:#7b238c;background:#f3e8f8;border-radius:6px;padding:1px 5px;margin-left:2px}
+.am-collapse-income-row .v{font-variant-numeric:tabular-nums;font-weight:700;color:#8b7a95;word-break:break-all;text-align:right}
+.am-collapse-income-row .v small{font-weight:400;color:#a99bb3;font-size:10px;margin-left:2px}
+.am-collapse-income-row.on{background:linear-gradient(90deg,#f6e8fa,#fdf6ff);border-color:#e7d5ef}
+.am-collapse-income-row.on .k{color:#7b238c;font-weight:700}
+.am-collapse-income-row.on .v{color:#c0392b;font-size:15px}
+.am-collapse-inner .ene-income-more{margin-top:10px}
+.am-collapse-inner .ene-date{margin-top:10px}
+
+/* ===== 组内第二层折叠：项目列表下方的「更多信息 · 明细信息」=====
+ * 与项目卡片同级、位于 .am-group-inner 内，在 .ene-group-cards 之后。
+ * 使用独立 .am-detail-* 命名，不复用 .am-collapse-content，
+ * 因此第一层组展开时第二层仍保持默认收起。 */
+.am-detail-fold{margin-top:10px;border:1px solid #e9ddef;border-radius:12px;background:#fcf9fd;overflow:hidden}
+.am-detail-header{display:flex;align-items:center;gap:9px;width:100%;border:0;background:linear-gradient(90deg,#f7effa,#fcf9fd);padding:11px 13px;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent;font:inherit}
+.am-detail-header:active{background:#f2e8f7}
+.am-detail-icon{flex:none;width:22px;height:22px;display:grid;place-items:center;border-radius:7px;background:#efe0f5;font-size:12px}
+.am-detail-header .am-detail-title{flex:1;min-width:0;font-size:13px;font-weight:700;color:#5d2471;word-break:break-all}
+.am-detail-header .am-collapse-arrow{width:7px;height:7px;border-color:#a48bb1}
+.am-detail-open>.am-detail-header .am-collapse-arrow{transform:rotate(-135deg);margin-top:3px}
+.am-detail-body{display:none;border-top:1px solid #efe5f3}
+.am-detail-open .am-detail-body{display:block}
+.am-detail-inner{padding:11px 13px 13px}
+.am-detail-summary{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:11px;color:#806a8b}
+.am-detail-summary b{color:#7b238c;font-weight:700;font-variant-numeric:tabular-nums}
+.am-detail-regions{margin-top:8px;font-size:11px;color:#9a8aa4;line-height:1.6;word-break:break-all}
+.am-detail-regions b{color:#6b5a74;font-weight:700}
+.am-detail-dot{color:#cbb9d3;margin:0 4px}
+.am-detail-table-wrap{margin-top:9px;max-height:200px;overflow:auto;border:1px solid #eee3f2;border-radius:9px;background:#fff;-webkit-overflow-scrolling:touch}
+.am-detail-table{width:100%;min-width:0;border-collapse:collapse;font-size:11px;table-layout:fixed}
+.am-detail-table th,.am-detail-table td{padding:7px 6px;text-align:left;word-break:break-all;line-height:1.4}
+.am-detail-table thead th{position:sticky;top:0;z-index:1;background:#f6eef9;color:#7b238c;font-weight:700;white-space:nowrap}
+.am-detail-table td{color:#4a3852;border-bottom:1px solid #f5f0f7}
+.am-detail-table tr:last-child td{border-bottom:0}
+.am-detail-table th:nth-child(1),.am-detail-table td:nth-child(1){width:21%}
+.am-detail-table th:nth-child(3),.am-detail-table td:nth-child(3){width:52px;text-align:right;white-space:nowrap}
+.am-detail-table th:nth-child(4),.am-detail-table td:nth-child(4){width:74px;text-align:right;color:#c0392b;font-variant-numeric:tabular-nums;white-space:nowrap}
+
+/* 切换周期/刷新时的 loading 遮罩 */
+.ene-dash.ene-busy .ene-stats,.ene-dash.ene-busy .ene-overview{opacity:.55;transition:opacity .2s}
+.ene-dash.ene-busy .ene-period-tabs,.ene-dash.ene-busy .ene-group-searchbar{pointer-events:none}
+
+.ene-loading{position:relative;color:#7b238c}
+.ene-loading::before{content:"";display:inline-block;width:13px;height:13px;margin-right:8px;vertical-align:-2px;border:2px solid #d9c3e3;border-top-color:#7b238c;border-radius:50%;animation:ene-spin .7s linear infinite}
+.ene-date{margin-top:10px;font-size:12px;color:#806a8b;display:flex;align-items:center;gap:6px}
+.ene-foot{margin-top:10px;text-align:right;border-top:1px dashed #f0e8f4;padding-top:9px}
+.ene-link{display:inline-block;font-size:12px;color:#7b238c;text-decoration:none;padding:5px 12px;border:1px solid #e2ceec;border-radius:8px;background:#fbf6fd}
+.ene-link:hover,.ene-link:active{background:#f3e8f8}
+.ene-link.disabled{color:#b9a9c2;border-color:#eee7f2;background:#faf8fb;pointer-events:none}
+
+/* 空状态 */
+.ene-empty{padding:30px 16px;text-align:center;color:#a99bb3}
+.ene-empty .icon{font-size:32px;opacity:.5}
+.ene-empty p{margin:8px 0 0;font-size:14px}
+
+/* ===== 项目总览内部：左侧 2 折叠 + 右侧 3 Tab ===== */
+.ov-grid{display:grid;grid-template-columns:1fr;gap:0}
+@media (min-width:700px){
+  .ov-grid{grid-template-columns:1fr 1fr;gap:10px}
+  .ov-col-left{order:1}
+  .ov-col-right{order:2}
+}
+.ov-col{min-width:0}
+.ov-col-left{display:flex;flex-direction:column;gap:10px;padding:12px 0}
+.ov-col-right{padding:12px 0}
+
+/* 左侧折叠面板（能源产出 / 售电与交易数据） */
+.ov-left-fold{margin-top:0}
+.ov-left-fold:first-child{margin-top:0}
+.ov-left-fold .am-detail-inner{padding:12px 14px}
+
+/* 右侧 3 Tab（光伏 / 储能 / 节能） */
+.ov-right-tabs{display:flex;width:100%;background:#fff;border:1px solid #eee5f2;border-radius:12px 12px 0 0;border-bottom:1px solid #f0e8f4;overflow:hidden;box-shadow:0 2px 12px rgba(123,35,140,.05)}
+.ov-right-tab{flex:1 1 0;min-width:0;display:flex;align-items:center;justify-content:center;gap:4px;border:0;background:transparent;color:#806a8b;font-size:13px;line-height:1.2;padding:11px 4px 10px;position:relative;cursor:pointer;white-space:nowrap;-webkit-tap-highlight-color:transparent;font:inherit}
+.ov-right-tab:active{background:#faf5fc}
+.ov-right-tab.active{color:#7b238c;font-weight:700}
+.ov-right-tab.active::after{content:"";position:absolute;left:50%;bottom:0;transform:translateX(-50%);width:26px;height:3px;border-radius:3px;background:#7b238c}
+.ov-right-ico{font-size:14px}
+.ov-right-panes{position:relative;background:#fff;border:1px solid #eee5f2;border-top:0;border-radius:0 0 12px 12px}
+.ov-right-pane{display:none;padding:12px 14px}
+.ov-right-pane.active{display:block;animation:ov-pane-in .18s ease}
+.ov-right-pane .ov-block{padding:0;border:0}
+.ov-right-pane .ov-block-title{margin:0 0 10px;padding:0;background:transparent}
+/* ===== 项目总览（年/月/日随顶部周期切换）===== */
+.ene-overview{padding:0 12px}
+.ene-busy .ene-overview{opacity:.55;transition:opacity .2s}
+.ov-card{background:#fff;border:1px solid #eee5f2;border-radius:16px;overflow:hidden;box-shadow:0 2px 12px rgba(123,35,140,.05)}
+/* ===== 项目总览内部 Tabs（antd-mobile 风格，原生实现）===== */
+.ov-tabs{display:flex;width:100%;background:#fff;border-bottom:1px solid #f0e8f4;overflow:hidden}
+.ov-tab{flex:1 1 0;min-width:0;display:flex;align-items:center;justify-content:center;gap:3px;border:0;background:transparent;color:#806a8b;font-size:13px;line-height:1.2;padding:12px 4px 11px;position:relative;cursor:pointer;white-space:nowrap;-webkit-tap-highlight-color:transparent;font:inherit}
+.ov-tab:active{background:#faf5fc}
+.ov-tab.active{color:#7b238c;font-weight:700}
+.ov-tab.active::after{content:"";position:absolute;left:50%;bottom:0;transform:translateX(-50%);width:26px;height:3px;border-radius:3px;background:#7b238c}
+.ov-tab-panes{position:relative}
+.ov-tab-pane{display:none}
+.ov-tab-pane.active{display:block;animation:ov-pane-in .18s ease}
+@keyframes ov-pane-in{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:none}}
+/* 去掉紧接 Tab 栏的第一块顶部边框，视觉更连贯 */
+.ov-tab-pane.active>.ov-block:first-child{border-top:0}
+.ov-block{padding:12px 14px;border-top:1px solid #f1eaf4}
+.ov-block-title{font-size:13px;font-weight:700;color:#7b238c;margin-bottom:10px}
+.ov-sale-note{font-size:10px;font-weight:400;color:#9b8aa5;margin-left:4px;white-space:nowrap}
+.ene-data-retry{margin-left:6px;padding:2px 10px;font-size:11px;border:1px solid #c9a9d6;border-radius:8px;background:#fff;color:#7b238c;cursor:pointer}
+.ov-metrics{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.ov-metric{background:#faf7fc;border:1px solid #f0e7f5;border-radius:10px;padding:8px 10px;min-width:0}
+.ov-metric span{display:block;font-size:11px;color:#806a8b}
+.ov-metric strong{display:block;margin-top:4px;font-size:15px;color:#5d2471;word-break:break-all}
+.ov-metric small{font-size:10px;color:#806a8b;margin-left:3px;font-weight:500}
+.ov-sale-summary{font-size:12px;color:#6b5776;line-height:1.7;margin-bottom:8px}
+.ov-sale-summary b{color:#7b238c;font-size:13px}
+.ov-table-wrap{max-height:190px;overflow:auto;border:1px solid #f0e7f5;border-radius:10px;-webkit-overflow-scrolling:touch}
+.ov-table{width:100%;min-width:500px;border-collapse:collapse;font-size:12px;table-layout:fixed}
+.ov-table th,.ov-table td{padding:7px 8px;text-align:right;white-space:nowrap}
+.ov-table th:first-child,.ov-table td:first-child{text-align:left;width:14%}
+.ov-table thead th{position:sticky;top:0;z-index:1;background:#f6eef9;color:#7b238c;font-weight:700}
+.ov-table td{color:#4a3852;border-bottom:1px solid #f5f0f7}
+.ov-empty{text-align:center!important;color:#a99bb3;padding:18px}
+.ov-trio{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding:12px 14px 14px;border-top:1px solid #f1eaf4}
+.ov-trio .ov-block{padding:0;border:1px solid #f0e7f5;border-radius:11px;background:#fdfbfe;overflow:hidden}
+.ov-trio .ov-block-title{margin:0;padding:9px 10px;background:#f6eef9}
+.ov-stats{padding:8px 10px 4px}
+.ov-stat{display:flex;justify-content:space-between;gap:6px;font-size:11px;line-height:1.9;color:#806a8b}
+.ov-stat b{color:#4a3852;font-weight:700;text-align:right}
+.ov-stat small{font-size:9px;color:#9b8ba4;margin-left:2px;font-weight:400}
+.ene-spark{display:block;width:100%;height:36px;margin:2px 8px 8px}
+.ene-spark-empty{font-size:11px;color:#a99bb3;text-align:center;padding:8px 0}
+
+/* ===== 30日内告警信息模块（常驻，不随分类 Tab 切换）===== */
+.ene-alarms{max-width:760px;margin:16px auto 0;padding:0 12px}
+.ene-alarm-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 13px;background:#fff;border:1px solid #eee5f2;border-bottom:0;border-radius:12px 12px 0 0}
+.ene-alarm-title{display:flex;align-items:center;gap:7px;font-size:14px;font-weight:700;color:#7b238c}
+.ene-alarm-icon{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:6px;background:linear-gradient(135deg,#f0dcf7,#faeafd);font-size:13px}
+.ene-alarm-retry{border:1px solid #dcb8e8;background:#f6e8fa;color:#7b238c;font-size:12px;padding:4px 12px;border-radius:8px;cursor:pointer}
+.ene-alarm-retry[hidden]{display:none}
+.ene-alarm-table-wrap{max-height:220px;overflow:auto;background:#fff;border:1px solid #eee5f2;border-radius:0 0 12px 12px;-webkit-overflow-scrolling:touch}
+.ene-alarm-table{width:100%;min-width:340px;border-collapse:collapse;font-size:12px;table-layout:fixed}
+.ene-alarm-table th,.ene-alarm-table td{padding:8px 10px;text-align:left;box-sizing:border-box}
+.ene-alarm-table thead th{position:sticky;top:0;z-index:1;background:#f6eef9;color:#7b238c;font-weight:700;font-size:12px;border-bottom:1px solid #e7d5ef;white-space:nowrap}
+.ene-alarm-table th:first-child,.ene-alarm-table td:first-child{width:26%}
+.ene-alarm-table th:nth-child(2),.ene-alarm-table td:nth-child(2){width:34%}
+.ene-alarm-table th:nth-child(3),.ene-alarm-table td:nth-child(3){width:40%}
+.ene-alarm-table td{border-bottom:1px solid #f3edf6;color:#4a3852;word-break:break-all;line-height:1.4}
+.ene-alarm-row{background:#fbf6fd}
+.ene-alarm-row.alt{background:#fff5f6}
+.ene-alarm-row:last-child td{border-bottom:0}
+.ene-alarm-time{color:#806a8b;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ene-alarm-event{color:#b4485b;font-weight:600}
+.ene-alarm-loading,.ene-alarm-empty,.ene-alarm-error{text-align:center;padding:18px 10px !important;color:#a99bb3;font-size:13px}
+.ene-alarm-error{color:#b4485b}
+
+/* 页脚 */
+.ene-footer{display:flex;flex-direction:column;justify-content:flex-start;gap:4px;padding:12px;font-size:11px;color:#806a8b}
+.ene-footer-line{display:flex;justify-content:center;flex-wrap:wrap;gap:8px}
+.ene-footer-note{display:none}
+
+/* ===== 下拉刷新触发区 ===== */
+.ene-pull-zone{height:0;overflow:hidden;position:relative;z-index:10;background:transparent;transition:height .18s ease}
+.ene-pull-zone.active{height:44px}
+.ene-pull-zone.loading{height:44px}
+.ene-pull-zone.loading .ene-pull-indicator{transform:translateY(0)!important}
+.ene-pull-zone.loading .ene-pull-arrow{display:none}
+.ene-pull-zone.loading .ene-pull-text::before{content:"正在刷新…";display:inline-block;width:13px;height:13px;vertical-align:-2px;margin-right:8px;border:2px solid #d9c3e3;border-top-color:#7b238c;border-radius:50%;animation:ene-spin .7s linear infinite}
+.ene-pull-indicator{display:flex;align-items:center;justify-content:center;gap:6px;height:44px;font-size:12px;color:#7b238c;font-weight:700;transform:translateY(-44px);transition:transform .15s ease}
+.ene-pull-indicator.ready{color:#c0392b}
+.ene-pull-arrow{font-size:18px;line-height:1}
+.ene-pull-zone.active .ene-pull-arrow{transform:rotate(180deg)}
+
+/* 宽屏（电脑预览） */
+@media (min-width:700px){
+  .ene-title-text h1{font-size:19px}
+  .ene-dash>.ene-stats,.ene-dash>.ene-groups,.ene-dash>.ene-footer{padding-left:16px;padding-right:16px}
+  .ene-groups,.ene-alarms,.ene-overview{padding-left:16px;padding-right:16px}
+  .ov-metrics{grid-template-columns:repeat(4,1fr)}
+  .ene-stats{grid-template-columns:repeat(4,1fr);padding-left:0;padding-right:0}
+  .ene-card{padding:15px 16px}
+}
+
+/* 窄屏手机：右侧三模块改为纵向堆叠 */
+@media (max-width:520px){
+  .ov-trio{grid-template-columns:1fr}
+  .ov-metrics{grid-template-columns:repeat(2,1fr)}
+}
+/* 极窄屏：Tabs 文字再收一档，确保不挤压溢出 */
+@media (max-width:360px){
+  .ov-tab,.grp-tab{font-size:12px;padding-left:2px;padding-right:2px}
+  .grp-tab{letter-spacing:-.3px}
+  .am-detail-summary{gap:4px 10px}
+  .am-detail-table{font-size:10px}
+}
+
+/* ===== 1.9.0 项目列表：取消折叠 + 固定高度 + 上拉加载 ===== */
+/* 组标题 / 卡片头 / 明细头改为静态展示，去掉箭头与点击态 */
+.ene-group-head-static{cursor:default}
+.ene-group-head-static:active{background:linear-gradient(90deg,#fbf6fd,#fff)}
+.ene-card-head-static{cursor:default}
+.ene-card-head-static:active{background:linear-gradient(90deg,#f7effa,#fcf9fd)}
+/* 固定高度滚动列表（卡片区，上拉加载更多） */
+.ene-list-scroll{max-height:52vh;min-height:180px;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding-right:2px}
+.ene-list-scroll::-webkit-scrollbar{width:4px}
+.ene-list-scroll::-webkit-scrollbar-thumb{background:#d9c7e2;border-radius:4px}
+/* 加载更多 / 已全部显示 */
+.ene-load-more{margin-top:12px;padding:12px 0;text-align:center;color:#7b238c;font-size:12px;font-weight:600;background:linear-gradient(90deg,#faf5fc,#fff);border:1px dashed #dcb8e8;border-radius:10px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.ene-load-more:active{background:#f3e8f8}
+.ene-load-done{margin-top:12px;padding:10px 0;text-align:center;color:#a99bb3;font-size:11px}
+
+/* ===== 1.9.7 明细信息移入总览后：视觉协调化（仅作用于总览右列，不影响项目列表） ===== */
+/* Tab 已显示能源类型名，隐藏重复的 block 标题，层级更干净 */
+.ov-right-pane>.ov-block>.ov-block-title{display:none}
+.ov-right-pane>.ov-block{padding:14px 14px 6px}
+/* 明细卡片融入面板：淡边框 + 白底，去掉割裂的深紫块 */
+.ov-right-pane>.am-detail-fold{margin:6px 12px 14px;border:1px solid #f0e7f5;border-radius:11px;background:#fff;box-shadow:0 1px 8px rgba(123,35,140,.04)}
+.ov-right-pane>.am-detail-fold>.am-detail-header{background:linear-gradient(90deg,#faf5fc,#fff);border-bottom:1px solid #f3ecf7;padding:10px 12px}
+.ov-right-pane>.am-detail-fold .am-detail-title{font-size:12px;color:#7b238c}
+.ov-right-pane>.am-detail-fold .am-detail-icon{background:#f3e6f8;color:#7b238c}
+.ov-right-pane>.am-detail-fold .am-detail-inner{padding:11px 12px 12px}
+.ov-right-pane>.am-detail-fold .am-detail-summary{font-size:11px;line-height:1.75}
+.ov-right-pane>.am-detail-fold .am-detail-regions{font-size:10px;margin-top:7px;line-height:1.7}
+.ov-right-pane>.am-detail-fold .am-detail-table-wrap{margin-top:9px;border-color:#f0e7f5;border-radius:8px}
+/* 表格列宽重分配 + 收紧字号：地区/项目名少折行，数字列右对齐 */
+.ov-right-pane>.am-detail-fold .am-detail-table{font-size:10px}
+.ov-right-pane>.am-detail-fold .am-detail-table th,.ov-right-pane>.am-detail-fold .am-detail-table td{padding:6px 5px;line-height:1.35}
+.ov-right-pane>.am-detail-fold .am-detail-table th:nth-child(1),.ov-right-pane>.am-detail-fold .am-detail-table td:nth-child(1){width:24%;word-break:keep-all}
+.ov-right-pane>.am-detail-fold .am-detail-table th:nth-child(2),.ov-right-pane>.am-detail-fold .am-detail-table td:nth-child(2){width:auto}
+.ov-right-pane>.am-detail-fold .am-detail-table th:nth-child(3),.ov-right-pane>.am-detail-fold .am-detail-table td:nth-child(3){width:48px}
+.ov-right-pane>.am-detail-fold .am-detail-table th:nth-child(4),.ov-right-pane>.am-detail-fold .am-detail-table td:nth-child(4){width:70px}
+
+/* ===== 1.9.9 总览图表：网页同款柱状图/折线图（去掉明细信息后） ===== */
+.ov-chart-wrap{padding:6px 6px 10px}
+.ov-chart-legend{display:flex;flex-wrap:wrap;gap:4px 16px;margin:0 2px 8px}
+.ov-chart-lg{display:inline-flex;align-items:center;gap:5px;font-size:11px;color:#7a8898;white-space:nowrap}
+.ov-chart-lg i{flex:none;width:8px;height:8px;border-radius:50%;display:inline-block}
+.ov-chart-lg b{color:#4a3852;font-weight:700;font-variant-numeric:tabular-nums}
+/* 纯 CSS 柱状图 */
+.ov-cchart{margin:0 2px 2px}
+.ov-cchart-body{display:flex;align-items:stretch;height:150px}
+.ov-cchart-yaxis{flex:none;width:46px;position:relative;font-size:9px;color:#9aa8b8;font-variant-numeric:tabular-nums}
+.ov-cchart-yaxis span{position:absolute;line-height:1;transform:translateY(-50%);right:4px}
+.ov-cchart-yaxis-r span{right:auto;left:4px}
+.ov-cchart-plot{position:relative;flex:1;min-width:0;border-left:1px solid #e4eaf2;border-bottom:1px solid #e4eaf2}
+.ov-cchart-grid{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:space-between;pointer-events:none}
+.ov-cchart-grid i{display:block;height:1px;background:#f0f3f8}
+.ov-cchart-bars{position:absolute;inset:0;display:flex;align-items:flex-end;padding:0 3px}
+.ov-cchart-group{flex:1;min-width:0;height:100%;position:relative;display:flex;align-items:flex-end;justify-content:center;gap:2px;padding:0 2px}
+.ov-cchart-bar{position:absolute;min-height:1px;border-radius:2px 2px 0 0;opacity:.9}
+.ov-cchart-bar.line{border-radius:3px 3px 0 0}
+.ov-cchart-xaxis{display:flex;margin-left:46px;font-size:9px;color:#7a8898}
+.ov-cchart.dual .ov-cchart-xaxis{margin-right:46px}
+.ov-cchart-xaxis span{flex:1;text-align:center;padding-top:5px}
+/* 折线图（节能）：canvas 2D，固定宽高比随容器缩放 */
+.ov-lc-canvas{display:block;width:100%;max-width:100%;height:auto;margin:0 2px 2px}
