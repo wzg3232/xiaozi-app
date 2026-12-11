@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs';
 
 const moduleDefinitions=[
   {id:'energy',title:'能源管理',description:'查看用能、储能与设备运行数据'},
-  {id:'prices',title:'电价预测',description:'查询电价预测与历史价格'},
+  {id:'prices',title:'电价预测',description:'出清电价预测：查询日前/实时价格、预测价格、新能源出力与负荷曲线'},
   {id:'knowledge',title:'企业知识库',description:'检索企业制度、资料与业务知识'},
   {id:'projects',title:'项目进度',description:'查看项目进度、里程碑与待办'}
 ];

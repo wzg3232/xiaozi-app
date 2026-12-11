@@ -36,8 +36,7 @@ function demoData(id,query){
   if(id==='prices')return {
     metrics:[metric('样例预测均价',round(sum(predicted)/24),'元/kWh'),metric('样例预测最高价',Math.max(...predicted),'元/kWh'),metric('样例预测最低价',Math.min(...predicted),'元/kWh'),metric('样例峰谷价差',round(Math.max(...predicted)-Math.min(...predicted)),'元/kWh')],
     unit:'元/kWh',forecastDate:sampleDate,historyDate:'2026-11-13',
-    series:predicted.map((value,index)=>({hour:hour(index),predicted:value,actual:actual[index],band:index<6||index>=22?'谷':[9,10,11,17,18,19,20].includes(index)?'峰':'平'})),
-    strategies:[{title:'谷段充电示例',period:'00:00–06:00',description:'展示低价时段策略，仅为样例，不发送设备指令。'},{title:'峰段放电示例',period:'17:00–20:00',description:'展示高价时段对比，不代表实际市场规则或可执行计划。'}]
+    series:predicted.map((value,index)=>({hour:hour(index),predicted:value,actual:actual[index],band:index<6||index>=22?'谷':[9,10,11,17,18,19,20].includes(index)?'峰':'平'}))
   };
   if(id==='knowledge'){
     const found=documents.filter(doc=>matches(query,[doc.title,doc.category,doc.excerpt,doc.content,...doc.tags]));

@@ -180,9 +180,10 @@ export function createEnterprisePage({host,tab,api,post,getSession,isCurrent=()=
 
   }
   function renderModule(id){
-    const module=normalizeEnterpriseModules(workspace).find(m=>m.id===id);if(!module)return;selectedModule=module;dataMode=module.capabilities.query?'enterprise':'demo';lastBusinessResult=null;
-    const demo=dataMode==='demo',placeholder=module.demoId==='knowledge'?'搜索文档关键词，如“储能”':module.demoId==='projects'?'搜索项目名称或关键词':'输入查询关键词，或直接查询';
-    dom('.management-scroll').innerHTML=`<button class="enterprise-back" data-manage="back">${ico('back')}工作台</button><section class="management-detail-head"><span class="module-icon ${module.icon}">${ico(module.icon)}</span><div><h2>${escapeHtml(module.title)}</h2><p>${escapeHtml(module.description)}</p></div></section><form class="enterprise-query"><label for="enterprise-query-input">业务查询</label><div><input id="enterprise-query-input" name="query" placeholder="${escapeHtml(placeholder)}" maxlength="${demo?120:500}"><button class="button" type="submit">查询</button></div></form><section class="enterprise-query-result" aria-live="polite"><p class="enterprise-loading">正在读取数据…</p></section>`;
+    const module=normalizeEnterpriseModules(workspace).find(m=>m.id===id);if(!module)return;selectedModule=module;dataMode=module.id==='prices'?'real':(module.capabilities.query?'enterprise':'demo');lastBusinessResult=null;
+    const demo=dataMode==='demo',placeholder=dataMode==='real'?'输入省份与日期，如“江苏 2026-11-24”或“2026-11-24”':module.demoId==='knowledge'?'搜索文档关键词，如“储能”':module.demoId==='projects'?'搜索项目名称或关键词':'输入查询关键词，或直接查询';
+    const sourceTag=dataMode==='real'?'<span class="enterprise-data-source real">真实数据 · meter 电价预测平台</span>':'';
+    dom('.management-scroll').innerHTML=`<button class="enterprise-back" data-manage="back">${ico('back')}工作台</button><section class="management-detail-head"><span class="module-icon ${module.icon}">${ico(module.icon)}</span><div><h2>${escapeHtml(module.title)}</h2><p>${escapeHtml(module.description)}</p>${sourceTag}</div></section><form class="enterprise-query"><label for="enterprise-query-input">业务查询</label><div><input id="enterprise-query-input" name="query" placeholder="${escapeHtml(placeholder)}" maxlength="${demo?120:500}"><button class="button" type="submit">查询</button></div></form><section class="enterprise-query-result" aria-live="polite"><p class="enterprise-loading">正在读取数据…</p></section>`;
     dom('.management-scroll').scrollTop=0;
     dom('.enterprise-query').addEventListener('submit',queryModule);
     queryModule();
@@ -190,18 +191,20 @@ export function createEnterprisePage({host,tab,api,post,getSession,isCurrent=()=
   function paintBusinessResult(){
     if(!current()||!lastBusinessResult||!selectedModule)return;
     const result=lastBusinessResult,panel=dom('.enterprise-query-result');if(!panel)return;
-    const date=dataMode==='demo'?result.meta?.sampleDate:result.updatedAt;
-    panel.innerHTML=(date?`<p class="enterprise-query-time">数据日期：${escapeHtml(date)}</p>`:'')+renderBusinessData(result,{moduleId:selectedModule.demoId,mode:dataMode});
+    const date=dataMode==='demo'?result.meta?.sampleDate:(dataMode==='real'?result.data?.forecastDate:result.updatedAt);
+    const notice=dataMode==='real'?`<p class="enterprise-real-notice">${escapeHtml(result.meta?.disclaimer||'数据为平台真实接口快照，仅供查看分析，不构成交易或调度依据')}</p>`:'';
+    panel.innerHTML=(date?`<p class="enterprise-query-time">数据日期：${escapeHtml(date)}　省份：${escapeHtml(result.data?.province||'')}</p>`:'')+notice+renderBusinessData(result,{moduleId:selectedModule.demoId,mode:dataMode});
   }
   async function queryModule(event){
-    event?.preventDefault();const module=selectedModule,mode=dataMode;if(!module||!(mode==='demo'||module.capabilities.query))return;
+    event?.preventDefault();const module=selectedModule,mode=dataMode;if(!module||!(mode==='real'||mode==='demo'||module.capabilities.query))return;
     const input=dom('#enterprise-query-input'),q=input.value.trim();
     const generation=++epoch,button=dom('.enterprise-query button');button.disabled=true;dom('.enterprise-query-result').textContent='正在读取数据…';
     try{
-      const prefix=mode==='demo'?'/api/enterprise/demo/modules/':'/api/enterprise/modules/';
-      const result=await api(prefix+encodeURIComponent(mode==='demo'?module.demoId:module.id)+'?q='+encodeURIComponent(q));if(!current()||generation!==epoch||selectedModule?.id!==module.id||dataMode!==mode)return;
+      const prefix=mode==='real'?'/api/enterprise/real/modules/':(mode==='demo'?'/api/enterprise/demo/modules/':'/api/enterprise/modules/');
+      const result=await api(prefix+encodeURIComponent(mode==='real'||mode==='demo'?module.demoId:module.id)+'?q='+encodeURIComponent(q));if(!current()||generation!==epoch||selectedModule?.id!==module.id||dataMode!==mode)return;
+      if(mode==='real'&&(result.isReal!==true||result.mode!=='real'))throw Error('真实数据格式不正确，请稍后重试');
       if(mode==='demo'&&(result.isDemo!==true||result.mode!=='demo'))throw Error('数据格式不正确，请稍后重试');
-      if(mode!=='demo'&&result.isDemo===true)throw Error('数据来源不匹配，请联系管理员');
+      if(mode!=='demo'&&mode!=='real'&&result.isDemo===true)throw Error('数据来源不匹配，请联系管理员');
       lastBusinessResult=result;paintBusinessResult();
     }catch(error){if(current()&&generation===epoch){lastBusinessResult=null;dom('.enterprise-query-result').textContent=safeError(error);}}
     finally{if(current()&&generation===epoch)button.disabled=false;}
