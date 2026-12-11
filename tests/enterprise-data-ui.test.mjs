@@ -21,10 +21,72 @@ test('no finite observations yields an empty chart, and long series is bounded',
 
 test('24 hour price view renders both curves and the corresponding accessible hourly values',()=>{
   const series=Array.from({length:24},(_,index)=>({hour:String(index).padStart(2,'0')+':00',predicted:.31+index/100,actual:.3+index/100,band:index<6?'谷':'平'}));
-  const html=renderBusinessData({isDemo:true,data:{series,forecastDate:'2026-11-14',historyDate:'2026-11-13',strategies:[{title:'谷段示例',period:'00:00–06:00',description:'不发送设备指令'}]}},{moduleId:'prices',mode:'demo'});
+  const html=renderBusinessData({isDemo:true,data:{series,forecastDate:'2026-11-14',historyDate:'2026-11-13'}},{moduleId:'prices',mode:'demo'});
   assert.equal((html.match(/<polyline /g)||[]).length,2);assert.equal((html.match(/<tbody><tr>|<\/tr><tr>/g)||[]).length,24);
-  assert.match(html,/预测日期：2026-11-14/);assert.match(html,/对照日期：2026-11-13/);
-  assert.match(html,/23:00/);assert.match(html,/0\.54/);assert.match(html,/查看逐小时数据/);assert.match(html,/00:00–06:00/);
+  assert.match(html,/数据日期：2026-11-14/);assert.match(html,/对照日期：2026-11-13/);
+  assert.match(html,/23:00/);assert.match(html,/0\.54/);assert.match(html,/查看逐小时数据/);assert.doesNotMatch(html,/data-strategies|峰谷时段<\/h3>/);
+});
+
+test('real price view renders platform-style type tabs with per-day multi-day curves',()=>{
+  const rows24=()=>Array.from({length:24},(_,index)=>({hour:String(index).padStart(2,'0')+':00',value:300+index}));
+  const meta={'1':{label:'实际日前电价',unit:'元/MWh'},'2':{label:'实际实时电价',unit:'元/MWh'},'3':{label:'日前预测',unit:'元/MWh'},'4':{label:'实时预测',unit:'元/MWh'},'5':{label:'负荷',unit:'MW'},'6':{label:'新能源出力',unit:'MW'}};
+  const day=(date,value)=>({date,rows:Array.from({length:24},(_,i)=>({hour:String(i).padStart(2,'0')+':00',value:value+i}))});
+  const multiDay={
+    province:'河北省',dates:['2026-11-24','2026-11-25','2026-11-26'],meta,
+    byType:Object.fromEntries(['1','2','3','4','5','6'].map((dt,k)=>[dt,[day('2026-11-24',300+k*100),day('2026-11-25',310+k*100),day('2026-11-26',320+k*100)]]))
+  };
+  const result={data:{
+    metrics:[{label:'日前均价',value:380.74,unit:'元/MWh'}],series:[],
+    forecastDate:'2026-11-26',province:'河北省',multiDay
+  }};
+  const html=renderBusinessData(result,{moduleId:'prices',mode:'real'});
+  assert.match(html,/380\.74/);
+  // 四组视图：日前电价/实时电价/负荷/新能源出力；6 类 data-pt 面板不再平铺。
+  assert.match(html,/电价曲线（预测\/实际）/);assert.match(html,/3 日 · 真实数据/);
+  for(const v of ['1','2','3','4']){
+    assert.match(html,new RegExp('id="pt-v'+v+'"'));
+    assert.match(html,new RegExp('data-pt="'+v+'"'));
+  }
+  assert.doesNotMatch(html,/id="pt-t[1-6]"/,'不再按 dataType 平铺 6 个类型');
+  assert.match(html,/pt-v1" checked/,'默认展开日前电价视图');
+  assert.match(html,/日前电价<\/label>/);assert.match(html,/实时电价<\/label>/);
+  assert.match(html,/负荷<\/label>/);assert.match(html,/新能源出力<\/label>/);
+  assert.match(html,/实线=实际，虚线=预测/);
+  // 日前电价面板：同一张图里 11-24 日实际(实线)与预测(虚线)同日叠加。
+  const dayPanel=html.slice(html.indexOf('data-pt="1"'),html.indexOf('data-pt="2"'));
+  assert.match(dayPanel,/pt-lg-group/,'图例按日期分组竖排');
+  assert.match(dayPanel,/pt-lg-date">11-24日<\/span><span class="pt-lg"><i class=""[^>]*><\/i>实际/,'11-24 组内实际在上');
+  assert.match(dayPanel,/<\/i>预测<\/span>/,'预测紧随实际在下方');
+  assert.match(dayPanel,/stroke-dasharray="6 4"/,'预测曲线为虚线');
+  assert.match(dayPanel,/<circle cx=/,'曲线上叠加数据点标记');
+  assert.match(dayPanel,/fill="#fff" stroke="#0e9aa7"/,'数据点为白底+线色描边空心圆，首个日期取渐变色带起点青色');
+  assert.match(dayPanel,/价格 ¥\/MWh/);
+  // 数据表：行=日期，列=时刻；同日两行分别为实际/预测。
+  assert.match(dayPanel,/<tr><th>11-24<\/th><th>实际<\/th>/);
+  assert.match(dayPanel,/<tr><th>11-24<\/th><th>预测<\/th>/);
+  // 负荷/新能源视图单独成图，单位 MW。
+  const loadPanel=html.slice(html.indexOf('data-pt="3"'),html.indexOf('data-pt="4"'));
+  assert.match(loadPanel,/负荷（MW）/);assert.match(loadPanel,/pt-lg-date">11-24日<\/span><span class="pt-lg"><i class=""[^>]*><\/i>负荷/);
+  const renewPanel=html.slice(html.indexOf('data-pt="4"'));
+  assert.match(renewPanel,/新能源出力（MW）/);
+  assert.doesNotMatch(html,/实际日前电价曲线/);
+  assert.doesNotMatch(html,/归一化后叠加/);
+  assert.doesNotMatch(html,/data-load-section/);
+});
+
+test('platform price colors follow a 7-stop gradient with the latest day in rose',()=>{
+  const meta={'1':{label:'实际日前电价',unit:'元/MWh'}};
+  const dates=Array.from({length:7},(_,i)=>'2026-11-'+String(20+i).padStart(2,'0'));
+  const day=d=>({date:d,rows:Array.from({length:24},(_,i)=>({hour:String(i).padStart(2,'0')+':00',value:300+i}))});
+  const multiDay={province:'河北省',dates,meta,byType:{'1':dates.map(day)}};
+  const html=renderBusinessData({data:{metrics:[],series:[],forecastDate:dates[6],province:'河北省',multiDay}},{moduleId:'prices',mode:'real'});
+  const panel=html.slice(html.indexOf('data-pt="1"'),html.indexOf('data-pt="2"'));
+  // 7 个日期铺满渐变色带，颜色依次取自 7 色板且互不重复；最新一天(11-26)落在玫红。
+  const colors=[...panel.matchAll(/stroke="(#[0-9a-f]{6})" stroke-width="2.2"/g)].map(m=>m[1]);
+  const unique=[...new Set(colors)];
+  assert.equal(unique.length,7,'7 天各占一个渐变色，不跳色不重复');
+  assert.deepEqual(unique,['#0e9aa7','#2f8fc4','#5a7fd0','#856fd0','#ac69c4','#c46ca6','#d4537e'],'按青→玫红顺序铺满');
+  assert.match(panel,/11-26日/);
 });
 
 test('empty knowledge search remains empty and never adds fictional matches',()=>{

@@ -71,7 +71,7 @@ test('AI and enterprise endpoints require authentication and disclose no credent
 });
 test('unconfigured model and platforms report actual state without fake data or administrators',async()=>{
   const user=await unconfigured.account(),status=await unconfigured.call('/api/ai/status',{token:user.token});assert.equal(status.data.configured,false);assert.match(status.data.reason,/密钥/);
-  const workspace=(await unconfigured.call('/api/enterprise/workspace',{token:user.token})).data;assert.equal(workspace.role,null);assert.equal(workspace.connectedCount,0);assert.equal(workspace.modules.length,4);for(const module of workspace.modules){assert.equal(module.status,'unconfigured');assert.deepEqual(module.capabilities,{query:false,control:false,approval:false});}
+  const workspace=(await unconfigured.call('/api/enterprise/workspace',{token:user.token})).data;assert.equal(workspace.role,null);assert.equal(workspace.connectedCount,0);assert.equal(workspace.modules.length,4);assert.equal(workspace.modules.some(module=>module.id==='load'),false);for(const module of workspace.modules){assert.equal(module.status,'unconfigured');assert.deepEqual(module.capabilities,{query:false,control:false,approval:false});}
   const conversation=await unconfigured.conversation(user),response=await unconfigured.call(messagePath(conversation),{method:'POST',token:user.token,body:{content:'test',clientId:randomUUID()}});assert.equal(response.status,503);assert.equal(unconfigured.rows(conversation.id).length,0);
   assert.equal((await unconfigured.call('/api/enterprise/modules/energy',{token:user.token})).status,503);
   assert.equal((await unconfigured.call('/api/enterprise/modules/energy/control',{method:'POST',token:user.token,body:{action:'anything'}})).status,403);

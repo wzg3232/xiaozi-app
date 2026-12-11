@@ -25,8 +25,7 @@ export function presentBusinessData(result,{mode='enterprise'}={}){
     ...(Array.isArray(data.metrics)?{metrics:data.metrics.map(item=>({...item,label:metricLabels[item.label]||item.label,hint:''}))}:{}),
     ...(Array.isArray(data.devices)?{devices:data.devices.map(item=>({...item,name:deviceNames[item.name]||item.name}))}:{}),
     ...(Array.isArray(data.documents)?{documents:data.documents.map(presentDocument)}:{}),
-    ...(Array.isArray(data.projects)?{projects:data.projects.map(item=>projectCopy[item.id]?{...item,...projectCopy[item.id],milestones:(item.milestones||[]).map(milestone=>milestone.name==='样例验证'?{...milestone,name:'数据验证'}:milestone)}:item)}:{}),
-    ...(Array.isArray(data.strategies)?{strategies:data.strategies.map((item,index)=>({...item,...(index===0?{title:'谷段充电',description:'结合低价时段安排充电计划，跟踪用能成本与储能可用容量。'}:index===1?{title:'峰段放电',description:'比较高价时段的负荷与储能出力，整理峰谷时段收益分析。'}:{})}))}:{})
+    ...(Array.isArray(data.projects)?{projects:data.projects.map(item=>projectCopy[item.id]?{...item,...projectCopy[item.id],milestones:(item.milestones||[]).map(milestone=>milestone.name==='样例验证'?{...milestone,name:'数据验证'}:milestone)}:item)}:{})
   };
 }
 
@@ -55,8 +54,120 @@ function hourlyTable(rows,columns){
 function energy(data){
   return metrics(data.metrics)+chart(data.series,[{key:'loadKw',label:'用能负荷',color:'#9460b0'},{key:'pvKw',label:'光伏出力',color:'#73b9ab'},{key:'storageKw',label:'储能功率',color:'#b5a3d9'}],data.units?.power||'kW','日内功率曲线')+hourlyTable(data.series,[{key:'hour',label:'时刻'},{key:'loadKw',label:'负荷 kW'},{key:'pvKw',label:'光伏 kW'},{key:'storageKw',label:'储能 kW'}])+(Array.isArray(data.devices)?`<section class="data-devices"><div class="data-section-title"><h3>设备状态</h3></div>${data.devices.map(device=>`<div><span>${esc(device.name)}</span><b>${esc(device.status)}</b></div>`).join('')}</section>`:'');
 }
+const UG_COLORS={'1':'#9460b0','2':'#3f8fd0','3':'#5aa878','4':'#d98a3d','5':'#c06fa8','6':'#7a86c8'};
+// 6 类数据单位不同，按各自量程归一化到 0..1 后叠加到一张图；真实值保留在数据表。
+function unifiedTypeChart(byType,meta){
+  const order=['1','2','3','4','5','6'];
+  const defs=order.map(dt=>{
+    const rows=Array.isArray(byType[dt])?byType[dt]:[];
+    const m=meta[dt]||{};
+    const vals=rows.map(row=>number(row.value)).filter(v=>v!==null);
+    const mn=vals.length?Math.min(...vals):0,mx=vals.length?Math.max(...vals):1;
+    return {dt,label:m.label||('数据类型 '+dt),unit:m.unit||'',rows,mn,mx,desc:m.desc||''};
+  });
+  const xCount=Math.max(1,...defs.map(d=>d.rows.length));
+  const width=600,height=170;
+  const X=index=>xCount>1?index/(xCount-1)*width:width/2;
+  const Y=value=>height-(value*height);
+  const legend=defs.map(d=>`<span class="ug-ug-item${d.rows.length?'':' ug-empty'}" data-datatype="${esc(d.dt)}"><i style="background:${UG_COLORS[d.dt]}"></i>${esc(d.label)}${d.rows.length?'':' · 无数据'}</span>`).join('');
+  const grid=[0,.25,.5,.75,1].map(fraction=>`<line x1="0" y1="${height*fraction}" x2="${width}" y2="${height*fraction}" stroke="#eee7f2" stroke-dasharray="3 5"/>`).join('');
+  const lines=defs.map(d=>{
+    if(!d.rows.length)return '';
+    const points=d.rows.map((row,index)=>{const v=number(row.value);return v===null?null:X(index).toFixed(2)+','+Y((v-d.mn)/((d.mx-d.mn)||1)).toFixed(2);}).filter(Boolean).join(' ');
+    return `<polyline points="${points}" fill="none" stroke="${UG_COLORS[d.dt]}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>`;
+  }).join('');
+  const xLabels=defs.find(d=>d.rows.length)?.rows.map(row=>String(row.hour??''))||[];
+  const xAxis=xLabels.map((label,index)=>index===0||index===xLabels.length-1||index%Math.max(1,Math.floor(xLabels.length/6))===0?`<text x="${X(index)}" y="${height+25}" text-anchor="middle">${esc(label)}</text>`:'').join('');
+  const head=`<tr><th>数据名称</th>${xLabels.map(label=>`<th>${esc(label)}</th>`).join('')}</tr>`;
+  const body=defs.map(d=>`<tr><th><i style="background:${UG_COLORS[d.dt]}"></i>${esc(d.label)}（${esc(d.unit||'—')}）</th>${Array.from({length:xCount},(_,index)=>`<td>${d.rows[index]?esc(display(d.rows[index].value)):'—'}</td>`).join('')}</tr>`).join('');
+  const empties=defs.filter(d=>!d.rows.length).map(d=>`<p class="enterprise-real-notice">${esc(d.label)}：平台接口当前返回空，不补造数据。</p>`).join('');
+  return `<div class="ug-section"><div class="ug-legend">${legend}</div>`
+    +`<svg class="enterprise-line-chart ug-chart" viewBox="0 0 650 210" role="img" aria-label="六类数据归一化叠加走势图"><g transform="translate(35,12)">${grid}${lines}${xAxis}</g></svg>`
+    +`<p class="ug-note">6 类数据单位不同（电价 元/MWh、负荷与新能源 MW），曲线按各自量程归一化后叠加，仅对比走势；精确数值见下表。</p>`
+    +`<div class="ug-table-scroll"><table><thead>${head}</thead><tbody>${body}</tbody></table></div>${empties}</div>`;
+}
+// 平台式电价曲线：按时间维度分组，电价视图把「实际」与「预测」叠在同一张图。
+// 实线=实际、虚线=预测，颜色按日期区分；负荷与新能源出力单独成图。数据全部来自平台快照。
+// 按日期顺序渐进的冷色渐变：青→蓝青→蓝→蓝紫→紫→粉紫→玫红，同一色系不杂乱；最新日期落在末端玫红。
+const PT_COLORS=['#0e9aa7','#2f8fc4','#5a7fd0','#856fd0','#ac69c4','#c46ca6','#d4537e'];
+const PT_VIEWS=[
+  {id:'1',label:'日前电价',price:true,defs:[['1','实际'],['3','预测']]},
+  {id:'2',label:'实时电价',price:true,defs:[['2','实际'],['4','预测']]},
+  {id:'3',label:'负荷',defs:[['5','负荷']]},
+  {id:'4',label:'新能源出力',defs:[['6','新能源出力']]},
+  // 用户负荷预测（文档接口2）：预测负荷真实曲线(dt f)，实际负荷平台返回空(dt a)，照实展示
+  {id:'5',label:'用户负荷预测',defs:[['a','实际负荷'],['f','预测负荷']]}
+];
+function platformPriceChart(multiDay){
+  const meta=multiDay.meta||{},dates=multiDay.dates||[],views=PT_VIEWS;
+  const inputs=views.map((v,i)=>`<input type="radio" name="pt-type" id="pt-v${v.id}" ${i===0?'checked':''}>`).join('');
+  const tabLabels=views.map(v=>`<label for="pt-v${v.id}" class="pt-tab">${esc(v.label)}</label>`).join('');
+  const panels=views.map(v=>{
+    const defs=v.defs.map(([dt,short],index)=>{
+      const m=meta[dt]||{},days=((multiDay.byType||{})[dt]||[]).filter(d=>Array.isArray(d.rows)&&d.rows.length);
+      return {dt,short,index,label:m.label||short,unit:m.unit||'',days};
+    });
+    const withData=defs.flatMap(d=>d.days);
+    const xCount=Math.max(1,...withData.map(d=>d.rows.length));
+    const xLabels=withData[0]?withData[0].rows.map(r=>String(r.hour??'')):[];
+    const width=600,height=170;
+    const vals=withData.flatMap(d=>d.rows.map(r=>number(r.value))).filter(value=>value!==null);
+    const min=vals.length?Math.min(0,...vals):0,max=vals.length?Math.max(1,...vals):1,range=max-min||1;
+    const X=i=>xCount>1?i/(xCount-1)*width:width/2;
+    const Y=value=>height-(value-min)/range*height;
+    const grid=[0,.5,1].map(f=>`<line x1="0" y1="${height*f}" x2="${width}" y2="${height*f}" stroke="#eee7f2" stroke-dasharray="3 5"/><text x="-7" y="${height*f+3}" text-anchor="end">${esc(display(max-(max-min)*f))}</text>`).join('');
+    // 按展示日期在渐变色带上均匀铺满：几天就是几段渐进色，最新一天落在玫红，不再按全局索引循环跳色。
+    const colorOf=day=>{
+      const i=Math.max(0,dates.indexOf(day.date));
+      return PT_COLORS[dates.length>1?Math.round(i/(dates.length-1)*(PT_COLORS.length-1)):PT_COLORS.length-1];
+    };
+    // 先画折线，再叠加抽稀的空心数据点（白底+线色描边），多条线重叠时仍可分辨。
+    const markStep=Math.max(1,Math.floor(xCount/12));
+    const lines=defs.flatMap(d=>d.days.map(day=>{
+      const dash=d.index>0?' stroke-dasharray="6 4"':'';
+      const color=colorOf(day);
+      const points=day.rows.map((r,i)=>X(i).toFixed(2)+','+Y(number(r.value)??0).toFixed(2)).join(' ');
+      const marks=day.rows.map((r,i)=>i%markStep===0||i===day.rows.length-1?`<circle cx="${X(i).toFixed(2)}" cy="${Y(number(r.value)??0).toFixed(2)}" r="2.2" fill="#fff" stroke="${color}" stroke-width="1.2"/>`:'').join('');
+      return `<polyline points="${points}" fill="none" stroke="${color}" stroke-width="2.2"${dash} stroke-linecap="round" stroke-linejoin="round"/>${marks}`;
+    })).join('');
+    // 图例按日期分组竖排：实际在上、预测紧贴在正下方，各组横向排列。
+    const legend=dates.map(date=>{
+      const items=defs.flatMap(d=>d.days.filter(day=>day.date===date).map(day=>`<span class="pt-lg"><i class="${d.index>0?'dash':''}" style="border-color:${colorOf(day)};color:${colorOf(day)}"></i>${esc(d.short)}</span>`)).join('');
+      return `<div class="pt-lg-group"><span class="pt-lg-date">${esc(date.slice(5))}日</span>${items}</div>`;
+    }).join('');
+    const xAxis=xLabels.map((lb,i)=>i===0||i===xLabels.length-1||i%Math.max(1,Math.floor(xLabels.length/6))===0?`<text x="${X(i)}" y="${height+25}" text-anchor="middle">${esc(lb)}</text>`:'').join('');
+    const head=`<tr><th>日期</th><th>数据名称</th>${xLabels.map(lb=>`<th>${esc(lb)}</th>`).join('')}</tr>`;
+    const body=dates.map(date=>defs.map(d=>{
+      const day=d.days.find(item=>item.date===date);
+      return `<tr><th>${esc(date.slice(5))}</th><th>${esc(d.short)}</th>${Array.from({length:xCount},(_,i)=>`<td>${day&&day.rows[i]?esc(display(day.rows[i].value)):'—'}</td>`).join('')}</tr>`;
+    }).join('')).join('');
+    const empty=defs.filter(d=>!d.days.length).map(d=>`<p class="enterprise-real-notice">${esc(d.label)}：平台接口当前返回空，不补造数据。</p>`).join('');
+    const ylab=v.price?'价格 ¥/MWh':esc((defs[0].label||v.label)+'（'+(defs[0].unit||'—')+'）');
+    return `<div class="pt-panel" data-pt="${v.id}">`
+      +`<div class="pt-ylab">${ylab}</div>`
+      +`<div class="pt-legend">${legend}</div>`
+      +`<svg class="enterprise-line-chart" viewBox="0 0 650 210" role="img" aria-label="${esc(v.label)}各日实际与预测曲线"><g transform="translate(35,12)">${grid}${lines}${xAxis}</g></svg>`
+      +empty
+      +`<div class="pt-table-scroll"><table><thead>${head}</thead><tbody>${body}</tbody></table></div></div>`;
+  }).join('');
+  const clipNote=multiDay.clipped?`<p class="chart-note">图上显示最近 ${dates.length} 天（共 ${multiDay.totalAvailable||dates.length} 天有数据）；完整数据可按日期查询。</p>`:'';
+  return `<section class="enterprise-subsection pt-section"><div class="enterprise-subsection-title"><h3>电价曲线（预测/实际）</h3><span>${esc(multiDay.province||'')} · ${dates.length} 日 · 真实数据</span></div>`
+    +`<p class="chart-note">电价视图把实际与预测叠在同一张图（实线=实际，虚线=预测，按日期分色）；负荷与新能源出力单独查看，精确值见下表。</p>`
+    +clipNote
+    +inputs+`<div class="pt-tabs">${tabLabels}</div>${panels}</section>`;
+}
 function prices(data){
-  return metrics(data.metrics)+chart(data.series,[{key:'predicted',label:'24 小时预测',color:'#9460b0'},{key:'actual',label:'前一日价格',color:'#9db3d3'}],data.unit||'元/kWh','24 小时电价预测')+`<p class="data-source-dates">${data.forecastDate?'预测日期：'+esc(data.forecastDate):''}${data.historyDate?' · 对照日期：'+esc(data.historyDate):''}</p>`+hourlyTable(data.series,[{key:'hour',label:'时刻'},{key:'predicted',label:'预测 元/kWh'},{key:'actual',label:'前一日 元/kWh'},{key:'band',label:'峰谷时段'}])+(Array.isArray(data.strategies)?`<section class="data-strategies"><div class="data-section-title"><h3>峰谷时段</h3></div>${data.strategies.map(item=>`<article><div><b>${esc(item.title)}</b><small>${esc(item.period)}</small></div><p>${esc(item.description)}</p></article>`).join('')}</section>`:'');
+  const byType=data.seriesByType,meta=data.dataTypeMeta||{},multiDay=data.multiDay;
+  const sourceDates=`<p class="data-source-dates">${data.forecastDate?'数据日期：'+esc(data.forecastDate):''}${data.historyDate?' · 对照日期：'+esc(data.historyDate):''}${data.province?' · 省份：'+esc(data.province):''}</p>`;
+  // 平台式电价曲线：单类型 × 多日叠加，类型标签切换，数据表行=日期。
+  if(multiDay&&Array.isArray(multiDay.dates)&&multiDay.dates.length){
+    return metrics(data.metrics)+platformPriceChart(multiDay)+sourceDates;
+  }
+  if(byType&&typeof byType==='object'&&Object.values(byType).some(rows=>Array.isArray(rows)&&rows.length)){
+    return metrics(data.metrics)+platformPriceChart({province:data.province,meta,dates:[data.forecastDate||'当日'],byType:Object.fromEntries(Object.entries(byType).map(([dt,rows])=>[dt,[{date:data.forecastDate||'当日',rows}]]))})+sourceDates;
+  }
+  // 演示 fixture 无 6 类数据时，保留原「实际日前电价曲线」。
+  return metrics(data.metrics)+chart(data.series,[{key:'predicted',label:'实际日前电价',color:'#9460b0'},{key:'actual',label:'前一日价格',color:'#9db3d3'}],data.unit||'元/MWh','实际日前电价曲线')+sourceDates+hourlyTable(data.series,[{key:'hour',label:'时刻'},{key:'predicted',label:'日前电价'},{key:'actual',label:'前一日'}]);
 }
 function knowledge(data,mode){
   const documents=Array.isArray(data.documents)?data.documents:[];
