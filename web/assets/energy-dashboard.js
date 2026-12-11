@@ -1220,3 +1220,4 @@
 
   window.renderEnergyDashboard = renderEnergyDashboard;
 })();
+/* build marker: wzg3232 2026-12-11 */

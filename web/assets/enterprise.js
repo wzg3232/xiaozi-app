@@ -238,3 +238,4 @@ export function createEnterprisePage({host,tab,api,post,getSession,isCurrent=()=
   if(tab==='xiaozi')mountAi();else mountManagement();
   return {tab,page,destroy(){if(disposed)return;disposed=true;epoch++;workflowPage?.destroy();workflowPage=null;abort?.abort();abort=null;viewport?.destroy();page.removeEventListener('click',onAiClick);page.removeEventListener('click',onManagementClick);page.remove();}};
 }
+/* build marker: wzg3232 2026-12-11 */
