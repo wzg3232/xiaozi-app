@@ -1,5 +1,5 @@
 /* Native clients keep one full-width page at every emulator density. */
-.native-phone .auth-page{display:block;min-height:100dvh;background:#faf7fb}
+.native-phone .auth-page{display:block;min-height:100vh;min-height:100dvh;background:#faf7fb}
 .native-phone .auth-story{min-height:0;padding:32px 24px 0;background:transparent}
 .native-phone .auth-orbit,.native-phone .quote-card,.native-phone .auth-footer,.native-phone .auth-hero{display:none}
 .native-phone .auth-brand{gap:11px}
@@ -14,7 +14,7 @@
 .native-phone .auth-form label{margin-top:13px}
 .native-phone .auth-form input{padding:13px 14px;background:white}
 .native-phone .auth-form .button{padding:15px}
-.native-phone .app-shell{width:100%;max-width:none;height:var(--chat-height,100dvh);min-height:0;margin:0;border:0;border-radius:0;box-shadow:none;flex-direction:column-reverse}
+.native-phone .app-shell{width:100%;max-width:none;height:var(--chat-height,100vh);min-height:0;margin:0;border:0;border-radius:0;box-shadow:none;flex-direction:column-reverse}
 .native-phone .rail{width:100%;height:calc(70px + var(--safe-bottom));flex:0 0 auto;flex-direction:row;justify-content:center;gap:0;padding:8px 12px calc(8px + var(--safe-bottom));border-right:0;border-top:1px solid #e9e0ec;background:#fcf9fd}
 .native-phone .rail>.brand-mark,.native-phone .rail-bottom{display:none}
 .native-phone .rail-nav{width:100%;flex-direction:row;justify-content:space-around;gap:0}
@@ -99,3 +99,5 @@
 .native-phone .auth-page{background:#fbf8fd}.native-phone .auth-brand .brand-mark{border-radius:12px}.native-phone .rail-button.active{background:transparent;color:#7b238c}
 
 .native-phone .auth-tagline{display:block}.native-phone .auth-brand-lockup:after{content:'';position:absolute;right:0;top:-7px;width:75px;height:75px;background:url('./brand-mascot.jpg') center/contain no-repeat;border-radius:22px;mix-blend-mode:multiply}
+
+@supports (height:100dvh){.native-phone .app-shell{height:var(--chat-height,100dvh)}}
