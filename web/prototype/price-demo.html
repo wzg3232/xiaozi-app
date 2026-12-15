@@ -164,6 +164,7 @@ th{color:#806a8b;font-weight:600;background:#faf6fc;position:sticky;top:0}
 .pt-chart-hd .pt-ylab{font-size:8px;color:#9a8aa4;white-space:nowrap}
 .pt-toggle{border:1px solid #e2d6ec;background:#f4f5f7;color:#9a8aa4;border-radius:5px;padding:4px 10px;font-size:10px;font-family:inherit;cursor:pointer;white-space:nowrap;line-height:1.3}
 .pt-toggle.on{background:#f3e8fa;border-color:#b98fd0;color:#7b238c;font-weight:600}
+.pt-toggle-na{opacity:.38;cursor:not-allowed}
 .pt-win{position:relative;display:inline-flex;align-items:center;gap:4px;font-size:8px;color:#9a8aa4}
 .pt-win-btn{display:inline-flex;align-items:center;gap:3px;border:1px solid #dcdfe6;background:#fff;color:#606266;border-radius:4px;padding:2px 5px;font-size:8px;font-family:inherit;line-height:1.3;cursor:pointer;outline:none;white-space:nowrap}
 .pt-win-btn:hover,.pt-win.open .pt-win-btn{border-color:#b98fd0}
@@ -377,6 +378,7 @@ body.embed .wx-fs-mask:not(.wx-fs-curve):not(.wx-fs-data) .wx-fs-body.wx-fs-land
 .pt-fullscreen .pt-win-menu button{font-size:11px;padding:6px 8px}
 .pt-fullscreen .pt-toggle{font-size:11px;padding:6px 8px;border-color:#b98fd0;color:#7b238c}
 .pt-fullscreen .pt-toggle.on{background:#f3e8fa;border-color:#b98fd0;color:#7b238c;font-weight:600}
+.pt-toggle-na{opacity:.38;cursor:not-allowed}
 .pt-fullscreen .qchart-wrap{position:relative;width:100%;flex:1;min-height:0}
 .pt-fullscreen .chart,.pt-fullscreen .qchart-wrap .qoverlay{width:100%;height:100%;aspect-ratio:auto}
 .pt-fullscreen .pt-legend{flex-wrap:wrap;overflow:visible;gap:6px 18px;padding-bottom:2px}
@@ -832,12 +834,12 @@ if(!window.__CHART_RESIZE){
   window.addEventListener('resize',()=>{document.querySelectorAll('svg.qchart,svg.wx-svg').forEach(s=>{if(s._redraw){const w=s.clientWidth,h=s.clientHeight;if(w&&h&&s._geo&&(w!==s._geo.W||h!==s._geo.H))s._redraw()}})});
 }
 // ===== 平台式电价曲线：四组视图，电价组实际+预测同图（实线实际/虚线预测，按日期分色） =====
-// 日前电价=实际日前(1)+日前预测(3)；实时电价=实际实时(2)+实时预测(4)；负荷(5)；新能源出力(6)
+// 日前电价=实际日前(1)+日前预测(3)；实时电价=实际实时(2)+实时预测(4)；负荷(5)、新能源出力(6) 平台只给预测曲线（未来日期也有数据，无实际曲线）
 const PT_VIEWS=[
   {key:'day',label:'日前电价',lines:[{dt:'1',short:'实际',full:'实际日前电价',dash:false},{dt:'3',short:'预测',full:'日前预测电价',dash:true}],unit:'元/MWh'},
   {key:'real',label:'实时电价',lines:[{dt:'2',short:'实际',full:'实际实时电价',dash:false},{dt:'4',short:'预测',full:'实时预测电价',dash:true}],unit:'元/MWh'},
-  {key:'load',label:'负荷',lines:[{dt:'5',short:'负荷',full:'负荷',dash:false}],unit:'MW'},
-  {key:'renew',label:'新能源出力',lines:[{dt:'6',short:'新能源出力',full:'新能源出力',dash:false}],unit:'MW'}
+  {key:'load',label:'负荷',lines:[{dt:'5',short:'预测',full:'负荷',dash:true}],unit:'MW'},
+  {key:'renew',label:'新能源出力',lines:[{dt:'6',short:'预测',full:'新能源出力',dash:true}],unit:'MW'}
 ];
 // 用户负荷预测是独立版面（文档接口2 /api/public/electricity/load），不并入电价视图标签栏。
 // 预测负荷真实曲线(dt f)，实际负荷平台返回空(dt a)，照实展示。
@@ -1182,12 +1184,14 @@ function renderAggPlatform(host,prov,dates,curView,state){
     });
     return {date:'日均',di:0,key:'agg_'+ln.dt,short:ln.short,full:ln.full||ln.short,dash:!!ln.dash,rows:rows,color:ln.dash?C_FC:C_ACT};
   });
-  const singleSeries=!view.lines.some(l=>l.dash);  // 负荷/新能源出力平台仅返回单条曲线：仍显示实际/预测两个开关，任一关闭即隐藏该曲线
-  const visible=x=>state.vis[x.key]!==false&&(singleSeries?(state.show.actual!==false&&state.show.forecast!==false):state.show[x.dash?'forecast':'actual']!==false);
+  const singleSeries=!view.lines.some(l=>!l.dash);  // 负荷/新能源出力平台只给一条预测曲线（无实际）：实际键置灰，曲线由「预测」开关控制
+  const visible=x=>state.vis[x.key]!==false&&(singleSeries?state.show.forecast!==false:state.show[x.dash?'forecast':'actual']!==false);
   const shown=series.filter(visible);
   const hasData=shown.some(x=>x.rows.some(r=>r));
   const ylab=(view.unit==='元/MWh')?'日均价格 ¥/MWh':(isLoad?'日均负荷/'+view.unit:(view.label+'日均/'+view.unit));
-  const kindSw='<button class="pt-toggle'+(state.show.actual?' on':'')+'" data-sk="actual">实际</button>'
+  const kindSw=(singleSeries
+      ?'<button class="pt-toggle pt-toggle-na" type="button" disabled title="平台该接口只提供预测曲线，暂无实际数据">实际</button>'
+      :'<button class="pt-toggle'+(state.show.actual?' on':'')+'" data-sk="actual">实际</button>')
      +'<button class="pt-toggle'+(state.show.forecast?' on':'')+'" data-sk="forecast">预测</button>';
   const viewBtns=isLoad?'':PT_VIEWS.map(v=>'<button class="pt-tab'+(v.key===curView?' on':'')+'" data-vk="'+v.key+'">'+v.label+'</button>').join('');
   const legend='<div class="pt-legend"><div class="pt-lg-group"><span class="pt-lg-date">'+xCount+' 天日均</span>'
@@ -1303,8 +1307,8 @@ function renderPlatform(host,prov,dates,curView,state){
   state.vis=state.vis||{};
   state.dateOff=state.dateOff||{};  // 点日期整组隐藏/显示
   state.show=state.show||{actual:true,forecast:true};
-  const singleSeries=!view.lines.some(l=>l.dash);  // 负荷/新能源出力平台仅返回单条曲线：仍显示实际/预测两个开关，任一关闭即隐藏该曲线
-  const visible=x=>!state.dateOff[x.date] && state.vis[x.key]!==false && (singleSeries?(state.show.actual!==false&&state.show.forecast!==false):state.show[x.dash?'forecast':'actual']!==false);
+  const singleSeries=!view.lines.some(l=>!l.dash);  // 负荷/新能源出力平台只给一条预测曲线（无实际）：实际键置灰，曲线由「预测」开关控制
+  const visible=x=>!state.dateOff[x.date] && state.vis[x.key]!==false && (singleSeries?state.show.forecast!==false:state.show[x.dash?'forecast':'actual']!==false);
 
   // 图例按日期分组竖排：实际在上、预测紧贴在正下方，各组横向排列。只显示画在图上的日期。
   // 图例对齐平台：单行横排，每项「线型图标 + 日期+名称」（如 12-14日实际 / 12-14日预测），点整组切换该日显隐
@@ -1326,7 +1330,9 @@ function renderPlatform(host,prov,dates,curView,state){
     +'<div class="pt-win-menu" id="ptWinMenu" role="listbox">'+WIN_OPTS.map(w=>
       '<button type="button" role="option" data-n="'+w.n+'"'+(w.n===win?' class="on" aria-selected="true"':'')+'>'+w.label+'</button>').join('')+'</div></span>';
   // 实际/预测亮灭开关：亮=显示，灭=隐藏；全屏时与4个视图按钮同排，竖屏仍在头栏
-  const kindSw='<button class="pt-toggle'+(state.show.actual?' on':'')+'" data-sk="actual">实际</button>'
+  const kindSw=(singleSeries
+      ?'<button class="pt-toggle pt-toggle-na" type="button" disabled title="平台该接口只提供预测曲线，暂无实际数据">实际</button>'
+      :'<button class="pt-toggle'+(state.show.actual?' on':'')+'" data-sk="actual">实际</button>')
      +'<button class="pt-toggle'+(state.show.forecast?' on':'')+'" data-sk="forecast">预测</button>';
   // 全屏：头栏右侧留占位给悬浮的「清屏/退出」工具条；竖屏：下载统一跟在粒度下拉右侧（与用户负荷页一致）
   const headInner='<span class="pt-hd-l"><span class="pt-ylab">'+ylab+'</span>'+winSel+dlBtn+'</span>'
