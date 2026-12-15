@@ -158,13 +158,89 @@ var __ASSET_URL__=new URL("./app-bundled.js",document.baseURI).href;
     { id: "2", label: "\u5B9E\u65F6\u7535\u4EF7", price: true, defs: [["2", "\u5B9E\u9645"], ["4", "\u9884\u6D4B"]] },
     { id: "3", label: "\u8D1F\u8377", defs: [["5", "\u8D1F\u8377"]] },
     { id: "4", label: "\u65B0\u80FD\u6E90\u51FA\u529B", defs: [["6", "\u65B0\u80FD\u6E90\u51FA\u529B"]] },
-    { id: "5", label: "\u7528\u6237\u8D1F\u8377\u9884\u6D4B", defs: [["a", "\u5B9E\u9645\u8D1F\u8377"], ["f", "\u9884\u6D4B\u8D1F\u8377"]] }
+    { id: "5", label: "\u7528\u6237\u8D1F\u8377\u9884\u6D4B", defs: [["a", "\u5B9E\u9645\u8D1F\u8377"], ["f", "\u9884\u6D4B\u8D1F\u8377"]] },
+    { id: "w", label: "省级气象预测", custom: "weather" }
   ];
+  // 省级气象预测：功能对齐平台「省级气象与电价预测」（中长期逐日 + 短期逐时 48h、四要素切换），
+  // 版面沿用出清电价预测：指标卡 → 时段/要素标签 → 曲线 → 数据表。
+  function weatherPanel(multiDay){
+    const w=multiDay.weather||{},daily=Array.isArray(w.daily)?w.daily:[],hourly=Array.isArray(w.hourly)?w.hourly:[];
+    const meta=w.meta||{},province=w.province||multiDay.province||"";
+    if(!daily.length)return `<div class="pt-panel" data-pt="w"><p class="enterprise-real-notice">省级气象预测：平台快照当前未提供气象数据，不补造。</p></div>`;
+    const num=v=>{if(v===null||v===undefined||v==="")return null;const n=Number(v);return Number.isFinite(n)?n:null;};
+    const fmt=(v,d=1)=>{const n=num(v);if(n===null)return "—";return Math.abs(n)>=100?String(Math.round(n)):n.toFixed(d);};
+    const today=new Date(),iso=today.getFullYear()+"-"+String(today.getMonth()+1).padStart(2,"0")+"-"+String(today.getDate()).padStart(2,"0");
+    const anchor=daily.find(r=>r.d===iso)||daily[0];
+    const cards=metrics([
+      {label:"总辐照",value:anchor.sw,unit:"kWh/m²",hint:"shortwaveRadiationEnergyKwhM2"},
+      {label:"气温",value:anchor.temp,unit:"°C",hint:"temperatureMean"},
+      {label:"风速",value:anchor.wind,unit:"m/s",hint:"windSpeedMean"},
+      {label:"降水",value:anchor.rain,unit:"mm/24h",hint:"precipitationTotal24h"},
+      {label:"云量",value:Number.isFinite(Number(anchor.cloud))?Math.round(Number(anchor.cloud)):null,unit:"%",hint:"cloudCoverMean"},
+      {label:"日照",value:anchor.sun,unit:"h",hint:"sunshineHours"}
+    ]);
+    const ELS=[
+      {key:"sw",label:"总辐照",longUnit:"kWh/m²",shortUnit:"W/m²",color:"#0e9aa7"},
+      {key:"temp",label:"气温",longUnit:"°C",shortUnit:"°C",color:"#c46ca6"},
+      {key:"wind",label:"风速",longUnit:"m/s",shortUnit:"m/s",color:"#3f8fd0"},
+      {key:"rain",label:"降水",longUnit:"mm/24h",shortUnit:"mm/h",color:"#5aa878"}
+    ];
+    const days=[...new Set(hourly.map(r=>r.t.slice(0,5)))];
+    const DAY_COLORS=["#0e9aa7","#c46ca6","#3f8fd0"];
+    function chart(points,groups){
+      const vals=points.map(p=>num(p.v)).filter(v=>v!==null);
+      if(!vals.length)return "";
+      const W=600,H=190,pad={l:38,r:8,t:8,b:24};
+      let mn=Math.min(...vals),mx=Math.max(...vals);
+      if(mn===mx){mn-=1;mx+=1;}
+      const span=mx-mn,X=i=>pad.l+(W-pad.l-pad.r)*(points.length>1?i/(points.length-1):0.5),Y=v=>pad.t+(H-pad.t-pad.b)*(1-(v-mn)/span);
+      const grid=[0,.5,1].map(f=>{const v=mx-span*f,y=Y(v);return `<line x1="${pad.l}" y1="${y.toFixed(1)}" x2="${W-pad.r}" y2="${y.toFixed(1)}" stroke="#eee7f2" stroke-dasharray="3 5"/><text x="${pad.l-4}" y="${(y+3).toFixed(1)}" text-anchor="end" font-size="9" fill="#a293ac">${fmt(v)}</text>`;}).join("");
+      const lines=groups.map(g=>{
+        const seg=points.map((p,i)=>({i,v:num(p.v)})).filter(o=>o.i>=g.from&&o.i<=g.to&&o.v!==null);
+        if(!seg.length)return "";
+        const pl=seg.length>1?`<polyline points="${seg.map(o=>X(o.i).toFixed(1)+","+Y(o.v).toFixed(1)).join(" ")}" fill="none" stroke="${g.color}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>`:"";
+        const dots=seg.length<=12?seg.map(o=>`<circle cx="${X(o.i).toFixed(1)}" cy="${Y(o.v).toFixed(1)}" r="2" fill="#fff" stroke="${g.color}" stroke-width="1.3"/>`).join(""):"";
+        return pl+dots;
+      }).join("");
+      const n=points.length,marks=[0,Math.round((n-1)/4),Math.round((n-1)/2),Math.round((n-1)*3/4),n-1].filter((v,i,a)=>a.indexOf(v)===i);
+      const xAxis=marks.map(i=>`<text x="${X(i).toFixed(1)}" y="${H-6}" text-anchor="${i===0?"start":i===n-1?"end":"middle"}" font-size="9" fill="#887d94">${esc(points[i].label)}</text>`).join("");
+      return `<svg class="enterprise-line-chart" viewBox="0 0 650 210" role="img" aria-label="省级气象预测走势"><g transform="translate(10,4)">${grid}${lines}${xAxis}</g></svg>`;
+    }
+    const longLegend=el=>`<span class="pt-lg" style="color:${el.color}"><i style="border-color:${el.color};color:${el.color}"></i>${esc(el.label)}（${esc(el.longUnit)}）</span>`;
+    const shortLegend=days.map((d,k)=>`<span class="pt-lg" style="color:${DAY_COLORS[k%3]}"><i style="border-color:${DAY_COLORS[k%3]};color:${DAY_COLORS[k%3]}"></i>${esc(d)}</span>`).join("");
+    const shortGroups=days.map((d,k)=>{const idx=hourly.map((r,i)=>r.t.slice(0,5)===d?i:-1).filter(i=>i>=0);return {label:d,color:DAY_COLORS[k%3],from:idx[0],to:idx[idx.length-1]};});
+    const panels=ELS.map(el=>{
+      const lp=daily.map(r=>({v:r[el.key],label:r.d.slice(5)}));
+      const lg=chart(lp,[{color:el.color,from:0,to:daily.length-1}]);
+      const sp=hourly.map(r=>({v:r[el.key],label:r.t.slice(6)}));
+      const sg=chart(sp,shortGroups);
+      const shortNote=sg?`<p class="ug-note">短期为逐时 48h，按日分色；降水逐时平台返回空时照实显示 —。</p>`:`<p class="ug-note">短期逐时${esc(el.label)}：平台 weatherByCode 返回空，不补造；可切「中长期」看逐日数据。</p>`;
+      return `<div class="wx-panel" data-p="long" data-e="${el.key}"><div class="pt-ylab">${esc(el.label)}（${esc(el.longUnit)}） · 逐日</div><div class="pt-legend">${longLegend(el)}</div>${lg||`<p class="ug-note">该口径平台无数据，不补造。</p>`}<p class="ug-note">中长期为逐日预测，单位 ${esc(el.longUnit)}；精确数值见下表。</p></div>`
+        +`<div class="wx-panel" data-p="short" data-e="${el.key}"><div class="pt-ylab">${esc(el.label)}（${esc(el.shortUnit)}） · 逐时 48h</div><div class="pt-legend">${sg?shortLegend:""}</div>${sg||""}${shortNote}</div>`;
+    }).join("");
+    const unitLong="单位：总辐照 kWh/m² · 气温 °C · 风速 m/s · 降水 mm/24h";
+    const unitShort="单位：总辐照 W/m² · 气温 °C · 风速 m/s · 降水 mm/h";
+    const longTable=`<p class="wx-units">${unitLong} · 共 ${daily.length} 天</p><div class="pt-table-scroll"><table><thead><tr><th>日期</th><th>总辐照</th><th>气温</th><th>风速</th><th>降水</th></tr></thead><tbody>${daily.map(r=>`<tr><th>${esc(r.d)}</th><td>${fmt(r.sw)}</td><td>${fmt(r.temp)}</td><td>${fmt(r.wind)}</td><td>${fmt(r.rain)}</td></tr>`).join("")}</tbody></table></div>`;
+    const shortTable=`<p class="wx-units">${unitShort} · 共 ${hourly.length} 小时</p><div class="pt-table-scroll"><table><thead><tr><th>时间</th><th>总辐照</th><th>气温</th><th>风速</th><th>降水</th></tr></thead><tbody>${hourly.map(r=>`<tr><th>${esc(r.t)}</th><td>${fmt(r.sw)}</td><td>${fmt(r.temp)}</td><td>${fmt(r.wind)}</td><td>${fmt(r.rain)}</td></tr>`).join("")}</tbody></table></div>`;
+    const range=daily.length?`${daily[0].d} 至 ${daily[daily.length-1].d} · ${daily.length} 天`:"";
+    return `<div class="pt-panel" data-pt="w"><div class="enterprise-subsection-title"><h3>省级气象预测 <span class="wx-model">${esc(meta.model||"ECMWF EC46")}</span></h3><span>${esc(province)} · ${esc(range)}</span></div>`
+      +`<p class="wx-sub">与平台「省级气象与电价预测」同源：中长期逐日 + 短期逐时 48h，四要素（总辐照 / 气温 / 风速 / 降水）切换；基准日 ${esc(anchor.d||"")}。</p>`
+      +cards
+      +`<div class="wx-controls">`
+      +`<input type="radio" name="wx-period" id="wx-p-long" checked><input type="radio" name="wx-period" id="wx-p-short">`
+      +`<input type="radio" name="wx-el" id="wx-e-sw" checked><input type="radio" name="wx-el" id="wx-e-temp"><input type="radio" name="wx-el" id="wx-e-wind"><input type="radio" name="wx-el" id="wx-e-rain">`
+      +`<div class="wx-tabs wx-period"><label for="wx-p-long">中长期气象预测</label><label for="wx-p-short">短期气象预测</label></div>`
+      +`<div class="wx-tabs wx-els"><label for="wx-e-sw">总辐照</label><label for="wx-e-temp">气温</label><label for="wx-e-wind">风速</label><label for="wx-e-rain">降水</label></div>`
+      +panels
+      +`<div class="wx-table" data-p="long">${longTable}</div><div class="wx-table" data-p="short">${shortTable}</div>`
+      +`</div></div>`;
+  }
   function platformPriceChart(multiDay) {
     const meta = multiDay.meta || {}, dates = multiDay.dates || [], views = PT_VIEWS;
     const inputs = views.map((v, i) => `<input type="radio" name="pt-type" id="pt-v${v.id}" ${i === 0 ? "checked" : ""}>`).join("");
     const tabLabels = views.map((v) => `<label for="pt-v${v.id}" class="pt-tab">${esc(v.label)}</label>`).join("");
     const panels = views.map((v) => {
+      if (v.custom === "weather") return weatherPanel(multiDay);
       const defs = v.defs.map(([dt, short], index) => {
         const m = meta[dt] || {}, days = ((multiDay.byType || {})[dt] || []).filter((d) => Array.isArray(d.rows) && d.rows.length);
         return { dt, short, index, label: m.label || short, unit: m.unit || "", days };
@@ -204,19 +280,19 @@ var __ASSET_URL__=new URL("./app-bundled.js",document.baseURI).href;
       const ylab = v.price ? "\u4EF7\u683C \xA5/MWh" : esc((defs[0].label || v.label) + "\uFF08" + (defs[0].unit || "\u2014") + "\uFF09");
       return `<div class="pt-panel" data-pt="${v.id}"><div class="pt-ylab">${ylab}</div><div class="pt-legend">${legend}</div><svg class="enterprise-line-chart" viewBox="0 0 650 210" role="img" aria-label="${esc(v.label)}\u5404\u65E5\u5B9E\u9645\u4E0E\u9884\u6D4B\u66F2\u7EBF"><g transform="translate(35,12)">${grid}${lines}${xAxis}</g></svg>` + empty + `<div class="pt-table-scroll"><table><thead>${head}</thead><tbody>${body}</tbody></table></div></div>`;
     }).join("");
-    const clipNote = multiDay.clipped ? `<p class="chart-note">\u56FE\u4E0A\u663E\u793A\u6700\u8FD1 ${dates.length} \u5929\uFF08\u5171 ${multiDay.totalAvailable || dates.length} \u5929\u6709\u6570\u636E\uFF09\uFF1B\u5B8C\u6574\u6570\u636E\u53EF\u6309\u65E5\u671F\u67E5\u8BE2\u3002</p>` : "";
-    return `<section class="enterprise-subsection pt-section"><div class="enterprise-subsection-title"><h3>\u7535\u4EF7\u66F2\u7EBF\uFF08\u9884\u6D4B/\u5B9E\u9645\uFF09</h3><span>${esc(multiDay.province || "")} \xB7 ${dates.length} \u65E5 \xB7 \u771F\u5B9E\u6570\u636E</span></div><p class="chart-note">\u7535\u4EF7\u89C6\u56FE\u628A\u5B9E\u9645\u4E0E\u9884\u6D4B\u53E0\u5728\u540C\u4E00\u5F20\u56FE\uFF08\u5B9E\u7EBF=\u5B9E\u9645\uFF0C\u865A\u7EBF=\u9884\u6D4B\uFF0C\u6309\u65E5\u671F\u5206\u8272\uFF09\uFF1B\u8D1F\u8377\u4E0E\u65B0\u80FD\u6E90\u51FA\u529B\u5355\u72EC\u67E5\u770B\uFF0C\u7CBE\u786E\u503C\u89C1\u4E0B\u8868\u3002</p>` + clipNote + inputs + `<div class="pt-tabs">${tabLabels}</div>${panels}</section>`;
+    const clipNote = multiDay.clipped ? `<p class="chart-note pt-price-only">\u56FE\u4E0A\u663E\u793A\u6700\u8FD1 ${dates.length} \u5929\uFF08\u5171 ${multiDay.totalAvailable || dates.length} \u5929\u6709\u6570\u636E\uFF09\uFF1B\u5B8C\u6574\u6570\u636E\u53EF\u6309\u65E5\u671F\u67E5\u8BE2\u3002</p>` : "";
+    return `<section class="enterprise-subsection pt-section"><div class="enterprise-subsection-title pt-price-only"><h3>\u7535\u4EF7\u66F2\u7EBF\uFF08\u9884\u6D4B/\u5B9E\u9645\uFF09</h3><span>${esc(multiDay.province || "")} \xB7 ${dates.length} \u65E5 \xB7 \u771F\u5B9E\u6570\u636E</span></div><p class="chart-note pt-price-only">\u7535\u4EF7\u89C6\u56FE\u628A\u5B9E\u9645\u4E0E\u9884\u6D4B\u53E0\u5728\u540C\u4E00\u5F20\u56FE\uFF08\u5B9E\u7EBF=\u5B9E\u9645\uFF0C\u865A\u7EBF=\u9884\u6D4B\uFF0C\u6309\u65E5\u671F\u5206\u8272\uFF09\uFF1B\u8D1F\u8377\u4E0E\u65B0\u80FD\u6E90\u51FA\u529B\u5355\u72EC\u67E5\u770B\uFF0C\u7CBE\u786E\u503C\u89C1\u4E0B\u8868\u3002</p>` + clipNote + inputs + `<div class="pt-tabs">${tabLabels}</div>${panels}</section>`;
   }
   function prices(data) {
     const byType = data.seriesByType, meta = data.dataTypeMeta || {}, multiDay = data.multiDay;
-    const sourceDates = `<p class="data-source-dates">${data.forecastDate ? "\u6570\u636E\u65E5\u671F\uFF1A" + esc(data.forecastDate) : ""}${data.historyDate ? " \xB7 \u5BF9\u7167\u65E5\u671F\uFF1A" + esc(data.historyDate) : ""}${data.province ? " \xB7 \u7701\u4EFD\uFF1A" + esc(data.province) : ""}</p>`;
+    const sourceDates = `<p class="data-source-dates pt-price-only">${data.forecastDate ? "\u6570\u636E\u65E5\u671F\uFF1A" + esc(data.forecastDate) : ""}${data.historyDate ? " \xB7 \u5BF9\u7167\u65E5\u671F\uFF1A" + esc(data.historyDate) : ""}${data.province ? " \xB7 \u7701\u4EFD\uFF1A" + esc(data.province) : ""}</p>`;
     if (multiDay && Array.isArray(multiDay.dates) && multiDay.dates.length) {
-      return metrics(data.metrics) + platformPriceChart(multiDay) + sourceDates;
+      return `<div class="pt-module"><div class="pt-price-only">${metrics(data.metrics)}</div>${platformPriceChart(multiDay)}${sourceDates}</div>`;
     }
     if (byType && typeof byType === "object" && Object.values(byType).some((rows) => Array.isArray(rows) && rows.length)) {
-      return metrics(data.metrics) + platformPriceChart({ province: data.province, meta, dates: [data.forecastDate || "\u5F53\u65E5"], byType: Object.fromEntries(Object.entries(byType).map(([dt, rows]) => [dt, [{ date: data.forecastDate || "\u5F53\u65E5", rows }]])) }) + sourceDates;
+      return `<div class="pt-module"><div class="pt-price-only">${metrics(data.metrics)}</div>${platformPriceChart({ province: data.province, meta, dates: [data.forecastDate || "\u5F53\u65E5"], byType: Object.fromEntries(Object.entries(byType).map(([dt, rows]) => [dt, [{ date: data.forecastDate || "\u5F53\u65E5", rows }]])) })}${sourceDates}</div>`;
     }
-    return metrics(data.metrics) + chart(data.series, [{ key: "predicted", label: "\u5B9E\u9645\u65E5\u524D\u7535\u4EF7", color: "#9460b0" }, { key: "actual", label: "\u524D\u4E00\u65E5\u4EF7\u683C", color: "#9db3d3" }], data.unit || "\u5143/MWh", "\u5B9E\u9645\u65E5\u524D\u7535\u4EF7\u66F2\u7EBF") + sourceDates + hourlyTable(data.series, [{ key: "hour", label: "\u65F6\u523B" }, { key: "predicted", label: "\u65E5\u524D\u7535\u4EF7" }, { key: "actual", label: "\u524D\u4E00\u65E5" }]);
+    return `<div class="pt-module"><div class="pt-price-only">${metrics(data.metrics)}</div>${chart(data.series, [{ key: "predicted", label: "\u5B9E\u9645\u65E5\u524D\u7535\u4EF7", color: "#9460b0" }, { key: "actual", label: "\u524D\u4E00\u65E5\u4EF7\u683C", color: "#9db3d3" }], data.unit || "\u5143/MWh", "\u5B9E\u9645\u65E5\u524D\u7535\u4EF7\u66F2\u7EBF")}${sourceDates}${hourlyTable(data.series, [{ key: "hour", label: "\u65F6\u523B" }, { key: "predicted", label: "\u65E5\u524D\u7535\u4EF7" }, { key: "actual", label: "\u524D\u4E00\u65E5" }])}</div>`;
   }
   function knowledge(data, mode) {
     const documents = Array.isArray(data.documents) ? data.documents : [];

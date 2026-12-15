@@ -96,13 +96,90 @@ const PT_VIEWS=[
   {id:'3',label:'负荷',defs:[['5','负荷']]},
   {id:'4',label:'新能源出力',defs:[['6','新能源出力']]},
   // 用户负荷预测（文档接口2）：预测负荷真实曲线(dt f)，实际负荷平台返回空(dt a)，照实展示
-  {id:'5',label:'用户负荷预测',defs:[['a','实际负荷'],['f','预测负荷']]}
+  {id:'5',label:'用户负荷预测',defs:[['a','实际负荷'],['f','预测负荷']]},
+  // 省级气象预测（文档接口3）：与出清电价、用户负荷同页切换，数据来自真实天气快照
+  {id:'w',label:'省级气象预测',custom:'weather'}
 ];
+// 省级气象预测：功能对齐平台「省级气象与电价预测」（中长期逐日 + 短期逐时 48h、四要素切换），
+// 版面沿用出清电价预测：指标卡 → 时段/要素标签 → 曲线 → 数据表。
+function weatherPanel(multiDay){
+  const w=multiDay.weather||{},daily=Array.isArray(w.daily)?w.daily:[],hourly=Array.isArray(w.hourly)?w.hourly:[];
+  const meta=w.meta||{},province=w.province||multiDay.province||"";
+  if(!daily.length)return `<div class="pt-panel" data-pt="w"><p class="enterprise-real-notice">省级气象预测：平台快照当前未提供气象数据，不补造。</p></div>`;
+  const num=v=>{if(v===null||v===undefined||v==="")return null;const n=Number(v);return Number.isFinite(n)?n:null;};
+  const fmt=(v,d=1)=>{const n=num(v);if(n===null)return "—";return Math.abs(n)>=100?String(Math.round(n)):n.toFixed(d);};
+  const today=new Date(),iso=today.getFullYear()+"-"+String(today.getMonth()+1).padStart(2,"0")+"-"+String(today.getDate()).padStart(2,"0");
+  const anchor=daily.find(r=>r.d===iso)||daily[0];
+  const cards=metrics([
+    {label:"总辐照",value:anchor.sw,unit:"kWh/m²",hint:"shortwaveRadiationEnergyKwhM2"},
+    {label:"气温",value:anchor.temp,unit:"°C",hint:"temperatureMean"},
+    {label:"风速",value:anchor.wind,unit:"m/s",hint:"windSpeedMean"},
+    {label:"降水",value:anchor.rain,unit:"mm/24h",hint:"precipitationTotal24h"},
+    {label:"云量",value:Number.isFinite(Number(anchor.cloud))?Math.round(Number(anchor.cloud)):null,unit:"%",hint:"cloudCoverMean"},
+    {label:"日照",value:anchor.sun,unit:"h",hint:"sunshineHours"}
+  ]);
+  const ELS=[
+    {key:"sw",label:"总辐照",longUnit:"kWh/m²",shortUnit:"W/m²",color:"#0e9aa7"},
+    {key:"temp",label:"气温",longUnit:"°C",shortUnit:"°C",color:"#c46ca6"},
+    {key:"wind",label:"风速",longUnit:"m/s",shortUnit:"m/s",color:"#3f8fd0"},
+    {key:"rain",label:"降水",longUnit:"mm/24h",shortUnit:"mm/h",color:"#5aa878"}
+  ];
+  const days=[...new Set(hourly.map(r=>r.t.slice(0,5)))];
+  const DAY_COLORS=["#0e9aa7","#c46ca6","#3f8fd0"];
+  function chart(points,groups){
+    const vals=points.map(p=>num(p.v)).filter(v=>v!==null);
+    if(!vals.length)return "";
+    const W=600,H=190,pad={l:38,r:8,t:8,b:24};
+    let mn=Math.min(...vals),mx=Math.max(...vals);
+    if(mn===mx){mn-=1;mx+=1;}
+    const span=mx-mn,X=i=>pad.l+(W-pad.l-pad.r)*(points.length>1?i/(points.length-1):0.5),Y=v=>pad.t+(H-pad.t-pad.b)*(1-(v-mn)/span);
+    const grid=[0,.5,1].map(f=>{const v=mx-span*f,y=Y(v);return `<line x1="${pad.l}" y1="${y.toFixed(1)}" x2="${W-pad.r}" y2="${y.toFixed(1)}" stroke="#eee7f2" stroke-dasharray="3 5"/><text x="${pad.l-4}" y="${(y+3).toFixed(1)}" text-anchor="end" font-size="9" fill="#a293ac">${fmt(v)}</text>`;}).join("");
+    const lines=groups.map(g=>{
+      const seg=points.map((p,i)=>({i,v:num(p.v)})).filter(o=>o.i>=g.from&&o.i<=g.to&&o.v!==null);
+      if(!seg.length)return "";
+      const pl=seg.length>1?`<polyline points="${seg.map(o=>X(o.i).toFixed(1)+","+Y(o.v).toFixed(1)).join(" ")}" fill="none" stroke="${g.color}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>`:"";
+      const dots=seg.length<=12?seg.map(o=>`<circle cx="${X(o.i).toFixed(1)}" cy="${Y(o.v).toFixed(1)}" r="2" fill="#fff" stroke="${g.color}" stroke-width="1.3"/>`).join(""):"";
+      return pl+dots;
+    }).join("");
+    const n=points.length,marks=[0,Math.round((n-1)/4),Math.round((n-1)/2),Math.round((n-1)*3/4),n-1].filter((v,i,a)=>a.indexOf(v)===i);
+    const xAxis=marks.map(i=>`<text x="${X(i).toFixed(1)}" y="${H-6}" text-anchor="${i===0?"start":i===n-1?"end":"middle"}" font-size="9" fill="#887d94">${esc(points[i].label)}</text>`).join("");
+    return `<svg class="enterprise-line-chart" viewBox="0 0 650 210" role="img" aria-label="省级气象预测走势"><g transform="translate(10,4)">${grid}${lines}${xAxis}</g></svg>`;
+  }
+  const longLegend=el=>`<span class="pt-lg" style="color:${el.color}"><i style="border-color:${el.color};color:${el.color}"></i>${esc(el.label)}（${esc(el.longUnit)}）</span>`;
+  const shortLegend=days.map((d,k)=>`<span class="pt-lg" style="color:${DAY_COLORS[k%3]}"><i style="border-color:${DAY_COLORS[k%3]};color:${DAY_COLORS[k%3]}"></i>${esc(d)}</span>`).join("");
+  const shortGroups=days.map((d,k)=>{const idx=hourly.map((r,i)=>r.t.slice(0,5)===d?i:-1).filter(i=>i>=0);return {label:d,color:DAY_COLORS[k%3],from:idx[0],to:idx[idx.length-1]};});
+  const panels=ELS.map(el=>{
+    const lp=daily.map(r=>({v:r[el.key],label:r.d.slice(5)}));
+    const lg=chart(lp,[{color:el.color,from:0,to:daily.length-1}]);
+    const sp=hourly.map(r=>({v:r[el.key],label:r.t.slice(6)}));
+    const sg=chart(sp,shortGroups);
+    const shortNote=sg?`<p class="ug-note">短期为逐时 48h，按日分色；降水逐时平台返回空时照实显示 —。</p>`:`<p class="ug-note">短期逐时${esc(el.label)}：平台 weatherByCode 返回空，不补造；可切「中长期」看逐日数据。</p>`;
+    return `<div class="wx-panel" data-p="long" data-e="${el.key}"><div class="pt-ylab">${esc(el.label)}（${esc(el.longUnit)}） · 逐日</div><div class="pt-legend">${longLegend(el)}</div>${lg||`<p class="ug-note">该口径平台无数据，不补造。</p>`}<p class="ug-note">中长期为逐日预测，单位 ${esc(el.longUnit)}；精确数值见下表。</p></div>`
+      +`<div class="wx-panel" data-p="short" data-e="${el.key}"><div class="pt-ylab">${esc(el.label)}（${esc(el.shortUnit)}） · 逐时 48h</div><div class="pt-legend">${sg?shortLegend:""}</div>${sg||""}${shortNote}</div>`;
+  }).join("");
+  const unitLong="单位：总辐照 kWh/m² · 气温 °C · 风速 m/s · 降水 mm/24h";
+  const unitShort="单位：总辐照 W/m² · 气温 °C · 风速 m/s · 降水 mm/h";
+  const longTable=`<p class="wx-units">${unitLong} · 共 ${daily.length} 天</p><div class="pt-table-scroll"><table><thead><tr><th>日期</th><th>总辐照</th><th>气温</th><th>风速</th><th>降水</th></tr></thead><tbody>${daily.map(r=>`<tr><th>${esc(r.d)}</th><td>${fmt(r.sw)}</td><td>${fmt(r.temp)}</td><td>${fmt(r.wind)}</td><td>${fmt(r.rain)}</td></tr>`).join("")}</tbody></table></div>`;
+  const shortTable=`<p class="wx-units">${unitShort} · 共 ${hourly.length} 小时</p><div class="pt-table-scroll"><table><thead><tr><th>时间</th><th>总辐照</th><th>气温</th><th>风速</th><th>降水</th></tr></thead><tbody>${hourly.map(r=>`<tr><th>${esc(r.t)}</th><td>${fmt(r.sw)}</td><td>${fmt(r.temp)}</td><td>${fmt(r.wind)}</td><td>${fmt(r.rain)}</td></tr>`).join("")}</tbody></table></div>`;
+  const range=daily.length?`${daily[0].d} 至 ${daily[daily.length-1].d} · ${daily.length} 天`:"";
+  return `<div class="pt-panel" data-pt="w"><div class="enterprise-subsection-title"><h3>省级气象预测 <span class="wx-model">${esc(meta.model||"ECMWF EC46")}</span></h3><span>${esc(province)} · ${esc(range)}</span></div>`
+    +`<p class="wx-sub">与平台「省级气象与电价预测」同源：中长期逐日 + 短期逐时 48h，四要素（总辐照 / 气温 / 风速 / 降水）切换；基准日 ${esc(anchor.d||"")}。</p>`
+    +cards
+    +`<div class="wx-controls">`
+    +`<input type="radio" name="wx-period" id="wx-p-long" checked><input type="radio" name="wx-period" id="wx-p-short">`
+    +`<input type="radio" name="wx-el" id="wx-e-sw" checked><input type="radio" name="wx-el" id="wx-e-temp"><input type="radio" name="wx-el" id="wx-e-wind"><input type="radio" name="wx-el" id="wx-e-rain">`
+    +`<div class="wx-tabs wx-period"><label for="wx-p-long">中长期气象预测</label><label for="wx-p-short">短期气象预测</label></div>`
+    +`<div class="wx-tabs wx-els"><label for="wx-e-sw">总辐照</label><label for="wx-e-temp">气温</label><label for="wx-e-wind">风速</label><label for="wx-e-rain">降水</label></div>`
+    +panels
+    +`<div class="wx-table" data-p="long">${longTable}</div><div class="wx-table" data-p="short">${shortTable}</div>`
+    +`</div></div>`;
+}
 function platformPriceChart(multiDay){
   const meta=multiDay.meta||{},dates=multiDay.dates||[],views=PT_VIEWS;
   const inputs=views.map((v,i)=>`<input type="radio" name="pt-type" id="pt-v${v.id}" ${i===0?'checked':''}>`).join('');
   const tabLabels=views.map(v=>`<label for="pt-v${v.id}" class="pt-tab">${esc(v.label)}</label>`).join('');
   const panels=views.map(v=>{
+    if(v.custom==='weather')return weatherPanel(multiDay);
     const defs=v.defs.map(([dt,short],index)=>{
       const m=meta[dt]||{},days=((multiDay.byType||{})[dt]||[]).filter(d=>Array.isArray(d.rows)&&d.rows.length);
       return {dt,short,index,label:m.label||short,unit:m.unit||'',days};
@@ -150,24 +227,24 @@ function platformPriceChart(multiDay){
       +empty
       +`<div class="pt-table-scroll"><table><thead>${head}</thead><tbody>${body}</tbody></table></div></div>`;
   }).join('');
-  const clipNote=multiDay.clipped?`<p class="chart-note">图上显示最近 ${dates.length} 天（共 ${multiDay.totalAvailable||dates.length} 天有数据）；完整数据可按日期查询。</p>`:'';
-  return `<section class="enterprise-subsection pt-section"><div class="enterprise-subsection-title"><h3>电价曲线（预测/实际）</h3><span>${esc(multiDay.province||'')} · ${dates.length} 日 · 真实数据</span></div>`
-    +`<p class="chart-note">电价视图把实际与预测叠在同一张图（实线=实际，虚线=预测，按日期分色）；负荷与新能源出力单独查看，精确值见下表。</p>`
+  const clipNote=multiDay.clipped?`<p class="chart-note pt-price-only">图上显示最近 ${dates.length} 天（共 ${multiDay.totalAvailable||dates.length} 天有数据）；完整数据可按日期查询。</p>`:'';
+  return `<section class="enterprise-subsection pt-section"><div class="enterprise-subsection-title pt-price-only"><h3>电价曲线（预测/实际）</h3><span>${esc(multiDay.province||'')} · ${dates.length} 日 · 真实数据</span></div>`
+    +`<p class="chart-note pt-price-only">电价视图把实际与预测叠在同一张图（实线=实际，虚线=预测，按日期分色）；负荷与新能源出力单独查看，精确值见下表。</p>`
     +clipNote
     +inputs+`<div class="pt-tabs">${tabLabels}</div>${panels}</section>`;
 }
 function prices(data){
   const byType=data.seriesByType,meta=data.dataTypeMeta||{},multiDay=data.multiDay;
-  const sourceDates=`<p class="data-source-dates">${data.forecastDate?'数据日期：'+esc(data.forecastDate):''}${data.historyDate?' · 对照日期：'+esc(data.historyDate):''}${data.province?' · 省份：'+esc(data.province):''}</p>`;
+  const sourceDates=`<p class="data-source-dates pt-price-only">${data.forecastDate?'数据日期：'+esc(data.forecastDate):''}${data.historyDate?' · 对照日期：'+esc(data.historyDate):''}${data.province?' · 省份：'+esc(data.province):''}</p>`;
   // 平台式电价曲线：单类型 × 多日叠加，类型标签切换，数据表行=日期。
   if(multiDay&&Array.isArray(multiDay.dates)&&multiDay.dates.length){
-    return metrics(data.metrics)+platformPriceChart(multiDay)+sourceDates;
+    return `<div class="pt-module"><div class="pt-price-only">${metrics(data.metrics)}</div>${platformPriceChart(multiDay)}${sourceDates}</div>`;
   }
   if(byType&&typeof byType==='object'&&Object.values(byType).some(rows=>Array.isArray(rows)&&rows.length)){
-    return metrics(data.metrics)+platformPriceChart({province:data.province,meta,dates:[data.forecastDate||'当日'],byType:Object.fromEntries(Object.entries(byType).map(([dt,rows])=>[dt,[{date:data.forecastDate||'当日',rows}]]))})+sourceDates;
+    return `<div class="pt-module"><div class="pt-price-only">${metrics(data.metrics)}</div>${platformPriceChart({province:data.province,meta,dates:[data.forecastDate||'当日'],byType:Object.fromEntries(Object.entries(byType).map(([dt,rows])=>[dt,[{date:data.forecastDate||'当日',rows}]]))})}${sourceDates}</div>`;
   }
   // 演示 fixture 无 6 类数据时，保留原「实际日前电价曲线」。
-  return metrics(data.metrics)+chart(data.series,[{key:'predicted',label:'实际日前电价',color:'#9460b0'},{key:'actual',label:'前一日价格',color:'#9db3d3'}],data.unit||'元/MWh','实际日前电价曲线')+sourceDates+hourlyTable(data.series,[{key:'hour',label:'时刻'},{key:'predicted',label:'日前电价'},{key:'actual',label:'前一日'}]);
+  return `<div class="pt-module"><div class="pt-price-only">`+metrics(data.metrics)+`</div>`+chart(data.series,[{key:'predicted',label:'实际日前电价',color:'#9460b0'},{key:'actual',label:'前一日价格',color:'#9db3d3'}],data.unit||'元/MWh','实际日前电价曲线')+sourceDates+hourlyTable(data.series,[{key:'hour',label:'时刻'},{key:'predicted',label:'日前电价'},{key:'actual',label:'前一日'}])+`</div>`;
 }
 function knowledge(data,mode){
   const documents=Array.isArray(data.documents)?data.documents:[];
