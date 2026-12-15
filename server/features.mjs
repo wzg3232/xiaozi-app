@@ -70,7 +70,7 @@ export function createFeatures(c){
 
   function normText(value){return String(value??'').normalize('NFKC').toLowerCase();}
   function chars(value){return Array.from(normText(value));}
-  function bigramsOf(list){const out=new Set();for(let i=0;i+1<list.length;i++)out.add(list[i]+list[i+1]);return [...out];}
+  function fuzzyLimit(len){return len>=6?2:len>=3?1:0;}
   function editWithin(needle,body,limit){
     const m=needle.length,n=body.length;if(!m||!n)return false;
     let prev=new Array(n+1).fill(0),cur=new Array(n+1);
@@ -87,16 +87,30 @@ export function createFeatures(c){
     let best=limit+1;for(let j=0;j<=n;j++)if(prev[j]<best)best=prev[j];
     return best<=limit;
   }
-  function fuzzyTermMatch(term,body){
-    const needle=chars(term),bodyChars=chars(body);
-    if(needle.length<3||needle.length>20)return false;
-    const limit=needle.length>=6?2:1;
+  function fuzzyContiguous(needle,bodyChars){
+    const limit=fuzzyLimit(needle.length);if(!limit)return false;
     if(editWithin(needle,bodyChars,limit))return true;
     for(let i=0;i+1<needle.length;i++){
       const variant=needle.slice();[variant[i],variant[i+1]]=[variant[i+1],variant[i]];
       if(editWithin(variant,bodyChars,limit))return true;
     }
     return false;
+  }
+  function subseqWithin(needle,bodyChars,maxGap){
+    const need=needle.length;if(need<2)return false;
+    for(let start=0;start<bodyChars.length;start++){
+      if(bodyChars[start]!==needle[0])continue;
+      let k=1,j=start+1;
+      while(k<need&&j<bodyChars.length){if(bodyChars[j]===needle[k])k++;j++;}
+      if(k===need)return true;
+    }
+    return false;
+  }
+  function termTier(term,hay,hayChars,needleChars){
+    if(hay.includes(normText(term)))return 3;
+    if(fuzzyContiguous(needleChars,hayChars))return 2;
+    if(subseqWithin(needleChars,hayChars))return 1;
+    return 0;
   }
   async function handle(req,res,url,user,token){
     const route=url.pathname,method=req.method;const input=async()=>{const value=await body(req);user=requireSession(token);return value;};
@@ -109,7 +123,7 @@ export function createFeatures(c){
     const revoke=route.match(/^\/api\/sessions\/([^/]+)\/revoke$/);if(revoke&&method==='POST'){await input();user=requireSession(token);const session=db.prepare('SELECT * FROM sessions WHERE id=? AND user_id=?').get(revoke[1],user.id);if(!session)throw fail(404,'没有找到这个登录设备');db.prepare('DELETE FROM sessions WHERE id=? AND user_id=?').run(session.id,user.id);c.closeSession(session.token_hash);json(res,200,{ok:true});return true;}
     if(route==='/api/calls/current'&&method==='GET'){json(res,200,{call:c.calls().current(user.id)});return true;}
 
-    if(route==='/api/messages/search'&&method==='GET'){const raw=string(url.searchParams.get('q')).replace(/[\u0000-\u001f\u007f]+/g,' ').trim();const terms=raw.split(/\s+/).filter(Boolean).slice(0,5);if(!terms.length||raw.length>100)throw fail(400,'请输入 1–100 个字的搜索内容');rateLimit(req,'message-search',60,60000,user.id);const conds=[],candParams=[];for(const term of terms){const list=chars(term);if(list.length>=3){const grams=bigramsOf(list);conds.push('('+grams.map(()=>'instr(lower(x.body),lower(?))>0').join(' OR ')+')');candParams.push(...grams);}else{conds.push('instr(lower(x.body),lower(?))>0');candParams.push(term);}}const rows=db.prepare(`SELECT x.* FROM messages x JOIN members mem ON mem.conversation_id=x.conversation_id AND mem.user_id=? WHERE x.seq>=mem.history_from_seq AND ${conds.join(' AND ')} AND NOT EXISTS(SELECT 1 FROM hidden_messages h WHERE h.user_id=? AND h.message_id=x.id) ORDER BY x.created_at DESC LIMIT 200`).all(user.id,...candParams,user.id);const scored=[];for(const row of rows){const hay=normText(row.body);let exact=0,matched=0;for(const term of terms){if(hay.includes(normText(term))){exact++;matched++;}else if(fuzzyTermMatch(term,row.body)){matched++;}}if(matched===terms.length)scored.push({row,exact});}scored.sort((a,b)=>b.exact-a.exact||(a.row.created_at<b.row.created_at?1:a.row.created_at>b.row.created_at?-1:0));json(res,200,{messages:scored.slice(0,50).map(({row,exact})=>({...messageView(row,user.id),conversationId:row.conversation_id,matchType:exact===terms.length?'exact':'fuzzy'})),terms});return true;}
+    if(route==='/api/messages/search'&&method==='GET'){const raw=string(url.searchParams.get('q')).replace(/[\u0000-\u001f\u007f]+/g,' ').trim();const terms=raw.split(/\s+/).filter(Boolean).slice(0,5);if(!terms.length||raw.length>100)throw fail(400,'请输入 1–100 个字的搜索内容');rateLimit(req,'message-search',60,60000,user.id);const conds=[],candParams=[];for(const term of terms){const list=chars(term);if(list.length>20){conds.push('instr(lower(x.body),lower(?))>0');candParams.push(term);continue;}const limit=fuzzyLimit(list.length);const need=Math.max(1,list.length-limit);const parts=list.map(()=>'(instr(lower(x.body),lower(?))>0)');conds.push('(('+parts.join(' + ')+') >= ?)');candParams.push(...list);candParams.push(need);}const rows=db.prepare(`SELECT x.* FROM messages x JOIN members mem ON mem.conversation_id=x.conversation_id AND mem.user_id=? WHERE x.seq>=mem.history_from_seq AND ${conds.join(' AND ')} AND NOT EXISTS(SELECT 1 FROM hidden_messages h WHERE h.user_id=? AND h.message_id=x.id) ORDER BY x.created_at DESC LIMIT 300`).all(user.id,...candParams,user.id);const scored=[];for(const row of rows){const hay=normText(row.body),hayChars=Array.from(hay);let exact=0,tierSum=0,ok=true;for(const term of terms){const tier=termTier(term,hay,hayChars,chars(term));if(!tier){ok=false;break;}if(tier===3)exact++;tierSum+=tier;}if(!ok)continue;scored.push({row,exact,tierSum});}scored.sort((a,b)=>b.tierSum-a.tierSum||b.exact-a.exact||(a.row.created_at<b.row.created_at?1:a.row.created_at>b.row.created_at?-1:0));json(res,200,{messages:scored.slice(0,50).map(({row,exact,tierSum})=>({...messageView(row,user.id),conversationId:row.conversation_id,matchType:exact===terms.length?'exact':tierSum>=terms.length*2?'fuzzy':'loose'})),terms});return true;}
     const conv=route.match(/^\/api\/conversations\/([^/]+)\/(settings|clear|search)$/);
     if(conv){const [,id,op]=conv;let member=membership(id,user.id);if(!member)throw fail(403,'你无法访问这个会话');if(op==='search'&&method==='GET'){const q=string(url.searchParams.get('q')).replace(/[\u0000-\u001f\u007f]+/g,' ').trim();if(!q||q.length>100)throw fail(400,'请输入 1–100 个字的搜索内容');rateLimit(req,'history-search',60,60000,user.id);const rows=db.prepare('SELECT x.* FROM messages x WHERE x.conversation_id=? AND x.seq>=? AND instr(lower(x.body),lower(?))>0 AND NOT EXISTS(SELECT 1 FROM hidden_messages h WHERE h.user_id=? AND h.message_id=x.id) ORDER BY x.seq DESC LIMIT 50').all(id,member.history_from_seq,q,user.id);json(res,200,{messages:rows.reverse().map(r=>messageView(r,user.id))});return true;}if(method==='POST'){const data=await input();user=requireSession(token);member=membership(id,user.id);if(!member)throw fail(403,'你无法访问这个会话');if(op==='settings'){for(const key of ['pinned','muted','markedUnread'])if(data[key]!==undefined&&typeof data[key]!=='boolean')throw fail(400,'会话设置格式不正确');db.prepare('UPDATE members SET pinned=?,muted=?,marked_unread=? WHERE conversation_id=? AND user_id=?').run(Number(data.pinned??!!member.pinned),Number(data.muted??!!member.muted),Number(data.markedUnread??!!member.marked_unread),id,user.id);}else if(op==='clear'){const boundary=db.prepare('SELECT coalesce(max(seq),0)+1 AS seq FROM messages').get().seq;db.prepare('UPDATE members SET history_from_seq=?,read_seq=max(read_seq,?),marked_unread=0 WHERE conversation_id=? AND user_id=?').run(boundary,boundary-1,id,user.id);}sendTo(user.id,{type:'conversation',conversation:conversationView(id,user.id)});json(res,200,{conversation:conversationView(id,user.id)});return true;}}
 
