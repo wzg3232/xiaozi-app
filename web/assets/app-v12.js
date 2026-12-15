@@ -137,14 +137,15 @@ function renderSidebar(){
   if(['xiaozi','manage'].includes(state.tab)){renderEnterprise(state.tab);updateBadges();return;}
   disposeEnterprise();
   const title={chats:'消息',contacts:'联系人',discover:'发现',me:'我的小紫在'}[state.tab],searchable=['chats','contacts'].includes(state.tab);
-  document.querySelector('#sidebar-top').innerHTML=`<div class="sidebar-top"><div class="section-title"><h1>${title}</h1><div class="sidebar-actions">${state.tab==='chats'?`<button type="button" class="icon-button reminder-entry" data-action="reminder-settings" aria-label="消息提醒">${icon('bell')}</button>`:''}<button type="button" class="icon-button" data-action="${state.tab==='me'?'edit-profile':'new-menu'}" aria-label="${state.tab==='me'?'编辑个人资料':'添加好友或发起群聊'}">${icon(state.tab==='me'?'edit':'plus')}</button></div></div><p class="subtitle">${{chats:'小紫在，好友就在',contacts:'和朋友一起，分享此刻',discover:'把生活分享给熟悉的人',me:'很高兴，在这里遇见你'}[state.tab]}</p>${searchable?`<label class="search-box">${icon('search')}<input id="search-input" type="search" aria-label="${state.tab==='contacts'?'搜索好友':'搜索会话'}" placeholder="${state.tab==='contacts'?'搜索好友、账号或备注':'搜索会话或消息摘要'}" value="${esc(state.query)}"></label>`:''}</div>`;
-  document.querySelector('#search-input')?.addEventListener('input',e=>{state.query=e.target.value;renderList();});renderList();updateBadges();
+  document.querySelector('#sidebar-top').innerHTML=`<div class="sidebar-top"><div class="section-title"><h1>${title}</h1><div class="sidebar-actions">${state.tab==='chats'?`<button type="button" class="icon-button reminder-entry" data-action="reminder-settings" aria-label="消息提醒">${icon('bell')}</button>`:''}<button type="button" class="icon-button" data-action="${state.tab==='me'?'edit-profile':'new-menu'}" aria-label="${state.tab==='me'?'编辑个人资料':'添加好友或发起群聊'}">${icon(state.tab==='me'?'edit':'plus')}</button></div></div><p class="subtitle">${{chats:'小紫在，好友就在',contacts:'和朋友一起，分享此刻',discover:'把生活分享给熟悉的人',me:'很高兴，在这里遇见你'}[state.tab]}</p>${searchable?`<label class="search-box">${icon('search')}<input id="search-input" type="search" maxlength="100" aria-label="${state.tab==='contacts'?'搜索好友':'搜索会话'}" placeholder="${state.tab==='contacts'?'搜索好友、账号或备注':'搜索会话或消息'}" value="${esc(state.query)}"></label>`:''}</div>`;
+  document.querySelector('#search-input')?.addEventListener('input',e=>{state.query=e.target.value;scheduleMessageSearch();renderList();});renderList();updateBadges();
+function scheduleMessageSearch(){clearTimeout(searchTimer);const q=state.query.trim();if(state.tab!=='chats'||!q){searchResults=[];return;}const seq=++searchSeq;searchTimer=setTimeout(async()=>{try{const result=await api('/api/messages/search?q='+encodeURIComponent(q));if(seq!==searchSeq)return;searchResults=Array.isArray(result.messages)?result.messages:[];searchMessages.clear();for(const m of searchResults)searchMessages.set(m.id,m);renderList();}catch(error){if(seq!==searchSeq)return;searchResults=[];renderList();}},250);}
 }
 function renderList(){
   const feed=document.querySelector('#sidebar-feed');if(!feed||!state.user)return;const needle=state.query.toLowerCase().trim();
   if(state.tab==='chats'){
-    const rows=state.conversations.filter(c=>(chatTitle(c)+' '+(c.partner?.username||'')+' '+(c.lastMessage?.body||'')).toLowerCase().includes(needle)).sort((a,b)=>Number(!!b.pinned)-Number(!!a.pinned));
-    feed.innerHTML=`<div class="list-label">最近会话</div>${rows.map(c=>`<div class="conversation-row ${c.pinned?'pinned-row':''}"><button type="button" class="conversation ${state.activeId===c.id?'active':''}" data-action="open-chat" data-id="${esc(c.id)}" aria-label="与${esc(chatTitle(c))}聊天">${chatAvatar(c)}<span class="conversation-body"><span class="conversation-line"><span class="conversation-name">${esc(chatTitle(c))}${isGroup(c)?'<small class="group-tag">群聊</small>':''}${c.pinned?'<small class="quiet-icon">置顶</small>':''}</span><span class="conversation-time">${time(c.lastMessage?.createdAt)}</span></span><span class="conversation-line"><span class="conversation-preview">${c.muted?'[免打扰] ':''}${c.lastMessage?.senderId===state.user.id?'我：':''}${esc(c.lastMessage?.body||'打个招呼，开始聊天吧')}</span>${c.unread||c.markedUnread?`<span class="unread ${c.muted?'muted-unread':''}">${c.unread?(c.unread>99?'99+':c.unread):'•'}</span>`:''}</span></span></button><button class="icon-button row-more" data-action="chat-settings" data-id="${esc(c.id)}" aria-label="${esc(chatTitle(c))}的会话设置">${icon('more')}</button></div>`).join('')||'<div class="empty-list"><b>对话从这里开始</b>添加一位好友，或发起一个群聊。</div>'}`;
+    const rows=state.conversations.filter(c=>(chatTitle(c)+' '+(c.partner?.username||'')).toLowerCase().includes(needle)).sort((a,b)=>Number(!!b.pinned)-Number(!!a.pinned));
+    feed.innerHTML=`${rows.length?'<div class="list-label">最近会话</div>':''}${rows.map(c=>`<div class="conversation-row ${c.pinned?'pinned-row':''}"><button type="button" class="conversation ${state.activeId===c.id?'active':''}" data-action="open-chat" data-id="${esc(c.id)}" aria-label="与${esc(chatTitle(c))}聊天">${chatAvatar(c)}<span class="conversation-body"><span class="conversation-line"><span class="conversation-name">${esc(chatTitle(c))}${isGroup(c)?'<small class="group-tag">群聊</small>':''}${c.pinned?'<small class="quiet-icon">置顶</small>':''}</span><span class="conversation-time">${time(c.lastMessage?.createdAt)}</span></span><span class="conversation-line"><span class="conversation-preview">${c.muted?'[免打扰] ':''}${c.lastMessage?.senderId===state.user.id?'我：':''}${esc(c.lastMessage?.body||'打个招呼，开始聊天吧')}</span>${c.unread||c.markedUnread?`<span class="unread ${c.muted?'muted-unread':''}">${c.unread?(c.unread>99?'99+':c.unread):'•'}</span>`:''}</span></span></button><button class="icon-button row-more" data-action="chat-settings" data-id="${esc(c.id)}" aria-label="${esc(chatTitle(c))}的会话设置">${icon('more')}</button></div>`).join('')}${searchHitHtml(needle,rows.length)}`;
   }else if(state.tab==='contacts'){
     const contacts=state.contacts.filter(u=>!u.blocked&&(displayContact(u)+' '+u.displayName+' '+u.username).toLowerCase().includes(needle)).sort((a,b)=>Number(!!b.starred)-Number(!!a.starred)||displayContact(a).localeCompare(displayContact(b),'zh-CN'));
     feed.innerHTML=`<div class="contact-shortcuts"><button data-action="friend-requests">${icon('bell')}新的朋友 <b class="friend-badge" ${state.requests.incoming.length?'':'hidden'}>${state.requests.incoming.length||''}</b>${icon('arrow')}</button><button data-action="add-friend">${icon('plus')}添加好友${icon('arrow')}</button><button data-action="create-group">${icon('users')}发起群聊${icon('arrow')}</button><button data-action="blocked-list">${icon('shield')}黑名单${icon('arrow')}</button></div><div class="list-label">${contacts.length} 位好友</div>${contacts.map(u=>`<button class="conversation" data-action="contact-details" data-id="${esc(u.id)}" aria-label="查看${esc(displayContact(u))}的资料">${avatar(u)}<span class="conversation-body"><span class="conversation-name">${esc(displayContact(u))}${u.starred?'<small class="star-mark">★</small>':''}</span><span class="conversation-preview">@${esc(u.username)}</span></span>${icon('arrow')}</button>`).join('')||'<div class="empty-list"><b>把朋友加进来</b>通过账号或手机号添加好友，对方接受后会显示在这里。</div>'}`;
@@ -154,6 +155,37 @@ function renderList(){
     const u=state.user;feed.innerHTML=`<div class="profile"><button class="profile-header profile-edit-trigger" data-action="edit-profile" aria-label="编辑个人资料">${avatar(u,'big')}<h2>${esc(u.displayName)}</h2><p>@${esc(u.username)}</p><p class="profile-about">${esc(u.about||'写一句话，介绍此刻的自己。')}</p></button><div class="profile-line"><span>连接状态</span><strong class="pill connection-status ${state.connected?'connected':'connecting'}">${state.connected?'实时连接中':'正在重连'}</strong></div><div class="profile-line"><span>手机号</span><strong>${esc(u.phone||'尚未设置')}</strong></div><p class="field-note">手机号用于密码登录，尚未进行短信验证。</p><div class="profile-menu"><button data-action="edit-profile">${icon('edit')}编辑个人资料${icon('arrow')}</button><button data-action="my-code">${icon('qr')}我的二维码${icon('arrow')}</button><button data-action="favorites">${icon('star')}我的收藏${icon('arrow')}</button><button data-action="devices">${icon('device')}登录设备${icon('arrow')}</button><button data-action="reminder-settings">${icon('bell')}消息提醒${icon('arrow')}</button><button data-action="permissions">${icon('shield')}权限与消息提醒${icon('arrow')}</button><button data-action="change-password">${icon('settings')}修改密码${icon('arrow')}</button></div><button class="text-button" data-action="connection">更换服务器</button><button class="text-button danger-text" data-action="logout">退出登录</button></div>`;
   }
   hydrateMedia(feed);updateBadges();
+}
+function searchTerms(q){return String(q||'').trim().split(/\s+/).filter(Boolean).slice(0,5).map(t=>t.toLowerCase()).sort((a,b)=>b.length-a.length);}
+function highlightText(text,needle){
+  const source=String(text||''),terms=Array.isArray(needle)?needle.map(t=>String(t).toLowerCase()).filter(Boolean):searchTerms(needle);
+  if(!terms.length)return esc(source);
+  const haystack=source.toLowerCase();
+  let out='',cursor=0;
+  for(;;){
+    let bestAt=-1,bestLen=0;
+    for(const term of terms){
+      const at=haystack.indexOf(term,cursor);
+      if(at<0)continue;
+      if(bestAt<0||at<bestAt||(at===bestAt&&term.length>bestLen)){bestAt=at;bestLen=term.length;}
+    }
+    if(bestAt<0){out+=esc(source.slice(cursor));break;}
+    out+=esc(source.slice(cursor,bestAt))+'<mark class="search-hit-mark">'+esc(source.slice(bestAt,bestAt+bestLen))+'</mark>';
+    cursor=bestAt+bestLen;
+  }
+  return out;
+}
+function searchHitHtml(needle,convCount){
+  if(!needle)return convCount?'':'<div class="empty-list"><b>对话从这里开始</b>添加一位好友，或发起一个群聊。</div>';
+  const hits=searchResults.length?searchResults:[];
+  if(hits.length){
+    return `<div class="list-label">匹配的消息（${hits.length}）</div>`+hits.map(m=>{
+      const conv=state.conversations.find(c=>c.id===m.conversationId),title=conv?chatTitle(conv):'会话';
+      return `<button type="button" class="conversation" data-action="search-result" data-id="${esc(m.id)}" data-conversation="${esc(m.conversationId)}" aria-label="跳转到匹配的消息"><span class="conversation-body"><span class="conversation-line"><span class="conversation-name">${esc(title)}</span><span class="conversation-time">${time(m.createdAt)}</span></span><span class="conversation-line"><span class="conversation-preview">${highlightText(messageSummary(m),needle)}</span></span></span></button>`;
+    }).join('');
+  }
+  if(!convCount)return '<div class="empty-list"><b>没有找到匹配内容</b>可以试试会话名称、对方账号，或消息里的关键词。</div>';
+  return '';
 }
 function renderEmpty(){chatViewport?.destroy();chatViewport=null;const pane=document.querySelector('#chat-pane');if(!pane)return;pane.className='chat-pane empty';pane.innerHTML=`<div class="empty-chat"><span class="brand-mark" aria-hidden="true"><img src="./assets/brand-flower.png" alt="" width="51" height="51"></span><h2>小紫在，好友就在</h2><p>发段文字、分享照片，或和大家一起聊。</p><button class="button secondary" data-action="add-friend">${icon('plus')} 添加一位朋友</button></div>`;}
 function renderChat(){
@@ -298,7 +330,7 @@ let dialogSubmitting=false,voiceSession=null,fileTarget=null,momentUpload=false,
 const nativeFeatureClose=featureDialog.close.bind(featureDialog);
 featureDialog.close=function(value){if(featureDialog.open){dialogEpoch++;dialogSubmitting=false;disposeVoice();featureDialog.dataset.section='';}nativeFeatureClose(value);};
 const sameDialog=stamp=>featureDialog.open&&stamp===dialogEpoch;
-const searchMessages=new Map();
+const searchMessages=new Map();let searchResults=[],searchTimer=null,searchSeq=0;
 function displayContact(user){if(!user)return '';return state.contacts.find(u=>u.id===user.id)?.remark||user.remark||user.displayName||user.username||'朋友';}
 function deviceLabel(){if(nativeTools.isNative)return 'Android 手机';if(window.Capacitor?.getPlatform?.()==='ios')return 'iPhone / iPad';const ua=navigator.userAgent||'';return /iPhone|iPad/i.test(ua)?'iPhone / iPad 浏览器':/Android/i.test(ua)?'安卓浏览器':/Windows/i.test(ua)?'Windows 浏览器':/Macintosh|Mac OS/i.test(ua)?'Mac 浏览器':'网页设备';}
 function saveComposerDraft(){const input=document.querySelector('#message-input');if(state.activeId&&input)state.drafts.set(state.activeId,{body:input.value,replyTo:state.replyTo});}
