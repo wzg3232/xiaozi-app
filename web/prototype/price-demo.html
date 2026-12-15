@@ -164,7 +164,7 @@ th{color:#806a8b;font-weight:600;background:#faf6fc;position:sticky;top:0}
 .pt-chart-hd .pt-ylab{font-size:8px;color:#9a8aa4;white-space:nowrap}
 .pt-toggle{border:1px solid #e2d6ec;background:#f4f5f7;color:#9a8aa4;border-radius:5px;padding:4px 10px;font-size:10px;font-family:inherit;cursor:pointer;white-space:nowrap;line-height:1.3}
 .pt-toggle.on{background:#f3e8fa;border-color:#b98fd0;color:#7b238c;font-weight:600}
-.pt-toggle-na{opacity:.38;cursor:not-allowed}
+.pt-toggle-na{opacity:.38;cursor:pointer}
 .pt-win{position:relative;display:inline-flex;align-items:center;gap:4px;font-size:8px;color:#9a8aa4}
 .pt-win-btn{display:inline-flex;align-items:center;gap:3px;border:1px solid #dcdfe6;background:#fff;color:#606266;border-radius:4px;padding:2px 5px;font-size:8px;font-family:inherit;line-height:1.3;cursor:pointer;outline:none;white-space:nowrap}
 .pt-win-btn:hover,.pt-win.open .pt-win-btn{border-color:#b98fd0}
@@ -378,7 +378,7 @@ body.embed .wx-fs-mask:not(.wx-fs-curve):not(.wx-fs-data) .wx-fs-body.wx-fs-land
 .pt-fullscreen .pt-win-menu button{font-size:11px;padding:6px 8px}
 .pt-fullscreen .pt-toggle{font-size:11px;padding:6px 8px;border-color:#b98fd0;color:#7b238c}
 .pt-fullscreen .pt-toggle.on{background:#f3e8fa;border-color:#b98fd0;color:#7b238c;font-weight:600}
-.pt-toggle-na{opacity:.38;cursor:not-allowed}
+.pt-toggle-na{opacity:.38;cursor:pointer}
 .pt-fullscreen .qchart-wrap{position:relative;width:100%;flex:1;min-height:0}
 .pt-fullscreen .chart,.pt-fullscreen .qchart-wrap .qoverlay{width:100%;height:100%;aspect-ratio:auto}
 .pt-fullscreen .pt-legend{flex-wrap:wrap;overflow:visible;gap:6px 18px;padding-bottom:2px}
@@ -1190,7 +1190,7 @@ function renderAggPlatform(host,prov,dates,curView,state){
   const hasData=shown.some(x=>x.rows.some(r=>r));
   const ylab=(view.unit==='元/MWh')?'日均价格 ¥/MWh':(isLoad?'日均负荷/'+view.unit:(view.label+'日均/'+view.unit));
   const kindSw=(singleSeries
-      ?'<button class="pt-toggle pt-toggle-na" type="button" disabled title="平台该接口只提供预测曲线，暂无实际数据">实际</button>'
+      ?'<button class="pt-toggle pt-toggle-na" type="button" data-sk="na" title="平台仅提供预测曲线，暂无实际数据">实际</button>'
       :'<button class="pt-toggle'+(state.show.actual?' on':'')+'" data-sk="actual">实际</button>')
      +'<button class="pt-toggle'+(state.show.forecast?' on':'')+'" data-sk="forecast">预测</button>';
   const viewBtns=isLoad?'':PT_VIEWS.map(v=>'<button class="pt-tab'+(v.key===curView?' on':'')+'" data-vk="'+v.key+'">'+v.label+'</button>').join('');
@@ -1199,7 +1199,7 @@ function renderAggPlatform(host,prov,dates,curView,state){
     +'</div></div>';
   const chartBlock='<div class="qchart-wrap" id="ptWrap"><svg class="chart qchart" id="ptChart" viewBox="0 0 340 150"></svg>'
     +'<svg class="qoverlay" id="ptOverlay" viewBox="0 0 340 150"></svg><div class="qtip" id="ptTip"></div></div>'
-    +(hasData?'':'<div class="pt-empty">'+(byCompany?'该公司暂无数据。':'所选日期暂无数据。')+'</div>');
+    +(hasData?'':'<div class="pt-empty">'+((isLoad&&view.lines.some(l=>!l.dash)&&view.lines.some(l=>l.dash)&&state.show.actual!==false&&state.show.forecast===false)?'平台暂未返回实际负荷数据。':(byCompany?'该公司暂无数据。':'所选日期暂无数据。'))+'</div>');
   const clipped='<div class="pt-clip">'+xCount+' 天 · 按日聚合（日均）· 需看时刻明细请把区间收到 7 天以内</div>';
   const dlBtn='<button class="pt-dl" id="ptDownload">↓ 下载</button>';
   const tblOpen=!!state.tableOpen;
@@ -1242,7 +1242,7 @@ function renderAggPlatform(host,prov,dates,curView,state){
 
   host.querySelectorAll('.pt-tabs-v').forEach(b=>{if(b.scrollWidth>b.clientWidth+2)b.classList.add('has-more')});
   host.querySelectorAll('.pt-tab').forEach(b=>b.onclick=()=>{state.view=b.dataset.vk;state.vis={};renderPlatform(host,prov,allDates,b.dataset.vk,state)});
-  host.querySelectorAll('.pt-toggle').forEach(b=>b.onclick=()=>{state.show[b.dataset.sk]=!state.show[b.dataset.sk];renderPlatform(host,prov,allDates,curView,state)});
+  host.querySelectorAll('.pt-toggle').forEach(b=>b.onclick=()=>{if(b.dataset.sk==='na'){toast('平台仅提供预测曲线，暂无实际数据');return}state.show[b.dataset.sk]=!state.show[b.dataset.sk];renderPlatform(host,prov,allDates,curView,state)});
   host.querySelectorAll('.pt-lg').forEach(el=>el.onclick=()=>{const k=el.dataset.key;state.vis[k]=state.vis[k]===false;renderPlatform(host,prov,allDates,curView,state)});
   const tblBtn=host.querySelector('#ptTableToggle');
   if(tblBtn)tblBtn.onclick=e=>{e.stopPropagation();state.tableOpen=!state.tableOpen;renderPlatform(host,prov,allDates,curView,state)};
@@ -1331,7 +1331,7 @@ function renderPlatform(host,prov,dates,curView,state){
       '<button type="button" role="option" data-n="'+w.n+'"'+(w.n===win?' class="on" aria-selected="true"':'')+'>'+w.label+'</button>').join('')+'</div></span>';
   // 实际/预测亮灭开关：亮=显示，灭=隐藏；全屏时与4个视图按钮同排，竖屏仍在头栏
   const kindSw=(singleSeries
-      ?'<button class="pt-toggle pt-toggle-na" type="button" disabled title="平台该接口只提供预测曲线，暂无实际数据">实际</button>'
+      ?'<button class="pt-toggle pt-toggle-na" type="button" data-sk="na" title="平台仅提供预测曲线，暂无实际数据">实际</button>'
       :'<button class="pt-toggle'+(state.show.actual?' on':'')+'" data-sk="actual">实际</button>')
      +'<button class="pt-toggle'+(state.show.forecast?' on':'')+'" data-sk="forecast">预测</button>';
   // 全屏：头栏右侧留占位给悬浮的「清屏/退出」工具条；竖屏：下载统一跟在粒度下拉右侧（与用户负荷页一致）
@@ -1343,12 +1343,12 @@ function renderPlatform(host,prov,dates,curView,state){
     :(isLoad?'':'<div class="pt-tabs pt-tabs-v">'+viewBtns+'</div>');
   // 清屏态（曲线/数据）：六个按钮竖排在右栏，实际/预测在最上面
   const vbtns=fsClearMode?'<div class="pt-fs-vbtns">'+kindSw+viewBtns+'</div>':'';
-  const emptyMsg=isLoad
-    ?(state.company?'该公司暂无数据。':'所选日期暂无数据。')
-    :'所选日期暂无数据。';
+  const onlyActual=isLoad&&view.lines.some(l=>!l.dash)&&view.lines.some(l=>l.dash)&&state.show.actual!==false&&state.show.forecast===false;
+  const emptyMsg=onlyActual?'平台暂未返回实际负荷数据。'
+    :(isLoad?(state.company?'该公司暂无数据。':'所选日期暂无数据。'):'所选日期暂无数据。');
   const chartBlock='<div class="qchart-wrap" id="ptWrap"><svg class="chart qchart" id="ptChart" viewBox="0 0 340 150"></svg>'
     +'<svg class="qoverlay" id="ptOverlay" viewBox="0 0 340 150"></svg><div class="qtip" id="ptTip"></div></div>'
-    +(dataSeries.length?'':'<div class="pt-empty">'+emptyMsg+'</div>');
+    +(drawn.some(x=>x.rows.length&&(singleSeries?state.show.forecast!==false:state.show[x.dash?'forecast':'actual']!==false))?'':'<div class="pt-empty">'+emptyMsg+'</div>');
   // 详细数据表：普通页可展开/收起；全屏页常显，原按钮位置改放三个大按钮
   const tblOpen=inFull?true:!!state.tableOpen;
   const tableToggle=inFull?''
@@ -1481,6 +1481,7 @@ function renderPlatform(host,prov,dates,curView,state){
   };
   // 实际/预测亮灭开关：翻转后重绘当前容器（全屏时为全屏容器）
   host.querySelectorAll('.pt-toggle').forEach(b=>{b.onclick=()=>{
+    if(b.dataset.sk==='na'){toast('平台仅提供预测曲线，暂无实际数据');return}
     const k=b.dataset.sk;state.show[k]=!state.show[k];
     renderPlatform(host,prov,dates,curView,state);
   }});
