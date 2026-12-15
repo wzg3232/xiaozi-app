@@ -177,7 +177,7 @@ th{color:#806a8b;font-weight:600;background:#faf6fc;position:sticky;top:0}
 .pt-win-menu button:hover{background:#f6f0fa}
 .pt-win-menu button.on{background:#f3e8fa;color:#7b238c;font-weight:600}
 .pt-chart-hd .pt-full{border:1px solid #e2d6ec;background:#fff;color:#7b238c;border-radius:6px;padding:4px 10px;font-size:10px;cursor:pointer;font-family:inherit;white-space:nowrap;flex:none}
-.pt-legend{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;justify-content:flex-start;margin:3px 0 4px;overflow:visible;padding-bottom:2px}
+.pt-legend{display:flex;flex-wrap:nowrap;align-items:flex-start;gap:6px 14px;justify-content:flex-start;margin:3px 0 2px;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;scrollbar-color:rgba(160,130,180,.18) transparent;padding-bottom:5px}
 .wx-legend{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px 14px;margin:0 0 6px;font-size:10px;color:#5f5468}
 .wx-legend .pt-lg{display:inline-flex;align-items:center;gap:5px;font-size:10px;white-space:nowrap}
 .wx-legend .pt-lg i{width:20px;height:0;border-top:2px solid;border-radius:2px;display:inline-block;position:relative;flex:none}
@@ -186,11 +186,12 @@ th{color:#806a8b;font-weight:600;background:#faf6fc;position:sticky;top:0}
 .pt-legend::-webkit-scrollbar-track{background:transparent}
 .pt-legend::-webkit-scrollbar-thumb{background:rgba(160,130,180,.18);border-radius:2px;margin:0 10px}
 .pt-legend::-webkit-scrollbar-thumb:hover{background:rgba(160,130,180,.32)}
-.pt-lg-group{display:inline-flex;flex-direction:row;align-items:center;gap:4px;flex:none;cursor:pointer;user-select:none;border-radius:4px}
+.pt-lg-group{display:flex;flex-direction:column;align-items:flex-start;gap:1px;flex:none;cursor:pointer;user-select:none;border-radius:4px;padding:2px 4px;margin:-2px -4px}
+.pt-lg-group.pt-lg-row{flex-direction:row;align-items:center;gap:4px;padding:0;margin:0}
 .pt-lg-group:hover .pt-lg-date{color:#7b238c}
-.pt-lg-date{font-size:10px;color:#8f7f99;font-weight:500;padding-left:1px}
+.pt-lg-date{font-size:10px;color:#9a8aa4;font-weight:600;padding-left:1px;line-height:1.3}
 .pt-lg-group.off .pt-lg-date{opacity:.35;text-decoration:line-through}
-.pt-legend .pt-lg{display:inline-flex;align-items:center;gap:4px;font-size:10px;color:#5f5468;cursor:inherit;white-space:nowrap}
+.pt-legend .pt-lg{display:inline-flex;align-items:center;gap:4px;font-size:10px;color:#5f5468;cursor:inherit;white-space:nowrap;line-height:1.45}
 .pt-legend .pt-lg.off{opacity:.35;text-decoration:line-through}
 .pt-legend .pt-lg i{width:13px;height:0;border-top:2px solid;border-radius:2px;display:inline-block;position:relative;flex:none}
 .pt-legend .pt-lg i::after{content:'';position:absolute;left:3.5px;top:-3px;width:6px;height:6px;border:1.5px solid currentColor;border-radius:50%;background:#fff}
@@ -381,7 +382,7 @@ body.embed .wx-fs-mask:not(.wx-fs-curve):not(.wx-fs-data) .wx-fs-body.wx-fs-land
 .pt-toggle-na{opacity:.38;cursor:pointer}
 .pt-fullscreen .qchart-wrap{position:relative;width:100%;flex:1;min-height:0}
 .pt-fullscreen .chart,.pt-fullscreen .qchart-wrap .qoverlay{width:100%;height:100%;aspect-ratio:auto}
-.pt-fullscreen .pt-legend{flex-wrap:wrap;overflow:visible;gap:6px 18px;padding-bottom:2px}
+.pt-fullscreen .pt-legend{flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;gap:6px 22px;padding-bottom:6px}
 .pt-fullscreen .pt-lg-date{font-size:11px}
 .pt-fullscreen .pt-legend .pt-lg{font-size:10px;gap:5px}
 .pt-fullscreen .pt-legend .pt-lg i{width:22px}
@@ -1207,7 +1208,7 @@ function renderAggPlatform(host,prov,dates,curView,state){
       :'<button class="pt-toggle'+(state.show.actual?' on':'')+'" data-sk="actual">实际</button>')
      +'<button class="pt-toggle'+(state.show.forecast?' on':'')+'" data-sk="forecast">预测</button>';
   const viewBtns=isLoad?'':PT_VIEWS.map(v=>'<button class="pt-tab'+(v.key===curView?' on':'')+'" data-vk="'+v.key+'">'+v.label+'</button>').join('');
-  const legend='<div class="pt-legend"><div class="pt-lg-group"><span class="pt-lg-date">'+xCount+' 天日均</span>'
+  const legend='<div class="pt-legend"><div class="pt-lg-group pt-lg-row"><span class="pt-lg-date">'+xCount+' 天日均</span>'
     +series.map(x=>'<span class="pt-lg'+(visible(x)?'':' off')+'" data-key="'+x.key+'"><i class="'+(x.dash?'dash':'')+'" style="border-color:'+x.color+';color:'+x.color+'"></i>'+x.short+'日均</span>').join('')
     +'</div></div>';
   const chartBlock='<div class="qchart-wrap" id="ptWrap"><svg class="chart qchart" id="ptChart" viewBox="0 0 340 150"></svg>'
@@ -1323,14 +1324,13 @@ function renderPlatform(host,prov,dates,curView,state){
   const singleSeries=!view.lines.some(l=>!l.dash);  // 负荷/新能源出力平台只给一条预测曲线（无实际）：实际键置灰，曲线由「预测」开关控制
   const visible=x=>!state.dateOff[x.date] && state.vis[x.key]!==false && (singleSeries?state.show.forecast!==false:state.show[x.dash?'forecast':'actual']!==false);
 
-  // 图例按日期分组竖排：实际在上、预测紧贴在正下方，各组横向排列。只显示画在图上的日期。
-  // 图例对齐平台：单行横排，每项「线型图标 + 日期+名称」（如 12-14日实际 / 12-14日预测），点整组切换该日显隐
+  // 图例按日期分组竖排：日期在上，实际/预测紧贴在正下方，各组横向排列。只显示画在图上的日期。
   const legend='<div class="pt-legend">'+drawnDates.map(d=>{
       const items=daySeries.filter(x=>x.date===d).map(x=>
         '<span class="pt-lg'+(x.rows.length?(visible(x)?'':' off'):' off')+'" data-key="'+x.key+'">'
-        +'<i class="'+(x.dash?'dash':'')+'" style="border-color:'+x.color+';color:'+x.color+'"></i>'+d.slice(5)+' '+x.short+'</span>'
+        +'<i class="'+(x.dash?'dash':'')+'" style="border-color:'+x.color+';color:'+x.color+'"></i>'+x.short+'</span>'
       ).join('');
-      return '<div class="pt-lg-group'+(state.dateOff[d]?' off':'')+'" data-date="'+d+'">'+items+'</div>';
+      return '<div class="pt-lg-group'+(state.dateOff[d]?' off':'')+'" data-date="'+d+'"><span class="pt-lg-date" data-date="'+d+'">'+d.slice(5)+'日</span>'+items+'</div>';
     }).join('')+'</div>';
   const clipped='<div class="pt-clip">'+drawnDates.length+' 天 · '+win+' 点 · '+(1440/win)+' 分钟/点</div>';
   // 独立用户负荷版面不显示电价视图标签栏；下载按钮全屏时移到头栏窗口下拉框右侧，竖屏仍在标签栏。
