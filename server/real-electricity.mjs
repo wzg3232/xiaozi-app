@@ -12,7 +12,8 @@ const sources=Object.freeze({
   series:'real-price-series.json',
   load:'real-load-data.json',
   forecast:'real-forecast-bundle.json',
-  loadForecast:'real-load-forecast.json'
+  loadForecast:'real-load-forecast.json',
+  weather:'platform-weather.json'
 });
 const meta=Object.freeze({
   real:true,
@@ -53,7 +54,7 @@ function parseQuery(q,bundle){
 // 把精简曲线 [{t,v}] 转成前端图表约定的 [{hour,predicted/actual/value}]。
 const toRows=(pts,key)=>(Array.isArray(pts)?pts:[]).map(p=>({hour:p.t,[key]:p.v}));
 
-function shapeFromBundle(bundle,prov,date,loadBundle){
+function shapeFromBundle(bundle,prov,date,loadBundle,weatherSnap){
   const rec=bundle.data[prov+'_'+date];
   if(!rec)return null;
   const s=rec.series||{},m=rec.meta||{};
@@ -114,6 +115,23 @@ function shapeFromBundle(bundle,prov,date,loadBundle){
     multiDay.loadCompanies=loadBundle.companies&&loadBundle.companies[prov]||[];
     multiDay.loadNote=loadBundle.note;
   }
+  // 省级气象预测：与平台「省级气象与电价预测」同源——中长期逐日（province-weather.json）
+  // 与短期逐时 48h（weatherByCode），四要素总辐照/气温/风速/降水，字段为空照实留空。
+  const wx=weatherSnap&&weatherSnap.provinces&&weatherSnap.provinces[prov];
+  const wm=(weatherSnap&&weatherSnap.meta)||{};
+  multiDay.weather=wx?{
+    province:wx.name||m.province||bundle.provinces[prov],
+    provinceCode:prov,
+    meta:{
+      provider:wm.provider||'',model:wm.model||'',issuedAt:wm.issuedAt||'',refreshAsOf:wm.refreshAsOf||'',
+      startDate:wm.startDate||'',endDate:wm.endDate||'',source:wm.source||''
+    },
+    daily:wx.daily||[],
+    hourly:wx.hourly||[],
+    hourlyRange:(wx.hourly&&wx.hourly.length)?[wx.hourly[0].t,wx.hourly[wx.hourly.length-1].t]:[]
+  }:{
+    province:m.province||bundle.provinces[prov],provinceCode:prov,meta:{},daily:[],hourly:[],hourlyRange:[]
+  };
   const loadRows=toRows(s['5'],'predicted');
   const load={
     source:bundle.source,forecastDate:date,province:m.province||bundle.provinces[prov],
@@ -172,7 +190,7 @@ export function createRealElectricity({json,fail}){
         throw fail(404,`${bundle.provinces[keyProv]||keyProv} ${keyDate} 暂无真实数据，请用可查日期：${Object.keys(bundle.data).filter(k=>k.startsWith(keyProv+'_')).map(k=>k.slice(keyProv.length+1)).sort().slice(-7).join('、')}`);
       }
       const loadBundle=loadSnapshot('loadForecast');
-      const selected=shapeFromBundle(bundle,keyProv,keyDate,loadBundle);
+      const selected=shapeFromBundle(bundle,keyProv,keyDate,loadBundle,loadSnapshot('weather'));
       // 默认与显式查询统一走同一份「省份+日期」快照：指标、曲线、负荷、多日数据全部同源，
       // 既消除省份/日期错配，也避免默认 6 项、一查询就掉到 2 项的跳变。
       if(selected)shaped=selected;
