@@ -30,22 +30,18 @@
   'use strict';
 
   // ===== 数据源地址 =====
+  // 默认走同源相对路径：由 4200 dev server 代理到本机 4210 数据服务。
+  // 这样代码进仓库后任何人拉下来都能用，不依赖某台机器的 IP。
+  // 如需连接外部数据服务，可在 config.js 里配置 dataServer 覆盖。
   function resolveDataBase() {
     var cfg = window.ICHAT_CONFIG || {};
     if (cfg.dataServer) return String(cfg.dataServer).replace(/\/$/, '') + '/NewEnergyData';
-    var isNative = !!(window.iChatNative && window.iChatNative.postMessage);
-    var host = window.location.hostname;
-    var proto = window.location.protocol === 'https:' ? 'https:' : 'http:';
-    if (isNative && (!host || host === 'localhost' || host === '127.0.0.1')) {
-      return 'http://10.206.1.230:4210/NewEnergyData';
-    }
-    if (!host || host === 'localhost') host = '127.0.0.1';
-    return proto + '//' + host + ':4210/NewEnergyData';
+    return '/NewEnergyData';
   }
   function resolveAlarmBase() {
     var cfg = window.ICHAT_CONFIG || {};
     if (cfg.dataServer) return String(cfg.dataServer).replace(/\/$/, '') + '/NewEnergyAlarms';
-    return resolveDataBase().replace(/\/NewEnergyData$/, '/NewEnergyAlarms');
+    return '/NewEnergyAlarms';
   }
 
   var REFRESH_MS = 5 * 60 * 1000; // 保留常量（不再用于定时器）
