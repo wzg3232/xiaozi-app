@@ -721,26 +721,52 @@ function userloadMetrics(prov,dates){
   ];
 }
 // 折线图通用（统一时间轴：数据点带 idx，x 按 idx/xCount 定位）
+// 刻度取整：参考平台曲线，Y 轴采用 0/100/200… 这种整齐步长，顶部留余量，不再出现 120.7 之类的小数刻度
+function niceAxisScale(vals,zero){
+  const vmax=Math.max.apply(null,vals),vmin=Math.min.apply(null,vals);
+  if(!isFinite(vmax)||!isFinite(vmin))return {min:0,max:1,step:1};
+  const lo0=zero?0:vmin;
+  const span=Math.max(vmax-lo0,Math.abs(vmax)*0.05,1e-6);
+  const raw=span/4;
+  const mag=Math.pow(10,Math.floor(Math.log10(raw)));
+  const n=raw/mag;
+  const step=(n<=1?1:n<=2?2:n<=2.5?2.5:n<=5?5:10)*mag;
+  const min=zero?0:Math.floor(vmin/step)*step;
+  let max=Math.ceil(vmax*1.02/step)*step;
+  if(max<=vmax)max+=step;
+  return {min:min,max:max,step:step};
+}
+function axisNum(v,step){
+  if(step>=1)return String(Math.round(v));
+  const dec=Math.max(0,Math.ceil(-Math.log10(step)));
+  return v.toFixed(dec).replace(/\.?0+$/,'');
+}
 function lineChart(svg,series,opts){
   const W=340,H=150,pad={l:34,r:8,t:10,b:20};
   const xCount=opts.xCount, axisHours=opts.axisHours;
   const vals=[];series.forEach(s=>s.data.forEach(p=>vals.push(p.v)));
   if(!vals.length||!xCount){if(svg)svg.innerHTML='';return}  // 空数据(如公司曲线空态)留空图，不抛错不造网格
-  let max=Math.max.apply(null,vals),min=Math.min.apply(null,vals);
-  max=Math.ceil(max*1.05);min=opts.zero?0:Math.floor(min*0.9);
+  const sc=niceAxisScale(vals,opts.zero);
+  const min=sc.min,max=sc.max,step=sc.step;
   const x=idx=>pad.l+(W-pad.l-pad.r)*(xCount>1?idx/(xCount-1):0);
   const y=v=>pad.t+(H-pad.t-pad.b)*(1-(v-min)/(max-min||1));
   let s='';
-  for(let k=0;k<=3;k++){const v=min+(max-min)*k/3,yy=y(v);s+='<line x1="'+pad.l+'" y1="'+yy+'" x2="'+(W-pad.r)+'" y2="'+yy+'" stroke="#f0e8f4" stroke-width="1"/><text class="axis-label" x="'+(pad.l-4)+'" y="'+(yy+3)+'" text-anchor="end">'+v.toFixed(1)+'</text>'}
-  const step=opts.xStep||Math.max(1,Math.floor(xCount/6));
-  for(let i=0;i<xCount;i+=step){const ac=i===0?'start':(i>=xCount-1?'end':'middle');s+='<text class="axis-label" x="'+x(i)+'" y="'+(H-6)+'" text-anchor="'+ac+'">'+(axisHours[i]||'')+'</text>'}
-  if(xCount>1&&(xCount-1)%step!==0){s+='<text class="axis-label" x="'+x(xCount-1)+'" y="'+(H-6)+'" text-anchor="end">'+(axisHours[xCount-1]||'')+'</text>'}
+  for(let v=min;v<=max+step*1e-6;v+=step){
+    const yy=y(v);
+    s+='<line x1="'+pad.l+'" y1="'+yy.toFixed(1)+'" x2="'+(W-pad.r)+'" y2="'+yy.toFixed(1)+'" stroke="#e9e1f0" stroke-width="1" stroke-dasharray="3 3"/>'
+      +'<text class="axis-label" x="'+(pad.l-4)+'" y="'+(yy+3).toFixed(1)+'" text-anchor="end">'+axisNum(v,step)+'</text>';
+  }
+  const stepX=opts.xStep||Math.max(1,Math.floor(xCount/6));
+  for(let i=0;i<xCount;i+=stepX){const ac=i===0?'start':(i>=xCount-1?'end':'middle');s+='<text class="axis-label" x="'+x(i)+'" y="'+(H-6)+'" text-anchor="'+ac+'">'+(axisHours[i]||'')+'</text>'}
+  if(xCount>1&&(xCount-1)%stepX!==0){s+='<text class="axis-label" x="'+x(xCount-1)+'" y="'+(H-6)+'" text-anchor="end">'+(axisHours[xCount-1]||'')+'</text>'}
   series.forEach(se=>{if(se.hidden)return;const pts=se.data.map(p=>x(p.idx)+','+y(p.v)).join(' ');s+='<polyline points="'+pts+'" fill="none" stroke="'+se.color+'" stroke-width="2"'+(se.dash?' stroke-dasharray="5 3"':'')+' stroke-linejoin="round" stroke-linecap="round"/>'});
-  // 数据点标记：按刻度步长抽稀，避免 96 点过密；白底+线色描边，重叠时仍可分辨每条线。
-  const markStep=opts.xStep||8;
+  // 数据点标记：与平台图表一致，每个数据点画空心圆点（线多或点密时隔点抽稀，避免糊成一团）
+  const dense=series.filter(se=>!se.hidden).length>4||xCount>48;
+  const markStep=dense?2:1;
+  const mr=xCount>24?1.8:2.2;
   series.forEach(se=>{if(se.hidden)return;se.data.forEach((p,i)=>{
     if(i%markStep!==0&&i!==se.data.length-1)return;
-    s+='<circle cx="'+x(p.idx).toFixed(1)+'" cy="'+y(p.v).toFixed(1)+'" r="2.1" fill="#fff" stroke="'+se.color+'" stroke-width="1.3"/>';
+    s+='<circle cx="'+x(p.idx).toFixed(1)+'" cy="'+y(p.v).toFixed(1)+'" r="'+mr+'" fill="#fff" stroke="'+se.color+'" stroke-width="1.2"/>';
   })});
   svg.innerHTML=s;
 }
@@ -1138,8 +1164,8 @@ function renderAggPlatform(host,prov,dates,curView,state){
     const idx=Math.round(frac*(xCount-1)),x=34+(340-34-8)*(xCount>1?idx/(xCount-1):0);
     const vals=[];shown.forEach(s=>{const p=s.rows[idx];if(p)vals.push(p.v)});
     if(!vals.length)return;
-    const mx=Math.ceil(Math.max.apply(null,vals)*1.05)||1;
-    const yy=v=>10+(150-10-20)*(1-v/mx);
+    const sc=niceAxisScale(vals,true);
+    const yy=v=>10+(150-10-20)*(1-(v-sc.min)/((sc.max-sc.min)||1));
     let sv='<line x1="'+x+'" y1="10" x2="'+x+'" y2="130" stroke="#b9a6c4" stroke-width="1" stroke-dasharray="3 3"/>';
     shown.forEach(s=>{const p=s.rows[idx];if(p)sv+='<circle cx="'+x+'" cy="'+yy(p.v)+'" r="3" fill="'+s.color+'" stroke="#fff" stroke-width="1"/>'});
     overlay.innerHTML=sv;
@@ -1323,8 +1349,8 @@ function renderPlatform(host,prov,dates,curView,state){
   function chartY(){
     const vals=[];series.forEach(s=>s.data.forEach(p=>vals.push(p.v)));
     if(!vals.length)return v=>0;
-    const max=Math.ceil(Math.max.apply(null,vals)*1.05),min=0;
-    return v=>10+(150-10-20)*(1-(v-min)/(max-min||1));
+    const sc=niceAxisScale(vals,true);
+    return v=>10+(150-10-20)*(1-(v-sc.min)/((sc.max-sc.min)||1));
   }
   function hide(){overlay.innerHTML='';tip.style.display='none'}
   function update(e){
