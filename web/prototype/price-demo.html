@@ -243,8 +243,11 @@ th{color:#806a8b;font-weight:600;background:#faf6fc;position:sticky;top:0}
 /* 全屏看图：把要素按钮、曲线、区间提示搬进全屏卡片，退出时原位放回 */
 .wx-fs-mask{position:fixed;inset:0;z-index:120;background:rgba(32,22,42,.78);display:none;align-items:center;justify-content:center;padding:10px}
 .wx-fs-mask.on{display:flex}
-.wx-fs-tip{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);z-index:130;background:rgba(36,27,44,.92);color:#fff;padding:10px 18px;border-radius:22px;font-size:12px;line-height:1.5;max-width:82vw;white-space:normal;text-align:center;box-shadow:0 4px 16px rgba(0,0,0,.35);display:none}
+.wx-fs-tip{display:none!important}
 .wx-fs-tip b{color:#ffd166}
+/* 气象全屏恒为横屏：真机物理竖放时舞台旋转 90° 铺满 */
+.wx-fs-mask.wx-fs-rot{inset:auto;left:50%;top:50%;width:100dvh;height:100dvw;transform:translate(-50%,-50%) rotate(90deg);transform-origin:center center;padding:0;background:#fff}
+.wx-fs-mask.wx-fs-rot .wx-fs-card{width:100%;height:100%;max-height:none;border-radius:0;box-shadow:none}
 .wx-fs-card{width:min(100%,760px);max-height:100%;background:#fff;border-radius:14px;box-shadow:0 20px 60px rgba(0,0,0,.45);display:flex;flex-direction:column;overflow:hidden}
 .wx-fs-hd{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;border-bottom:1px solid #f1e9f5;font-size:11px;font-weight:600;color:#7b238c}
 .wx-fs-hd button{border:1px solid #e2d6ec;background:#fff;color:#5d4a68;border-radius:6px;padding:5px 11px;font-size:10px;font-family:inherit;cursor:pointer}
@@ -459,18 +462,14 @@ body.embed .wx-fs-card{width:100%;height:100dvh;max-height:none;border-radius:0;
 body.embed .wx-fs-hd{padding-top:calc(10px + env(safe-area-inset-top));padding-left:calc(14px + env(safe-area-inset-left));padding-right:calc(14px + env(safe-area-inset-right))}
 body.embed .wx-fs-body{flex:1 1 auto;padding-bottom:calc(14px + env(safe-area-inset-bottom));padding-left:calc(10px + env(safe-area-inset-left));padding-right:calc(10px + env(safe-area-inset-right))}
 body.embed .wx-fs-body #wxChart{flex:0 0 auto;margin-top:8px}
-/* 还没横过来时：左右分栏在竖屏放不下，改成上下排布，清屏/退出钉在右上角 */
-@media (max-aspect-ratio:1/1){
-  .pt-fullscreen .pt-ls-grid{flex-direction:column;gap:6px}
-  .pt-fullscreen .pt-ls-main{flex:1 1 auto;padding-right:0}
-  .pt-fullscreen .pt-ls-side{flex:0 0 auto;max-height:42%;border-left:0;border-top:1px solid #eee2f5;padding:6px 0 0;overflow-y:auto}
-  .pt-fullscreen.pt-curve .pt-ls-side{display:none}
-  .pt-fullscreen.pt-curve .pt-ls-main{margin-right:0}
-  .pt-fullscreen.pt-curve .pt-ls-side,.pt-fullscreen.pt-data .pt-ls-side{max-height:none;border-top:0}
-  .pt-fullscreen .pt-fs-acts{left:auto!important;right:14px!important;top:8px!important;width:auto!important;flex-direction:row!important}
-  .pt-fullscreen .pt-fs-host{padding-top:34px}
-  .pt-fullscreen .pt-fs-tip{bottom:12px;font-size:11px;padding:8px 14px}
-}
+/* 全屏恒为横屏：真机物理竖放时把全屏舞台旋转 90° 铺满（安卓锁横屏成功则由视口自然变横；iOS/微信等无法锁定走此兜底） */
+.pt-fullscreen.pt-fs-rot{inset:auto;left:50%;top:50%;width:100dvh;height:100dvw;transform:translate(-50%,-50%) rotate(90deg);transform-origin:center center;padding:0;background:#fff;border-radius:0}
+.pt-fullscreen.pt-fs-rot .pt-fs-card{width:100%;height:100%;max-height:none;aspect-ratio:auto;border:0;border-radius:0;box-shadow:none}
+.pt-fullscreen.pt-fs-rot .pt-fs-status{display:none}
+.pt-fullscreen.pt-fs-rot .pt-fs-host{padding:14px 20px 18px}
+.pt-fullscreen .pt-fs-tip{display:none!important}
+/* 默认竖屏：真机横放但未点全屏时，整页保持竖屏（模拟原生竖屏锁定）；桌面手机框内由外壳控制方向，不受影响 */
+html.force-port body.embed .phone{position:fixed;left:50%;top:50%;width:100dvh;height:100dvw;max-width:none;max-height:none;transform:translate(-50%,-50%) rotate(90deg);transform-origin:center center;border-radius:0;box-shadow:none}
 /* 全屏（横屏）按钮对齐规范：每行最右按钮右缘对齐内容右缘；同行按钮间距统一 */
 .pt-fullscreen .pt-hd-r{display:none}
 .pt-fullscreen:not(.pt-curve):not(.pt-data) .pt-chart-hd .pt-hd-l{flex:1 1 auto;min-width:0;width:100%;gap:4px}
@@ -479,16 +478,15 @@ body.embed .wx-fs-body #wxChart{flex:0 0 auto;margin-top:8px}
 .pt-fullscreen:not(.pt-curve):not(.pt-data) .pt-fs-acts{gap:4px}
 .pt-fullscreen .pt-tabs.pt-tabs-v .pt-tab,.pt-fullscreen .pt-tabs.pt-tabs-v .pt-toggle{flex:1 1 auto;text-align:center}
 /* 窄横屏（<=839px）：顶部五键收成紧凑一列不溢出；6 个视图键改 3×2 等宽网格，两行右缘同样对齐 */
-@media (max-width:839px){
-  .pt-fullscreen .pt-ylab{display:none}
-  .pt-fullscreen .pt-win-btn{font-size:10px;padding:2px 5px;height:25px}
-  .pt-fullscreen .pt-dl{font-size:10px;padding:5px 4px}
-  .pt-fullscreen:not(.pt-curve):not(.pt-data) .pt-fs-acts .pt-fs-act,
-  .pt-fullscreen:not(.pt-curve):not(.pt-data) .pt-fs-acts #ptFsClear,
-  .pt-fullscreen:not(.pt-curve):not(.pt-data) .pt-fs-acts #ptFsExit{width:auto;min-width:0;padding:0 8px;font-size:10px}
-  .pt-fullscreen .pt-tabs.pt-tabs-v{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;overflow:visible}
-  .pt-fullscreen .pt-tabs.pt-tabs-v .pt-tab,.pt-fullscreen .pt-tabs.pt-tabs-v .pt-toggle{width:auto;min-width:0;padding:6px 2px;text-align:center}
-}
+/* 窄横屏（全屏舞台宽度<=839）：由 JS 按舞台实际宽度打 pt-fs-narrow 类；旋转舞台下媒体查询看到的是物理竖屏宽度，不能再用 @media width */
+.pt-fullscreen.pt-fs-narrow .pt-ylab{display:none}
+.pt-fullscreen.pt-fs-narrow .pt-win-btn{font-size:10px;padding:2px 5px;height:25px}
+.pt-fullscreen.pt-fs-narrow .pt-dl{font-size:10px;padding:5px 4px}
+.pt-fullscreen.pt-fs-narrow:not(.pt-curve):not(.pt-data) .pt-fs-acts .pt-fs-act,
+.pt-fullscreen.pt-fs-narrow:not(.pt-curve):not(.pt-data) .pt-fs-acts #ptFsClear,
+.pt-fullscreen.pt-fs-narrow:not(.pt-curve):not(.pt-data) .pt-fs-acts #ptFsExit{width:auto;min-width:0;padding:0 8px;font-size:10px}
+.pt-fullscreen.pt-fs-narrow .pt-tabs.pt-tabs-v{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;overflow:visible}
+.pt-fullscreen.pt-fs-narrow .pt-tabs.pt-tabs-v .pt-tab,.pt-fullscreen.pt-fs-narrow .pt-tabs.pt-tabs-v .pt-toggle{width:auto;min-width:0;padding:6px 2px;text-align:center}
 </style>
 </head>
 <body>
@@ -1097,15 +1095,13 @@ function renderAggPlatform(host,prov,dates,curView,state){
     });
     return {date:'日均',di:0,key:'agg_'+ln.dt,short:ln.short,full:ln.full||ln.short,dash:!!ln.dash,rows:rows,color:ln.dash?C_FC:C_ACT};
   });
-  const visible=x=>state.vis[x.key]!==false&&state.show[x.dash?'forecast':'actual']!==false;
+  const singleSeries=!view.lines.some(l=>l.dash);  // 负荷/新能源出力平台仅返回单条曲线：仍显示实际/预测两个开关，任一关闭即隐藏该曲线
+  const visible=x=>state.vis[x.key]!==false&&(singleSeries?(state.show.actual!==false&&state.show.forecast!==false):state.show[x.dash?'forecast':'actual']!==false);
   const shown=series.filter(visible);
   const hasData=shown.some(x=>x.rows.some(r=>r));
-  const hasPred=view.lines.some(l=>l.dash);
   const ylab=(view.unit==='元/MWh')?'日均价格 ¥/MWh':(isLoad?'日均负荷/'+view.unit:(view.label+'日均/'+view.unit));
-  const kindSw=hasPred
-    ?'<button class="pt-toggle'+(state.show.actual?' on':'')+'" data-sk="actual">实际</button>'
-     +'<button class="pt-toggle'+(state.show.forecast?' on':'')+'" data-sk="forecast">预测</button>'
-    :'';
+  const kindSw='<button class="pt-toggle'+(state.show.actual?' on':'')+'" data-sk="actual">实际</button>'
+     +'<button class="pt-toggle'+(state.show.forecast?' on':'')+'" data-sk="forecast">预测</button>';
   const viewBtns=isLoad?'':PT_VIEWS.map(v=>'<button class="pt-tab'+(v.key===curView?' on':'')+'" data-vk="'+v.key+'">'+v.label+'</button>').join('');
   const legend='<div class="pt-legend"><div class="pt-lg-group"><span class="pt-lg-date">'+xCount+' 天日均</span>'
     +series.map(x=>'<span class="pt-lg'+(visible(x)?'':' off')+'" data-key="'+x.key+'"><i class="'+(x.dash?'dash':'')+'" style="border-color:'+x.color+';color:'+x.color+'"></i>'+x.short+'日均</span>').join('')
@@ -1224,8 +1220,8 @@ function renderPlatform(host,prov,dates,curView,state){
   state.vis=state.vis||{};
   state.dateOff=state.dateOff||{};  // 点日期整组隐藏/显示
   state.show=state.show||{actual:true,forecast:true};
-  const visible=x=>!state.dateOff[x.date] && state.vis[x.key]!==false && state.show[x.dash?'forecast':'actual']!==false;
-  const hasPred=view.lines.some(l=>l.dash);  // 负荷/新能源无预测线，不显示开关
+  const singleSeries=!view.lines.some(l=>l.dash);  // 负荷/新能源出力平台仅返回单条曲线：仍显示实际/预测两个开关，任一关闭即隐藏该曲线
+  const visible=x=>!state.dateOff[x.date] && state.vis[x.key]!==false && (singleSeries?(state.show.actual!==false&&state.show.forecast!==false):state.show[x.dash?'forecast':'actual']!==false);
 
   // 图例按日期分组竖排：实际在上、预测紧贴在正下方，各组横向排列。只显示画在图上的日期。
   const legend='<div class="pt-legend">'+drawnDates.map(d=>{
@@ -1246,10 +1242,8 @@ function renderPlatform(host,prov,dates,curView,state){
     +'<div class="pt-win-menu" id="ptWinMenu" role="listbox">'+WIN_OPTS.map(w=>
       '<button type="button" role="option" data-n="'+w.n+'"'+(w.n===win?' class="on" aria-selected="true"':'')+'>'+w.label+'</button>').join('')+'</div></span>';
   // 实际/预测亮灭开关：亮=显示，灭=隐藏；全屏时与4个视图按钮同排，竖屏仍在头栏
-  const kindSw=hasPred
-    ?'<button class="pt-toggle'+(state.show.actual?' on':'')+'" data-sk="actual">实际</button>'
-     +'<button class="pt-toggle'+(state.show.forecast?' on':'')+'" data-sk="forecast">预测</button>'
-    :'';
+  const kindSw='<button class="pt-toggle'+(state.show.actual?' on':'')+'" data-sk="actual">实际</button>'
+     +'<button class="pt-toggle'+(state.show.forecast?' on':'')+'" data-sk="forecast">预测</button>';
   // 全屏：头栏右侧留占位给悬浮的「清屏/退出」工具条；竖屏：下载统一跟在粒度下拉右侧（与用户负荷页一致）
   const headInner='<span class="pt-hd-l"><span class="pt-ylab">'+ylab+'</span>'+winSel+dlBtn+'</span>'
     +'<span class="pt-hd-r">'+(inFull?'':kindSw+'<button class="pt-full" id="ptFull">全屏</button>')+'</span>';
@@ -1448,29 +1442,25 @@ function renderPlatform(host,prov,dates,curView,state){
       +'<div class="pt-fs-host"></div></div>';
     document.body.appendChild(ov);  // 横屏手机覆盖整个浏览器视口，居中显示
     renderPlatform(ov.querySelector('.pt-fs-host'),prov,fsDates,curView,state);
-    // —— 真·横屏：请求浏览器原生全屏 + 尝试锁定横屏（安卓有效）；iOS/微信不能锁定时提示手动旋转 ——
+    // —— 全屏恒为横屏（与手机物理方向无关）：请求原生全屏并尝试锁横屏（安卓有效）；锁不上（iOS/微信）则把舞台旋转 90° 兜底 ——
     let enteredFs=false;
     const UA=navigator.userAgent;
-    const isMobile=/Android|iPhone|iPad|iPod|Mobile/i.test(UA);
-    const inWeixin=/MicroMessenger/i.test(UA);  // 微信内置浏览器：通常禁用全屏API与旋转事件
+    const inFrame=window.self!==window.top;  // 桌面预览框内：由外层手机框负责转横屏
     const reqFs=el=>{try{const fn=el.requestFullscreen||el.webkitRequestFullscreen||el.msRequestFullscreen;const p=fn&&fn.call(el);if(p&&p.then)return p.then(()=>{enteredFs=true}).catch(()=>{});}catch(e){}return Promise.resolve()};
     const lockLand=()=>{try{const so=screen.orientation;if(so&&so.lock){const p=so.lock('landscape');if(p&&p.catch)p.catch(()=>{})}}catch(e){}};
     const unlockOrient=()=>{try{const so=screen.orientation;if(so&&so.unlock)so.unlock()}catch(e){}};
     const exitFs=()=>{try{if(document.fullscreenElement||document.webkitFullscreenElement){const fn=document.exitFullscreen||document.webkitExitFullscreen;if(fn)fn.call(document)}}catch(e){}};
-    const isLand=()=>window.innerWidth>window.innerHeight;
-    const tip=document.createElement('div');tip.className='pt-fs-tip';
-    tip.innerHTML=inWeixin
-      ? '微信里无法全屏横屏，请点右上角 <b>…</b> → <b>在 Safari / 浏览器打开</b>，再点全屏并横过来'
-      : '请把手机<b>横过来</b>，内容将自动铺满全屏';
-    ov.appendChild(tip);
-    let lastReal=null;
+    let lastOrient='';
     const syncOrient=()=>{
-      const land=isLand();
-      const real=land&&(enteredFs||isMobile);
-      ov.classList.toggle('pt-fs-real',real);
-      tip.style.display=(!land&&(isMobile||enteredFs))?'block':'none';
-      // 横屏铺满/退回竖屏会改变卡片尺寸，按钮位置按旧尺寸写死会错位；状态变化时重算工具条锚点
-      if(real!==lastReal){lastReal=real;requestAnimationFrame(()=>{alignFsActs(ov);if(ov._renderFs)ov._renderFs()})}
+      const topMob=!!window.__ORI_TOP_MOB;
+      const rot=topMob&&window.innerHeight>window.innerWidth;  // 物理竖屏 + 全屏 → 旋转舞台呈横屏
+      ov.classList.add('pt-fs-real');
+      ov.classList.toggle('pt-fs-rot',rot);
+      const stageW=rot?window.innerHeight:window.innerWidth;
+      ov.classList.toggle('pt-fs-narrow',stageW<=839);
+      if(window.__ORI_SYNC)window.__ORI_SYNC();
+      const key=rot+'|'+(stageW<=839);
+      if(key!==lastOrient){lastOrient=key;requestAnimationFrame(()=>{if(ov._renderFs)ov._renderFs();else alignFsActs(ov)})}
     };
     const onResize=()=>syncOrient();
     window.addEventListener('resize',onResize);
@@ -1479,8 +1469,9 @@ function renderPlatform(host,prov,dates,curView,state){
     const onFsChange=()=>{if(!document.fullscreenElement&&!document.webkitFullscreenElement&&enteredFs)closeFs()};
     document.addEventListener('fullscreenchange',onFsChange);
     document.addEventListener('webkitfullscreenchange',onFsChange);
-    reqFs(ov).then(()=>{if(enteredFs)lockLand();syncOrient()});  // 必须在点击手势内同步发起
-    syncOrient();setTimeout(syncOrient,400);  // 桌面预览全屏被拒时保持原横屏框；横屏锁定后校准
+    if(inFrame){try{window.parent.postMessage({qfs:'on'},'*')}catch(e){}}
+    else{reqFs(ov).then(()=>{if(enteredFs)lockLand();syncOrient()})}  // 必须在点击手势内同步发起
+    syncOrient();setTimeout(syncOrient,400);  // 锁横屏成功/旋转兜底后校准
     ov._stopFsPoll=()=>clearInterval(poll);
     ov._renderFs=()=>{  // 切换清屏态后重绘：按钮位置随模式变化
       const ds=qctl&&qctl.selectedDates().length?qctl.selectedDates():fsDates;
@@ -1498,6 +1489,8 @@ function renderPlatform(host,prov,dates,curView,state){
       if(ov._stopFsPoll)ov._stopFsPoll();
       unlockOrient();exitFs();
       ov.remove();
+      if(inFrame){try{window.parent.postMessage({qfs:'off'},'*')}catch(e){}}
+      if(window.__ORI_SYNC)window.__ORI_SYNC();
     };
     // 切换清屏模式：清屏态按钮本身改变文字（非下拉框），点它直接在曲线/数据间切换
     const switchFsMode=(mode)=>{
@@ -2114,8 +2107,7 @@ const WXDATA={"meta":{"source":"meter.zdflower.com 省级气象与电价预测�
     }
     // 全屏时按可用高度反算 viewBox 高度：svg 宽度 100%、height:auto，图才能铺满而不是只占 240 高留一片空
     let vh=160;
-    const fsPortrait=fsOpen&&(window.innerHeight>window.innerWidth*1.02);
-    const fsLand=fsOpen&&!fsPortrait;
+    const fsLand=fsOpen;  // 全屏恒按横屏双栏布局（物理竖屏时已由舞台旋转兜底）
     const fsCurve=fsOpen&&!!fsM&&fsM.classList.contains('wx-fs-curve');
     const fsData=fsOpen&&!!fsM&&fsM.classList.contains('wx-fs-data');
     {
@@ -2334,8 +2326,16 @@ const WXDATA={"meta":{"source":"meter.zdflower.com 省级气象与电价预测�
   const fsLock=()=>{try{const so=screen.orientation;if(so&&so.lock){const p=so.lock('landscape');if(p&&p.catch)p.catch(()=>{})}}catch(e){}};
   const fsUnlock=()=>{try{const so=screen.orientation;if(so&&so.unlock)so.unlock()}catch(e){}};
   const fsExit=()=>{try{if(document.fullscreenElement||document.webkitFullscreenElement){const fn=document.exitFullscreen||document.webkitExitFullscreen;if(fn)fn.call(document)}}catch(e){}};
-  const fsSyncTip=()=>{if(!fsTip)return;fsTip.style.display=(fsPh&&!fsIsLand()&&fsIsMobile&&!fsInFrame)?'block':'none'};
-  function fsOnRz(){if(!fsPh)return;clearTimeout(rzT);rzT=setTimeout(()=>{render();fsSyncTip()},120)}
+  const fsSyncTip=()=>{if(fsTip)fsTip.style.display='none'};
+  const fsTopMob=window.self===window.top&&/Android|iPhone|iPad|iPod|Mobile|HarmonyOS/i.test(fsUA);
+  function fsSyncRot(){
+    if(!fsMask)return;
+    const on=fsMask.classList.contains('on');
+    const rot=on&&fsTopMob&&window.innerHeight>window.innerWidth;
+    fsMask.classList.toggle('wx-fs-rot',rot);
+    if(window.__ORI_SYNC)window.__ORI_SYNC();
+  }
+  function fsOnRz(){if(!fsPh)return;clearTimeout(rzT);fsSyncRot();rzT=setTimeout(()=>{render();fsSyncTip()},120)}
   function fsOnFc(){if(fsPh&&fsEntered&&!document.fullscreenElement&&!document.webkitFullscreenElement){fsEntered=false;closeFs()}}
   let fsMoved=[];
   function openFs(){
@@ -2365,13 +2365,14 @@ const WXDATA={"meta":{"source":"meter.zdflower.com 省级气象与电价预测�
     if(fsTitle)fsTitle.textContent='省级气象 · '+((pv&&pv.name)||'')+' · '+(state.period==='short'?'短期逐时':'中长期逐日');
     fsMask.classList.remove('wx-fs-curve','wx-fs-data');fsResetActs();
     fsMask.classList.add('on');
+    fsSyncRot();
     document.body.style.overflow='hidden';
     if(fsTip)fsTip.innerHTML=fsInWeixin
       ? '微信里无法全屏横屏，请点右上角 <b>…</b> → <b>在 Safari / 浏览器打开</b>，再点全屏并横过来'
       : '请把手机<b>横过来</b>，内容将自动铺满全屏';
     fsSyncTip();
     if(fsInFrame){try{window.parent.postMessage({qfs:'on'},'*')}catch(e){}}
-    else{fsReqNative().then(()=>{if(fsEntered)fsLock();fsSyncTip()})}
+    else{fsReqNative().then(()=>{if(fsEntered)fsLock();fsSyncRot();fsSyncTip()})}
     render();
   }
   function closeFs(){
@@ -2384,7 +2385,8 @@ const WXDATA={"meta":{"source":"meter.zdflower.com 省级气象与电价预测�
     if(fsBody)fsBody.innerHTML='';
     fsPh=null;
     clearTimeout(rzT);
-    if(fsMask){fsMask.classList.remove('on','wx-fs-curve','wx-fs-data');fsResetActs()}
+    if(fsMask){fsMask.classList.remove('on','wx-fs-curve','wx-fs-data','wx-fs-rot');fsResetActs()}
+    if(window.__ORI_SYNC)window.__ORI_SYNC();
     document.body.style.overflow='';
     if(fsTip)fsTip.style.display='none';
     if(fsInFrame){try{window.parent.postMessage({qfs:'off'},'*')}catch(e){}}
@@ -2434,6 +2436,20 @@ const WXDATA={"meta":{"source":"meter.zdflower.com 省级气象与电价预测�
   render();
 })();
 
+
+/* ===== 方向规则：普通页恒为竖屏，点全屏后才横屏（真机顶层页面；桌面预览框由外壳转横屏） ===== */
+(function(){
+  var ua=navigator.userAgent||'';
+  var topMob=window.self===window.top&&/Android|iPhone|iPad|iPod|Mobile|HarmonyOS/i.test(ua);
+  window.__ORI_TOP_MOB=topMob;
+  window.__ORI_SYNC=function(){
+    var fsOpen=!!document.querySelector('.pt-fullscreen,.wx-fs-mask.on');
+    document.documentElement.classList.toggle('force-port',!!(topMob&&!fsOpen&&window.innerWidth>window.innerHeight));
+  };
+  window.addEventListener('resize',window.__ORI_SYNC);
+  window.addEventListener('orientationchange',function(){setTimeout(window.__ORI_SYNC,300)});
+  window.__ORI_SYNC();
+})();
 
 /* ===== 嵌入模式：?embed=1[&page=price] 时按手机原生页面显示 ===== */
 (function(){
