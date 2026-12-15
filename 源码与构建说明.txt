@@ -28,11 +28,13 @@ npm run demo 可在本地生成测试账号；正式环境不要启用。
 发布手机包前，在 PowerShell 中指定正式 HTTPS 服务地址：
     $env:ICHAT_SERVER_URL='https://chat.pvdust.com'
     npm run build
-安卓使用 scripts/build-android-native.ps1，依赖 JDK 21、Android Platform 36、
-Build-Tools 36.0.0；分别配置 JAVA_HOME、ANDROID_HOME。
-现有脚本要求维护者在 build-tools/ichat-demo.keystore 私下恢复原签名文件，
-并校验既有签名指纹。签名私钥没有随源码提供；覆盖已安装的正式版必须沿用原签名。
-随后执行 npm run android:build。不要把新签名包冒充可覆盖旧版的升级包。
+安卓由 native/android 的 Gradle 工程构建（Android Gradle Plugin 8.13.2，wrapper 8.14.3）；
+scripts/build-android-native.ps1 先执行 npm run build，再调用 Gradle 生成并签名 APK。
+依赖 JDK 21、Android Platform 36、Build-Tools 36.0.0；分别配置 JAVA_HOME、ANDROID_HOME。
+签名密钥需放在 build-tools/ichat-demo.keystore（不入库，签名私钥未随源码提供）。
+当前签名证书 SHA-256 为 30076b3d791b32289d1703e87cdffd739964106e01321f54393c89a3b09b0e8e，
+与旧版签名（93886c5d...）不同：已装旧版的设备需卸载后重装，不能覆盖升级。
+随后执行 npm run android:build；传 -Preview 可构建 com.ichat.studio.preview 预览包。
 官方已签名安卓包：https://chat.pvdust.com/downloads/xiaozi-1.4.1-android-public.apk
 
 三、iOS
