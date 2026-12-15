@@ -102,6 +102,23 @@ function checkAvatar(mediaId,userId){if(mediaId===null||mediaId==='')return null
 function userIdsInput(value){if(!Array.isArray(value)||!value.length||value.length>99||value.some(id=>typeof id!=='string'||id.length>80))throw fail(400,'请选择 1–99 位好友');return [...new Set(value)];}
 function requestView(row,viewer){return {id:row.id,user:publicUser(getUser(row.sender_id===viewer?row.receiver_id:row.sender_id)),status:row.status,message:row.message,createdAt:row.created_at};}
 function json(res,status,data){res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(data));}
+// Same-origin proxy to the local energy data service (4210). Keeps the front-end
+// free of hard-coded IPs so the repo works for anyone who clones it: the browser
+// calls /NewEnergy* on this server, which forwards to 127.0.0.1:4210.
+const ENERGY_PROXY_PORT=Number(process.env.ENERGY_DATA_PORT||4210);
+const ENERGY_PROXY_PATHS=new Set(['/NewEnergyData','/NewEnergyAlarms','/NewEnergyOverview']);
+function proxyEnergy(req,res,url){
+  return new Promise(resolve=>{
+    const target=http.request({host:'127.0.0.1',port:ENERGY_PROXY_PORT,path:url.pathname+(url.search||''),method:req.method,timeout:8000,headers:{'Accept':'application/json'}},upstream=>{
+      res.writeHead(upstream.statusCode||502,{'Content-Type':upstream.headers['content-type']||'application/json; charset=utf-8','Cache-Control':'no-store'});
+      upstream.pipe(res);
+      upstream.on('end',()=>resolve(true));
+    });
+    target.on('timeout',()=>target.destroy(new Error('timeout')));
+    target.on('error',()=>{if(!res.headersSent)json(res,502,{error:'数据源服务（4210）暂不可用，请检查 data_server.py 是否已启动'});else res.end();resolve(true);});
+    target.end();
+  });
+}
 function readBytes(req,max){return new Promise((accept,reject)=>{let size=0,settled=false;const chunks=[];req.on('data',chunk=>{if(settled)return;size+=chunk.length;if(size>max){settled=true;chunks.length=0;reject(fail(413,'文件或内容太大，请缩小后重试'));}else chunks.push(chunk);});req.on('end',()=>{if(!settled){settled=true;accept(Buffer.concat(chunks,size));}});req.on('error',error=>{if(!settled){settled=true;reject(error);}});req.on('aborted',()=>{if(!settled){settled=true;reject(fail(400,'上传中断，请重试'));}});});}
 async function body(req,max=16384){const bytes=await readBytes(req,max);try{const value=JSON.parse(bytes.toString('utf8')||'{}');if(value===null||typeof value!=='object'||Array.isArray(value))throw new Error();return value;}catch{throw fail(400,'请求格式不正确');}}
 const rateBuckets=new Map();
@@ -187,6 +204,7 @@ const server=http.createServer(async(req,res)=>{try{
   if(origin&&(sameOrigin||allowedOrigins.has(origin))){res.setHeader('Access-Control-Allow-Origin',origin);res.setHeader('Vary','Origin');res.setHeader('Access-Control-Allow-Headers','Authorization,Content-Type,X-File-Name');res.setHeader('Access-Control-Allow-Methods','GET,HEAD,POST,DELETE,OPTIONS');res.setHeader('Access-Control-Expose-Headers','Content-Disposition,Content-Type,Content-Length');}else if(origin)throw fail(403,'这个应用来源尚未被服务器允许');
   if(req.method==='OPTIONS'){res.writeHead(204);res.end();return;}
   const url=new URL(req.url,'http://localhost'),route=url.pathname;
+  if(ENERGY_PROXY_PATHS.has(route)&&['GET','HEAD'].includes(req.method)){await proxyEnergy(req,res,url);return;}
   if(route==='/api/health'&&req.method==='GET'){json(res,200,{ok:true,app:'iChat',version:'1.2.0',demo,features:['phone-password','friends','groups','photos','profile','voice','files','location','contact-cards','message-actions','favorites','moments','devices','notifications','calls','ai-assistant','enterprise-workspace']});return;}
   if(route==='/api/register'&&req.method==='POST'){
     rateLimit(req,'register',15,3600000);const input=await body(req),phone=normalizePhone(input.phone),displayName=validateName(input.displayName),password=validatePassword(input.password);
