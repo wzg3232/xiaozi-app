@@ -778,7 +778,20 @@ function chartTickIndices(labels,xCount,plotW,minGap){
       break;
     }
   }
-  // 日期/类目轴：在首尾之间均匀分段（含首尾），像素间距一致
+  // 日期类目轴（MM-DD，如按日聚合 / 气象逐日）：按整数天步长取刻度，刻度间隔均匀（如每 2 天 / 整周一步），不再出现 1 天、2 天混排
+  if(xCount>1&&lab.every(t=>/^\d{2}-\d{2}$/.test(t))){
+    let yr=2024,pm=0;  // 跨年（12-31→01-01）时年份加一，保证相邻日期仍是连续 +1 天
+    const dn=lab.map(t=>{const q=t.split('-'),m=parseInt(q[0],10),d=parseInt(q[1],10);if(m<pm)yr++;pm=m;return Math.round(Date.UTC(yr,m-1,d)/864e5)});
+    let seq=true;for(let i=1;i<xCount;i++){if(dn[i]-dn[i-1]!==1){seq=false;break}}
+    if(seq){
+      const gap=minGap||40,cap=Math.max(2,Math.floor(plotW/gap)+1);
+      let s=1;
+      while(s<xCount-1&&(Math.floor((xCount-1)/s)+1>cap||s*plotW/(xCount-1)<gap))s++;
+      const tk=[];for(let i=0;i<xCount;i+=s)tk.push(i);
+      if(tk.length>=2)return tk;
+    }
+  }
+  // 其它类目轴：在首尾之间均匀分段（含首尾），像素间距一致
   const k=Math.min(maxT-1,xCount-1);
   if(k<1){out.push(0);return out}
   for(let j=0;j<=k;j++){const i=Math.round(j*(xCount-1)/k);if(out[out.length-1]!==i)out.push(i)}
@@ -2216,7 +2229,8 @@ const WXDATA={"meta":{"source":"meter.zdflower.com 省级气象与电价预测�
     }
     // 全屏时按可用高度反算 viewBox 高度：svg 宽度 100%、height:auto，图才能铺满而不是只占 240 高留一片空
     let vh=160;
-    const fsLand=fsOpen;  // 全屏恒按横屏双栏布局（物理竖屏时已由舞台旋转兜底）
+    const fsNarrow=fsOpen&&!!fsM&&fsM.classList.contains('wx-fs-narrow');
+    const fsLand=fsOpen&&!fsNarrow;  // 全屏按横屏双栏布局（物理竖屏时已由舞台旋转兜底；桌面窄窗走竖排单栏兜底）
     const fsCurve=fsOpen&&!!fsM&&fsM.classList.contains('wx-fs-curve');
     const fsData=fsOpen&&!!fsM&&fsM.classList.contains('wx-fs-data');
     {
@@ -2442,6 +2456,9 @@ const WXDATA={"meta":{"source":"meter.zdflower.com 省级气象与电价预测�
     const on=fsMask.classList.contains('on');
     const rot=on&&fsTopMob&&window.innerHeight>window.innerWidth;
     fsMask.classList.toggle('wx-fs-rot',rot);
+    // 桌面窄窗（无移动 UA、不会旋转舞台）兜底：改回竖排单栏，避免横屏双栏在窄屏里把曲线挤窄
+    const nar=on&&!rot&&!fsInFrame&&!fsTopMob&&window.innerHeight>window.innerWidth&&window.innerWidth<520;
+    fsMask.classList.toggle('wx-fs-narrow',nar);
     if(window.__ORI_SYNC)window.__ORI_SYNC();
   }
   function fsOnRz(){if(!fsPh)return;clearTimeout(rzT);fsSyncRot();rzT=setTimeout(()=>{render();fsSyncTip()},120)}
@@ -2494,7 +2511,7 @@ const WXDATA={"meta":{"source":"meter.zdflower.com 省级气象与电价预测�
     if(fsBody)fsBody.innerHTML='';
     fsPh=null;
     clearTimeout(rzT);
-    if(fsMask){fsMask.classList.remove('on','wx-fs-curve','wx-fs-data','wx-fs-rot');fsResetActs()}
+    if(fsMask){fsMask.classList.remove('on','wx-fs-curve','wx-fs-data','wx-fs-rot','wx-fs-narrow');fsResetActs()}
     if(window.__ORI_SYNC)window.__ORI_SYNC();
     document.body.style.overflow='';
     if(fsTip)fsTip.style.display='none';
