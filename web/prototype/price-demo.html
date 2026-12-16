@@ -251,8 +251,8 @@ th{color:#806a8b;font-weight:600;background:#faf6fc;position:sticky;top:0}
 .wx-fs-tip{display:none!important}
 .wx-fs-tip b{color:#ffd166}
 /* 气象全屏恒为横屏：真机物理竖放时舞台旋转 90° 铺满 */
-.wx-fs-mask.wx-fs-rot{inset:auto;left:50%;top:50%;width:100dvh;height:100dvw;transform:translate(-50%,-50%) rotate(90deg);transform-origin:center center;padding:0;background:#fff}
-.wx-fs-mask.wx-fs-rot .wx-fs-card{width:100%;height:100%;max-height:none;border-radius:0;box-shadow:none}
+.wx-fs-mask.wx-fs-rot{inset:auto;left:50%;top:50%;width:100vh;height:100vw;width:100dvh;height:100dvw;transform:translate(-50%,-50%) rotate(90deg);transform-origin:center center;padding:0;background:#fff}
+.wx-fs-mask.wx-fs-rot .wx-fs-card{width:100%;height:100%;max-height:none;border-radius:0;box-shadow:none}body.embed .wx-fs-mask.wx-fs-rot .wx-fs-card{width:100%;height:100%}
 .wx-fs-card{width:min(100%,760px);max-height:100%;background:#fff;border-radius:14px;box-shadow:0 20px 60px rgba(0,0,0,.45);display:flex;flex-direction:column;overflow:hidden}
 .wx-fs-hd{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;border-bottom:1px solid #f1e9f5;font-size:11px;font-weight:600;color:#7b238c}
 .wx-fs-hd button{border:1px solid #e2d6ec;background:#fff;color:#5d4a68;border-radius:6px;padding:5px 11px;font-size:10px;font-family:inherit;cursor:pointer}
@@ -469,8 +469,8 @@ body.embed .wx-fs-hd{padding-top:calc(10px + env(safe-area-inset-top));padding-l
 body.embed .wx-fs-body{flex:1 1 auto;padding-bottom:calc(14px + env(safe-area-inset-bottom));padding-left:calc(10px + env(safe-area-inset-left));padding-right:calc(10px + env(safe-area-inset-right))}
 body.embed .wx-fs-body #wxChart{flex:0 0 auto;margin-top:8px}
 /* 全屏恒为横屏：真机物理竖放时把全屏舞台旋转 90° 铺满（安卓锁横屏成功则由视口自然变横；iOS/微信等无法锁定走此兜底） */
-.pt-fullscreen.pt-fs-rot{inset:auto;left:50%;top:50%;width:100dvh;height:100dvw;transform:translate(-50%,-50%) rotate(90deg);transform-origin:center center;padding:0;background:#fff;border-radius:0}
-.pt-fullscreen.pt-fs-rot .pt-fs-card{width:100%;height:100%;max-height:none;aspect-ratio:auto;border:0;border-radius:0;box-shadow:none}
+.pt-fullscreen.pt-fs-rot{inset:auto;left:50%;top:50%;width:100vh;height:100vw;width:100dvh;height:100dvw;transform:translate(-50%,-50%) rotate(90deg);transform-origin:center center;padding:0;background:#fff;border-radius:0}
+.pt-fullscreen.pt-fs-rot .pt-fs-card{width:100%;height:100%;max-height:none;aspect-ratio:auto;border:0;border-radius:0;box-shadow:none}body.embed .pt-fullscreen.pt-fs-rot .pt-fs-card{width:100%;height:100%}
 .pt-fullscreen.pt-fs-rot .pt-fs-status{display:none}
 .pt-fullscreen.pt-fs-rot .pt-fs-host{padding:14px 20px 18px}
 .pt-fullscreen .pt-fs-tip{display:none!important}
@@ -1125,47 +1125,63 @@ function buildWxXlsx(title, header, rows, cats, series){
 }
 
 // 全屏工具条：绝对定位在顶行头栏右端（原「实际/预测」位置）；清屏隐藏右栏后沿用上次位置
+// 关键：旋转舞台（pt-fs-rot，把整张卡片 rotate(90deg)）下，getBoundingClientRect 给的是旋转后的视口坐标，
+// 不能直接当成卡片内 top/left；统一先换算回卡片本地坐标（未旋转时的坐标），再定位/量宽。
 function alignFsActs(ov){
   if(!ov)return;
   const bar=ov.querySelector('.pt-fs-acts'),hd=ov.querySelector('.pt-chart-hd'),card=ov.querySelector('.pt-fs-card');
   if(!bar||!hd||!card)return;
-  const s=hd.getBoundingClientRect(),c=card.getBoundingClientRect();
+  const rot=ov.classList.contains('pt-fs-rot');
+  const cr=card.getBoundingClientRect(),W=card.offsetWidth,H=card.offsetHeight;
+  const loc=el=>{
+    if(!el)return null;
+    const r=el.getBoundingClientRect();
+    if(!rot)return {left:r.left-cr.left,top:r.top-cr.top,right:r.right-cr.left,bottom:r.bottom-cr.top,width:r.width,height:r.height};
+    // 顺时针旋转 90°：视口 x = 卡片本地 y（从上往下），视口 y = 卡片本地 x（从左往右）
+    const left=r.top-cr.top,right=r.bottom-cr.top;
+    const top=H-(r.right-cr.left),bottom=H-(r.left-cr.left);
+    return {left,top,right,bottom,width:right-left,height:bottom-top};
+  };
+  const s=loc(hd);
+  const c={left:0,top:0,right:W,bottom:H,width:W,height:H};
   // 清屏看曲线时右栏隐藏、头栏高度为0：沿用上次 top，右端改用占满整宽的左栏
   const main=ov.querySelector('.pt-ls-main');
   const sideEl=ov.querySelector('.pt-ls-side');
-  const m=main?main.getBoundingClientRect():s;
+  const m=main?loc(main):s;
   // 清屏看曲线：右栏头栏被隐藏（s.height=0），改用右栏作右缘锚点，
-  // 使「清屏/退出」两键落入右栏竖列（与数据态同为 979–1055），不再贴到曲线旁
-  const sr=sideEl?sideEl.getBoundingClientRect():null;
+  // 使「清屏/退出」两键落入右栏竖列（与数据态同为同一列），不再贴到曲线旁
+  const sr=sideEl?loc(sideEl):null;
   const a=s.height?s:(ov.classList.contains('pt-curve')&&sr&&sr.height?sr:m);
   const bd=parseFloat(getComputedStyle(card).borderTopWidth)||0;
-  if(a.height){
+  if(a&&a.height){
     bar.style.width='auto';  // 先取消旧宽度，避免子元素被压缩后再测量导致宽度不更新
     const bs=[...bar.querySelectorAll('.pt-fs-act')];
     const gap=parseFloat(getComputedStyle(bar).columnGap)||0;
     const col=getComputedStyle(bar).flexDirection==='column';
+    // 用 offsetWidth（布局宽）而不是 getBoundingClientRect().width，旋转后后者会变成布局高度
     ov._actsW=col
-      ? Math.max.apply(null,bs.map(b=>Math.round(b.getBoundingClientRect().width)))
-      : Math.round(bs.reduce((n,b)=>n+b.getBoundingClientRect().width,0)+gap*Math.max(0,bs.length-1));
+      ? Math.max.apply(null,bs.map(b=>Math.round(b.offsetWidth||0)))
+      : Math.round(bs.reduce((n,b)=>n+(b.offsetWidth||0),0)+gap*Math.max(0,bs.length-1));
     // 普通态横排：整组按钮（粒度下拉/下载/清屏/退出）右对齐到头栏右缘，间距统一 4px（头栏右侧用动态 padding 让出工具条宽度）；
     // 清屏态竖排锚定原栏右缘，顶部统一偏移 4px，保证清屏/退出与下方竖排键等距（5px）
     const clearMode=ov.classList.contains('pt-curve')||ov.classList.contains('pt-data');
     const dlBtn=ov.querySelector('#ptDownload');
-    const landNow=window.innerWidth>window.innerHeight;
-    if(!clearMode && landNow && dlBtn && dlBtn.getBoundingClientRect().width){
-      const d=dlBtn.getBoundingClientRect();
+    const dlR=dlBtn&&(dlBtn.offsetWidth||dlBtn.offsetHeight)?loc(dlBtn):null;
+    const landNow=W>=H;  // 舞台是否横屏（本地尺寸；旋转时物理视口是竖的，不能用 innerWidth/innerHeight 判断）
+    if(!clearMode && landNow && dlR && dlR.width){
+      const d=dlR;
       const bg=parseFloat(getComputedStyle(bar).columnGap)||0;
-      ov._actsTop=Math.max(0,Math.round(d.top-c.top-bd));
-      ov._actsLeft=Math.max(0,Math.round(s.right-c.left-bd-ov._actsW));
+      ov._actsTop=Math.max(0,Math.round(d.top-bd));
+      ov._actsLeft=Math.max(0,Math.round(s.right-bd-ov._actsW));
       hd.style.paddingRight=Math.round(ov._actsW+bg)+'px';
     }else{
       hd.style.paddingRight='';
       if(clearMode){
         const top0=sr?sr.top:s.top;
-        ov._actsTop=Math.max(0,Math.round(top0-c.top-bd+4));
-        ov._actsLeft=Math.max(0,Math.round(a.right-c.left-bd-ov._actsW));
+        ov._actsTop=Math.max(0,Math.round(top0-bd+4));
+        ov._actsLeft=Math.max(0,Math.round(a.right-bd-ov._actsW));
       }else if(s.height){
-        ov._actsLeft=Math.max(0,Math.round(a.right-c.left-bd-ov._actsW));
+        ov._actsLeft=Math.max(0,Math.round(a.right-bd-ov._actsW));
       }
     }
   }
@@ -1198,12 +1214,13 @@ function renderAggPlatform(host,prov,dates,curView,state){
     return {date:'日均',di:0,key:'agg_'+ln.dt,short:ln.short,full:ln.full||ln.short,dash:!!ln.dash,rows:rows,color:ln.dash?C_FC:C_ACT};
   });
   const singleSeries=!view.lines.some(l=>!l.dash);  // 负荷/新能源出力平台只给一条预测曲线（无实际）：实际键置灰，曲线由「预测」开关控制
-  const noActual=isLoad&&view.lines.some(l=>!l.dash)&&view.lines.some(l=>l.dash)&&!series.some(s=>!s.dash&&s.rows.some(r=>r));  // 用户负荷实际数据为空：实际键置灰（有数据时自动恢复紫色可切换）
+  const hasBoth=view.lines.some(l=>!l.dash)&&view.lines.some(l=>l.dash);  // 该视图同时有实际/预测两条线（日前/实时电价、用户负荷）
+  const noActual=hasBoth&&!series.some(s=>!s.dash&&s.rows.some(r=>r));  // 实际数据全空（如用户负荷、12-09 起的电价实际）：实际键置灰，有数据时自动恢复紫色可切换
   const visible=x=>state.vis[x.key]!==false&&(singleSeries?state.show.forecast!==false:state.show[x.dash?'forecast':'actual']!==false);
   const shown=series.filter(visible);
   const hasData=shown.some(x=>x.rows.some(r=>r));
   const ylab=(view.unit==='元/MWh')?'日均价格 ¥/MWh':(isLoad?'日均负荷/'+view.unit:(view.label+'日均/'+view.unit));
-  const naMsg=singleSeries?'平台仅提供预测曲线，暂无实际数据':'平台暂未返回实际负荷数据';
+  const naMsg=singleSeries?'平台仅提供预测曲线，暂无实际数据':(isLoad?'平台暂未返回实际负荷数据':'所选日期暂无实际电价数据');
   const kindSw=((singleSeries||noActual)
       ?'<button class="pt-toggle pt-toggle-na" type="button" data-sk="na" data-na="'+naMsg+'" title="'+naMsg+'">实际</button>'
       :'<button class="pt-toggle'+(state.show.actual?' on':'')+'" data-sk="actual">实际</button>')
@@ -1333,7 +1350,8 @@ function renderPlatform(host,prov,dates,curView,state){
   const axis=((drawn.find(x=>x.rows.length)||{}).rows||[]).map(r=>r.t);  // 全部为空(如公司曲线空态)时给空轴，不抛错
   const xCount=axis.length;
   const dataSeries=drawn.filter(x=>x.rows.length);
-  const noActual=isLoad&&view.lines.some(l=>!l.dash)&&view.lines.some(l=>l.dash)&&!drawn.some(x=>!x.dash&&x.rows.length);  // 用户负荷实际数据为空：实际键置灰（有数据时自动恢复紫色可切换）
+  const hasBoth=view.lines.some(l=>!l.dash)&&view.lines.some(l=>l.dash);  // 该视图同时有实际/预测两条线（日前/实时电价、用户负荷）
+  const noActual=hasBoth&&!drawn.some(x=>!x.dash&&x.rows.length);  // 所选日期的实际数据为空（如用户负荷、12-09 起的电价实际）：实际键置灰，有数据时自动恢复紫色可切换
 
   // 图例显隐按曲线 key；实际/预测批量开关按线型（dash=预测）
   state.vis=state.vis||{};
@@ -1361,7 +1379,7 @@ function renderPlatform(host,prov,dates,curView,state){
     +'<div class="pt-win-menu" id="ptWinMenu" role="listbox">'+WIN_OPTS.map(w=>
       '<button type="button" role="option" data-n="'+w.n+'"'+(w.n===win?' class="on" aria-selected="true"':'')+'>'+w.label+'</button>').join('')+'</div></span>';
   // 实际/预测亮灭开关：亮=显示，灭=隐藏；全屏时与4个视图按钮同排，竖屏仍在头栏
-  const naMsg=singleSeries?'平台仅提供预测曲线，暂无实际数据':'平台暂未返回实际负荷数据';
+  const naMsg=singleSeries?'平台仅提供预测曲线，暂无实际数据':(isLoad?'平台暂未返回实际负荷数据':'所选日期暂无实际电价数据');
   const kindSw=((singleSeries||noActual)
       ?'<button class="pt-toggle pt-toggle-na" type="button" data-sk="na" data-na="'+naMsg+'" title="'+naMsg+'">实际</button>'
       :'<button class="pt-toggle'+(state.show.actual?' on':'')+'" data-sk="actual">实际</button>')
@@ -1576,6 +1594,9 @@ function renderPlatform(host,prov,dates,curView,state){
       const rot=topMob&&window.innerHeight>window.innerWidth;  // 物理竖屏 + 全屏 → 旋转舞台呈横屏
       ov.classList.add('pt-fs-real');
       ov.classList.toggle('pt-fs-rot',rot);
+      // 旋转舞台按视口实际像素写死宽高：微信/旧版 WebKit 不认 dvh/dvw 时，舞台也不会塌成半屏
+      if(rot){ov.style.width=window.innerHeight+'px';ov.style.height=window.innerWidth+'px'}
+      else{ov.style.width='';ov.style.height=''}
       const stageW=rot?window.innerHeight:window.innerWidth;
       ov.classList.toggle('pt-fs-narrow',stageW<=839);
       if(window.__ORI_SYNC)window.__ORI_SYNC();
@@ -2273,10 +2294,9 @@ const WXDATA={"meta":{"source":"meter.zdflower.com 省级气象与电价预测�
           const legendH=(state.period==='short'&&state.stack==='overlay')?24:0;
           const usedL=10+14+(rangeChip?rangeChip.offsetHeight:0)+6+legendH;
           const availL=Math.max(150,fbody.clientHeight-usedL);
-          const contentW=Math.max(220,availW-RESERVE);
-          const estW=contentW-10-Math.min(300,Math.max(220,Math.round(contentW*0.38)));
-          const landW=Math.max(200,(chartBox&&chartBox.offsetWidth)||estW);
-          vh=Math.max(80,Math.min(760,Math.round(availL*320/landW)));
+          // 横屏（含手机旋转舞台）：宽度由网格按列宽给足，高度直接占满左栏剩余可用高度；
+          // 清屏看曲线时左栏即整幅画面，不再按宽度反算导致只占上半截、下方留一片空白
+          vh=Math.max(120,Math.min(760,Math.round(availL)));
         }else{
           const used=10+14+(rangeChip?rangeChip.offsetHeight:0)+16+8+6;  // 要素按钮已绝对定位到右侧，不再占高度
           const avail=Math.max(150,fbody.clientHeight-used);
@@ -2477,6 +2497,9 @@ const WXDATA={"meta":{"source":"meter.zdflower.com 省级气象与电价预测�
     const on=fsMask.classList.contains('on');
     const rot=on&&fsTopMob&&window.innerHeight>window.innerWidth;
     fsMask.classList.toggle('wx-fs-rot',rot);
+    // 旋转舞台按视口实际像素写死宽高：微信/旧版 WebKit 不认 dvh/dvw 时，舞台也不会塌成半屏
+    if(rot){fsMask.style.width=window.innerHeight+'px';fsMask.style.height=window.innerWidth+'px'}
+    else{fsMask.style.width='';fsMask.style.height=''}
     // 桌面窄窗（无移动 UA、不会旋转舞台）兜底：改回竖排单栏，避免横屏双栏在窄屏里把曲线挤窄
     const nar=on&&!rot&&!fsInFrame&&!fsTopMob&&window.innerHeight>window.innerWidth&&window.innerWidth<520;
     fsMask.classList.toggle('wx-fs-narrow',nar);
