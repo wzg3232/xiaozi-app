@@ -45,11 +45,13 @@ export function createHuaweiProvider({appId,appSecret,oauthUrl='https://oauth-lo
   }
   async function send(tokens,payload){
     const access=await accessToken();
-    const body={validate_only:false,message:{token:tokens,android:{notification:{title:payload.title,body:payload.body},data:JSON.stringify(payload.data||{})}}};
+    const body={validate_only:false,message:{token:tokens,android:{notification:{title:payload.title,body:payload.body,click_action:{type:3}},data:JSON.stringify(payload.data||{})}}};
     const response=await fetchImpl(String(pushBase).replace(/\/$/,'')+'/v1/'+encodeURIComponent(appId)+'/messages:send',{method:'POST',headers:{Authorization:'Bearer '+access,'Content-Type':'application/json'},body:JSON.stringify(body)});
     const text=await response.text();
     if(!response.ok)throw Error('Huawei Push HTTP '+response.status+' '+text.slice(0,200));
-    return {ok:true,status:response.status};
+    let result={};try{result=JSON.parse(text);}catch{}
+    if(result.code&&String(result.code)!=='80000000')throw Error('Huawei Push '+result.code+': '+(result.msg||'unknown error'));
+    return {ok:true,status:response.status,requestId:result.requestId||''};
   }
   return {configured,send};
 }

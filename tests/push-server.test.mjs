@@ -135,7 +135,17 @@ test('the Huawei provider requests an OAuth token, sends a notification message 
   assert.deepEqual(payload.message.token,['device-token-1']);
   assert.equal(payload.message.android.notification.title,'Title');
   assert.equal(payload.message.android.notification.body,'Body');
+  assert.deepEqual(payload.message.android.notification.click_action,{type:3});
   assert.deepEqual(JSON.parse(payload.message.android.data),{conversationId:'c1'});
   await provider.send(['device-token-2'],{title:'T2',body:'B2',data:{}});
   assert.equal(calls.filter(c=>c.url.includes('oauth-login')).length,1);
+});
+
+test('the Huawei provider rejects non-success business codes returned with HTTP 200',async()=>{
+  const fetchImpl=async(url)=>{
+    if(String(url).includes('oauth-login.cloud.huawei.com'))return new Response(JSON.stringify({access_token:'hw-token',expires_in:3600}),{status:200});
+    return new Response('{"code":"80100003","msg":"Illegal payload","requestId":"r1"}',{status:200});
+  };
+  const provider=createHuaweiProvider({appId:'app-id',appSecret:'app-secret',fetchImpl});
+  await assert.rejects(()=>provider.send(['device-token-1'],{title:'Title',body:'Body'}),/Huawei Push 80100003/);
 });
