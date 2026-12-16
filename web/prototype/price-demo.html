@@ -80,6 +80,7 @@ th{color:#806a8b;font-weight:600;background:#faf6fc;position:sticky;top:0}
 .dr-field.ph{color:#a8abb2}
 /* 日历弹层：白色卡片 + 星期表头 + 6×7 日格（区间浅蓝底、起止日蓝色圆点） */
 .dr-pop{position:fixed;z-index:4000;background:#fff;border:1px solid #e4e7ed;border-radius:8px;box-shadow:0 6px 20px rgba(0,0,0,.14);padding:6px 6px 0;font-family:inherit}
+.dr-pop.dr-pop-abs{position:absolute;z-index:60}
 .cal-hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:1px}
 .cal-hd b{font-size:11px;font-weight:600;color:#606266;letter-spacing:.2px}
 .cal-navs{display:flex;gap:0}
@@ -161,7 +162,9 @@ th{color:#806a8b;font-weight:600;background:#faf6fc;position:sticky;top:0}
 .pt-chart-hd{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:2px 0 0}
 .pt-chart-hd .pt-hd-l,.pt-chart-hd .pt-hd-r{display:inline-flex;align-items:center;gap:5px;flex-wrap:nowrap}
 .pt-chart-hd .pt-hd-l{gap:6px}
-.pt-chart-hd .pt-ylab{font-size:8px;color:#9a8aa4;white-space:nowrap}
+.pt-chart-hd .pt-ylab{font-size:8px;color:#9a8aa4;white-space:nowrap;display:inline-flex;align-items:center;min-width:0;overflow:hidden}
+.pt-ylab-lb{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pt-ylab-u{flex:none;white-space:nowrap}
 .pt-toggle{border:1px solid #e2d6ec;background:#f4f5f7;color:#9a8aa4;border-radius:5px;padding:4px 10px;font-size:10px;font-family:inherit;cursor:pointer;white-space:nowrap;line-height:1.3}
 .pt-toggle.on{background:#f3e8fa;border-color:#b98fd0;color:#7b238c;font-weight:600}
 .pt-toggle-na{opacity:.38;cursor:pointer}
@@ -485,12 +488,14 @@ html.force-port body.embed .phone{position:fixed;left:50%;top:50%;width:100dvh;h
 .pt-fullscreen .pt-tabs.pt-tabs-v .pt-tab,.pt-fullscreen .pt-tabs.pt-tabs-v .pt-toggle{flex:1 1 auto;text-align:center}
 /* 窄横屏（<=839px）：顶部五键收成紧凑一列不溢出；6 个视图键改 3×2 等宽网格，两行右缘同样对齐 */
 /* 窄横屏（全屏舞台宽度<=839）：由 JS 按舞台实际宽度打 pt-fs-narrow 类；旋转舞台下媒体查询看到的是物理竖屏宽度，不能再用 @media width */
-.pt-fullscreen.pt-fs-narrow .pt-ylab{display:none}
-.pt-fullscreen.pt-fs-narrow .pt-win-btn{font-size:10px;padding:2px 5px;height:25px}
-.pt-fullscreen.pt-fs-narrow .pt-dl{font-size:10px;padding:5px 4px}
+.pt-fullscreen.pt-fs-narrow .pt-ylab{font-size:8px;min-width:0;flex:0 1 auto}
+.pt-fullscreen.pt-fs-narrow:not(.pt-curve):not(.pt-data) .pt-chart-hd .pt-hd-l{gap:2px;flex-wrap:nowrap}
+.pt-fullscreen.pt-fs-narrow .pt-chart-hd .pt-hd-l .pt-win,.pt-fullscreen.pt-fs-narrow .pt-chart-hd .pt-hd-l .pt-dl{flex:none}
+.pt-fullscreen.pt-fs-narrow .pt-win-btn{font-size:10px;padding:2px 3px;height:25px}
+.pt-fullscreen.pt-fs-narrow .pt-dl{font-size:10px;padding:5px 3px}
 .pt-fullscreen.pt-fs-narrow:not(.pt-curve):not(.pt-data) .pt-fs-acts .pt-fs-act,
 .pt-fullscreen.pt-fs-narrow:not(.pt-curve):not(.pt-data) .pt-fs-acts #ptFsClear,
-.pt-fullscreen.pt-fs-narrow:not(.pt-curve):not(.pt-data) .pt-fs-acts #ptFsExit{width:auto;min-width:0;padding:0 8px;font-size:10px}
+.pt-fullscreen.pt-fs-narrow:not(.pt-curve):not(.pt-data) .pt-fs-acts #ptFsExit{width:auto;min-width:0;padding:0 5px;font-size:10px}
 .pt-fullscreen.pt-fs-narrow .pt-tabs.pt-tabs-v{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;overflow:visible}
 .pt-fullscreen.pt-fs-narrow .pt-tabs.pt-tabs-v .pt-tab,.pt-fullscreen.pt-fs-narrow .pt-tabs.pt-tabs-v .pt-toggle{width:auto;min-width:0;padding:6px 2px;text-align:center}
 </style>
@@ -1219,7 +1224,7 @@ function renderAggPlatform(host,prov,dates,curView,state){
   const visible=x=>state.vis[x.key]!==false&&(singleSeries?state.show.forecast!==false:state.show[x.dash?'forecast':'actual']!==false);
   const shown=series.filter(visible);
   const hasData=shown.some(x=>x.rows.some(r=>r));
-  const ylab=(view.unit==='元/MWh')?'日均价格 ¥/MWh':(isLoad?'日均负荷/'+view.unit:(view.label+'日均/'+view.unit));
+  const ylab=(view.unit==='元/MWh')?'<span class="pt-ylab-lb">日均价格&nbsp;</span><span class="pt-ylab-u">¥/MWh</span>':(isLoad?'<span class="pt-ylab-lb">日均负荷</span><span class="pt-ylab-u">/'+view.unit+'</span>':'<span class="pt-ylab-lb">'+view.label+'日均</span><span class="pt-ylab-u">/'+view.unit+'</span>');
   const naMsg=singleSeries?'平台仅提供预测曲线，暂无实际数据':(isLoad?'平台暂未返回实际负荷数据':'所选日期暂无实际电价数据');
   const kindSw=((singleSeries||noActual)
       ?'<button class="pt-toggle pt-toggle-na" type="button" data-sk="na" data-na="'+naMsg+'" title="'+naMsg+'">实际</button>'
@@ -1373,7 +1378,7 @@ function renderPlatform(host,prov,dates,curView,state){
   const dlBtn='<button class="pt-dl" id="ptDownload">↓ 下载</button>';
   const viewBtns=isLoad?'':PT_VIEWS.map(v=>
     '<button class="pt-tab'+(v.key===curView?' on':'')+'" data-vk="'+v.key+'">'+v.label+'</button>').join('');
-  const ylab=(view.unit==='元/MWh')?'价格 ¥/MWh':(view.source==='load'?'负荷/'+view.unit:(view.label+'/'+view.unit));
+  const ylab=(view.unit==='元/MWh')?'<span class="pt-ylab-lb">价格&nbsp;</span><span class="pt-ylab-u">¥/MWh</span>':(view.source==='load'?'<span class="pt-ylab-lb">负荷</span><span class="pt-ylab-u">/'+view.unit+'</span>':'<span class="pt-ylab-lb">'+view.label+'</span><span class="pt-ylab-u">/'+view.unit+'</span>');
   const winCur=(WIN_OPTS.find(w=>w.n===win)||WIN_OPTS[0]).label;
   const winSel='<span class="pt-win" id="ptWinWrap"><button class="pt-win-btn" id="ptWinBtn" type="button" aria-haspopup="listbox" aria-expanded="false">'+winCur+'<i>▾</i></button>'
     +'<div class="pt-win-menu" id="ptWinMenu" role="listbox">'+WIN_OPTS.map(w=>
@@ -1734,8 +1739,37 @@ window.DR=(function(){
   const ymd=(y,m,d)=>y+'-'+pad(m)+'-'+pad(d);
   const WK=['日','一','二','三','四','五','六'];
   let pop=null,cur=null;
+  // 旋转全屏舞台（手机竖屏兜底：整张卡片 rotate(90deg)）：弹层需挂进舞台内部并切回舞台本地坐标系，
+  // 否则挂在 body 上不随舞台旋转、且 getBoundingClientRect 是旋转后的视口坐标，弹层会漂到画面中间乱飞。
+  function rotStageOf(field){
+    const st=field&&field.closest?field.closest('.pt-fullscreen.pt-fs-rot,.wx-fs-mask.wx-fs-rot'):null;
+    return st&&st.contains(field)?st:null;
+  }
   function place(){
     if(!pop||!cur)return;
+    if(!cur.field.isConnected){closeAll();return}
+    const stage=rotStageOf(cur.field);
+    if(stage){
+      if(pop.parentNode!==stage)stage.appendChild(pop);
+      pop.classList.add('dr-pop-abs');
+      const sr=stage.getBoundingClientRect();
+      const SW=stage.offsetWidth||stage.clientWidth,SH=stage.offsetHeight||stage.clientHeight;
+      const fr=cur.field.getBoundingClientRect();
+      // 顺时针旋转 90°：视口坐标反算回舞台本地坐标（未旋转坐标系）
+      const fl=fr.top-sr.top;
+      const ft=SH-(fr.right-sr.left);
+      const fh=fr.right-fr.left;
+      const W=Math.round(Math.min(248,SW-16));
+      pop.style.width=W+'px';
+      pop.style.left=Math.round(Math.max(8,Math.min(fl,SW-W-8)))+'px';
+      const h=pop.offsetHeight||240;
+      let top=ft+fh+6;
+      if(top+h>SH-8)top=Math.max(8,ft-h-6);
+      pop.style.top=Math.round(top)+'px';
+      return;
+    }
+    if(pop.parentNode!==document.body)document.body.appendChild(pop);
+    pop.classList.remove('dr-pop-abs');
     const r=cur.field.getBoundingClientRect();
     const W=Math.round(Math.min(248,window.innerWidth-16));
     pop.style.width=W+'px';
@@ -1756,6 +1790,7 @@ window.DR=(function(){
     document.removeEventListener('click',onDoc,true);
     document.removeEventListener('keydown',onKey);
     document.removeEventListener('scroll',onScroll,true);
+    window.removeEventListener('resize',place);
     cur=null;
   }
   function onDoc(e){
@@ -1767,8 +1802,11 @@ window.DR=(function(){
   function onKey(e){if(e.key==='Escape')closeAll()}
   function onScroll(){
     if(!pop||!cur)return;
-    const r=cur.field.getBoundingClientRect();
-    if(r.bottom<0||r.top>window.innerHeight){closeAll();return}
+    if(!cur.field.isConnected||!pop.isConnected){closeAll();return}
+    if(!rotStageOf(cur.field)){
+      const r=cur.field.getBoundingClientRect();
+      if(r.bottom<0||r.top>window.innerHeight){closeAll();return}
+    }
     place();
   }
   function syncText(field,conf){
@@ -1785,6 +1823,7 @@ window.DR=(function(){
       field.innerHTML='<span class="dr-s">开始日期</span><span class="dr-dash">—</span><span class="dr-e">结束日期</span><i class="dr-ico"></i>';
       field.onclick=e=>{
         e.stopPropagation();
+        if(pop&&(!pop.isConnected||!cur||!cur.field.isConnected))closeAll();
         if(pop&&cur&&cur.field===field){closeAll();return}
         open(field._drConf);
       };
@@ -1806,6 +1845,7 @@ window.DR=(function(){
       document.addEventListener('click',onDoc,true);
       document.addEventListener('keydown',onKey);
       document.addEventListener('scroll',onScroll,true);
+      window.addEventListener('resize',place);
     },0);
   }
   function syncDraft(field,st){
