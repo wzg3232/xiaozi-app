@@ -1742,8 +1742,10 @@ window.DR=(function(){
   let pop=null,cur=null;
   // 旋转全屏舞台（手机竖屏兜底：整张卡片 rotate(90deg)）：弹层需挂进舞台内部并切回舞台本地坐标系，
   // 否则挂在 body 上不随舞台旋转、且 getBoundingClientRect 是旋转后的视口坐标，弹层会漂到画面中间乱飞。
+  // 任何全屏舞台（含安卓原生全屏 + 锁横屏成功、未旋转的场景）：原生全屏时浏览器只渲染全屏元素（top layer），
+  // 弹层若还挂在 body 上会被盖住看不见，所以必须挂进全屏元素内部并按舞台本地坐标定位。
   function rotStageOf(field){
-    const st=field&&field.closest?field.closest('.pt-fullscreen.pt-fs-rot,.wx-fs-mask.wx-fs-rot'):null;
+    const st=field&&field.closest?field.closest('.pt-fullscreen,.wx-fs-mask'):null;
     return st&&st.contains(field)?st:null;
   }
   function place(){
@@ -1756,10 +1758,19 @@ window.DR=(function(){
       const sr=stage.getBoundingClientRect();
       const SW=stage.offsetWidth||stage.clientWidth,SH=stage.offsetHeight||stage.clientHeight;
       const fr=cur.field.getBoundingClientRect();
-      // 顺时针旋转 90°：视口坐标反算回舞台本地坐标（未旋转坐标系）
-      const fl=fr.top-sr.top;
-      const ft=SH-(fr.right-sr.left);
-      const fh=fr.right-fr.left;
+      const rot=stage.classList.contains('pt-fs-rot')||stage.classList.contains('wx-fs-rot');
+      let fl,ft,fh;
+      if(rot){
+        // 顺时针旋转 90°：视口坐标反算回舞台本地坐标（未旋转坐标系）
+        fl=fr.top-sr.top;
+        ft=SH-(fr.right-sr.left);
+        fh=fr.right-fr.left;
+      }else{
+        // 未旋转的全屏舞台（桌面横屏 / 安卓原生全屏+锁横屏）：舞台即视口，直接取相对舞台的坐标
+        fl=fr.left-sr.left;
+        ft=fr.top-sr.top;
+        fh=fr.bottom-fr.top;
+      }
       const W=Math.round(Math.min(248,SW-16));
       pop.style.width=W+'px';
       pop.style.left=Math.round(Math.max(8,Math.min(fl,SW-W-8)))+'px';
