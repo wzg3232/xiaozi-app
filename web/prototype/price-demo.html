@@ -468,7 +468,7 @@ body.embed .pt-fullscreen:not(.pt-fs-real) .pt-fs-card{border:0;border-radius:0;
 body.embed .pt-fullscreen:not(.pt-fs-real) .pt-fs-status{display:none}
 /* 气象「全屏看图」在手机上也铺满整屏，不再是一个浮在半空的小卡片 */
 body.embed .wx-fs-mask{padding:0}
-body.embed .wx-fs-card{width:100%;height:100dvh;max-height:none;border-radius:0;box-shadow:none}
+body.embed .wx-fs-card{width:100%;height:100%;max-height:none;border-radius:0;box-shadow:none}
 body.embed .wx-fs-hd{padding-top:calc(10px + env(safe-area-inset-top));padding-left:calc(14px + env(safe-area-inset-left));padding-right:calc(14px + env(safe-area-inset-right))}
 body.embed .wx-fs-body{flex:1 1 auto;padding-bottom:calc(14px + env(safe-area-inset-bottom));padding-left:calc(10px + env(safe-area-inset-left));padding-right:calc(10px + env(safe-area-inset-right))}
 body.embed .wx-fs-body #wxChart{flex:0 0 auto;margin-top:8px}
@@ -2345,7 +2345,11 @@ const WXDATA={"meta":{"source":"meter.zdflower.com 省级气象与电价预测�
           if(chartBox){chartBox.style.width='';chartBox.style.marginLeft='';chartBox.style.marginRight=''}
           const legendH=(state.period==='short'&&state.stack==='overlay')?24:0;
           const usedL=10+14+(rangeChip?rangeChip.offsetHeight:0)+6+legendH;
-          const availL=Math.max(150,fbody.clientHeight-usedL);
+          // 横屏全屏的真实高度 = 视口短边（竖持旋转舞台与物理横屏都成立）；同时不超出容器实测高度，
+          // 防止个别内核横屏后 dvh/布局视口仍返回竖屏高度、把卡片撑高导致曲线超高被裁
+          const shortSide=Math.min(window.innerWidth||9999,window.innerHeight||9999);
+          const hdrH=(fsCurve||fsData)?0:35;
+          const availL=Math.max(130,Math.min(fbody.clientHeight,shortSide-hdrH)-usedL);
           // 横屏（含手机旋转舞台）：宽度由网格按列宽给足，高度直接占满左栏剩余可用高度；
           // 清屏看曲线时左栏即整幅画面，不再按宽度反算导致只占上半截、下方留一片空白
           vh=Math.max(120,Math.min(760,Math.round(availL)));
@@ -2537,6 +2541,7 @@ const WXDATA={"meta":{"source":"meter.zdflower.com 省级气象与电价预测�
   const fsInFrame=window.self!==window.top;
   const fsIsMobile=/Android|iPhone|iPad|iPod|Mobile/i.test(fsUA)||fsInFrame;
   const fsInWeixin=/MicroMessenger/i.test(fsUA);
+  const fsStageOnly=/OpenHarmony|ArkWeb/i.test(fsUA);  // 鸿蒙原生全屏层强制 width/height:100%!important、transform:none!important，旋转舞台会失效，改用 CSS 旋转舞台
   const fsIsLand=()=>window.innerWidth>window.innerHeight;
   const fsReqNative=()=>{try{const fn=fsMask.requestFullscreen||fsMask.webkitRequestFullscreen||fsMask.msRequestFullscreen;const p=fn&&fn.call(fsMask);if(p&&p.then)return p.then(()=>{fsEntered=true}).catch(()=>{});}catch(e){}return Promise.resolve()};
   const fsLock=()=>{try{const so=screen.orientation;if(so&&so.lock){const p=so.lock('landscape');if(p&&p.catch)p.catch(()=>{})}}catch(e){}};
@@ -2549,18 +2554,26 @@ const WXDATA={"meta":{"source":"meter.zdflower.com 省级气象与电价预测�
   function fsSyncRot(){
     if(!fsMask)return;
     const on=fsMask.classList.contains('on');
-    const rot=on&&fsTopMob&&window.innerHeight>window.innerWidth;
+    const realFs=!!(document.fullscreenElement===fsMask||document.webkitFullscreenElement===fsMask);
+    // 原生全屏接管时 :fullscreen 会强制 width/height:100%!important、transform:none!important，旋转舞台无效
+    const rot=on&&fsTopMob&&!realFs&&window.innerHeight>window.innerWidth;
     fsMask.classList.toggle('wx-fs-rot',rot);
-    // 旋转舞台按视口实际像素写死宽高：微信/旧版 WebKit 不认 dvh/dvw 时，舞台也不会塌成半屏
-    if(rot){fsMask.style.width=window.innerHeight+'px';fsMask.style.height=window.innerWidth+'px'}
+    // 舞台/全屏层按视口短边写死像素尺寸：不依赖 100dvh（部分内核横屏后 dvh 仍按竖屏高度返回，会把卡片撑高一倍）
+    if(on&&fsTopMob&&!realFs&&!fsInFrame){
+      if(rot){fsMask.style.width=window.innerHeight+'px';fsMask.style.height=window.innerWidth+'px'}
+      else{fsMask.style.width=Math.max(window.innerWidth,window.innerHeight)+'px';fsMask.style.height=Math.min(window.innerWidth,window.innerHeight)+'px'}
+    }else if(rot){fsMask.style.width=window.innerHeight+'px';fsMask.style.height=window.innerWidth+'px'}
     else{fsMask.style.width='';fsMask.style.height=''}
-    // 桌面窄窗（无移动 UA、不会旋转舞台）兜底：改回竖排单栏，避免横屏双栏在窄屏里把曲线挤窄
-    const nar=on&&!rot&&!fsInFrame&&!fsTopMob&&window.innerHeight>window.innerWidth&&window.innerWidth<520;
+    // 竖排单栏兜底：桌面窄窗；或原生全屏已接管但设备没旋转（锁横屏失败）时按竖屏单栏显示，避免横屏双栏被挤进竖屏
+    const nar=on&&!rot&&((realFs&&window.innerHeight>window.innerWidth)||(!fsInFrame&&!fsTopMob&&!realFs&&window.innerHeight>window.innerWidth&&window.innerWidth<520));
     fsMask.classList.toggle('wx-fs-narrow',nar);
     if(window.__ORI_SYNC)window.__ORI_SYNC();
   }
   function fsOnRz(){if(!fsPh)return;clearTimeout(rzT);fsSyncRot();rzT=setTimeout(()=>{render();fsSyncTip()},120)}
-  function fsOnFc(){if(fsPh&&fsEntered&&!document.fullscreenElement&&!document.webkitFullscreenElement){fsEntered=false;closeFs()}}
+  function fsOnFc(){
+    if(fsPh&&fsEntered&&!document.fullscreenElement&&!document.webkitFullscreenElement){fsEntered=false;closeFs();return}
+    if(fsPh){fsSyncRot();setTimeout(()=>{if(!fsPh)return;fsSyncRot();render();fsSyncTip()},200)}
+  }
   let fsMoved=[];
   function openFs(){
     if(!fsMask||!fsBody||fsPh)return;
@@ -2596,7 +2609,8 @@ const WXDATA={"meta":{"source":"meter.zdflower.com 省级气象与电价预测�
       : '请把手机<b>横过来</b>，内容将自动铺满全屏';
     fsSyncTip();
     if(fsInFrame){try{window.parent.postMessage({qfs:'on'},'*')}catch(e){}}
-    else{fsReqNative().then(()=>{if(fsEntered)fsLock();fsSyncRot();fsSyncTip()})}
+    else if(fsStageOnly){render();fsSyncRot();fsSyncTip()}
+    else{fsReqNative().then(()=>{if(fsEntered)fsLock();fsSyncRot();fsSyncTip();setTimeout(()=>{if(fsPh){fsSyncRot();render()}},260)})}
     render();
   }
   function closeFs(){
@@ -2609,7 +2623,7 @@ const WXDATA={"meta":{"source":"meter.zdflower.com 省级气象与电价预测�
     if(fsBody)fsBody.innerHTML='';
     fsPh=null;
     clearTimeout(rzT);
-    if(fsMask){fsMask.classList.remove('on','wx-fs-curve','wx-fs-data','wx-fs-rot','wx-fs-narrow');fsResetActs()}
+    if(fsMask){fsMask.classList.remove('on','wx-fs-curve','wx-fs-data','wx-fs-rot','wx-fs-narrow');fsMask.style.width='';fsMask.style.height='';fsResetActs()}
     if(window.__ORI_SYNC)window.__ORI_SYNC();
     document.body.style.overflow='';
     if(fsTip)fsTip.style.display='none';
