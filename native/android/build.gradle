@@ -1,0 +1,74 @@
+plugins {
+    id 'com.android.application' version '8.13.2'
+}
+
+def envOr = { String name, String fallback -> System.getenv(name) ?: fallback }
+def keystorePath = envOr('ICHAT_KEYSTORE', '../../build-tools/ichat-demo.keystore')
+def packageVersion = envOr('ICHAT_VERSION_NAME', '1.4.1')
+def packageVersionCode = envOr('ICHAT_VERSION_CODE', '12').toInteger()
+// Preview label kept as unicode escapes so this script stays pure ASCII.
+def previewLabel = '\u5c0f\u7d2b\u5728 \u9884\u89c8'
+
+android {
+    namespace 'com.ichat.studio'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId 'com.ichat.studio'
+        minSdk 24
+        targetSdk 36
+        versionCode packageVersionCode
+        versionName packageVersion
+    }
+
+    sourceSets {
+        main {
+            manifest.srcFile 'AndroidManifest.xml'
+            java.srcDirs = ['src']
+            res.srcDirs = ['res']
+            assets.srcDirs = ['../../dist']
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+
+    signingConfigs {
+        ichat {
+            storeFile file(keystorePath)
+            storePassword envOr('ICHAT_KEYSTORE_PASSWORD', 'android')
+            keyAlias envOr('ICHAT_KEY_ALIAS', 'ichat-demo')
+            keyPassword envOr('ICHAT_KEY_PASSWORD', 'android')
+        }
+    }
+
+    flavorDimensions 'edition'
+    productFlavors {
+        standard {
+            dimension 'edition'
+            manifestPlaceholders = [appLabel: '\u5c0f\u7d2b\u5728', cameraAuthority: 'com.ichat.studio.camera']
+        }
+        preview {
+            dimension 'edition'
+            applicationIdSuffix '.preview'
+            manifestPlaceholders = [appLabel: previewLabel, cameraAuthority: 'com.ichat.studio.preview.camera']
+        }
+    }
+
+    buildTypes {
+        debug {
+            signingConfig signingConfigs.ichat
+        }
+        release {
+            signingConfig signingConfigs.ichat
+            minifyEnabled false
+        }
+    }
+
+    lint {
+        abortOnError false
+        checkReleaseBuilds false
+    }
+}
