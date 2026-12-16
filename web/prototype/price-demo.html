@@ -2,10 +2,11 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no">
 <title>小紫 · 电价预测（手机版）</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
+html,body{touch-action:manipulation}
 html{scrollbar-width:none}html::-webkit-scrollbar{display:none}
 body{font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:#eae3ef;color:#4a3d52;display:flex;justify-content:center;padding:18px 10px 30px}
 .phone{width:390px;max-width:100%;background:#faf7fc;border-radius:38px;box-shadow:0 18px 50px rgba(80,50,100,.22);overflow:hidden;border:8px solid #2f2436;position:relative}
@@ -2659,6 +2660,35 @@ const WXDATA={"meta":{"source":"meter.zdflower.com 省级气象与电价预测�
   window.addEventListener('resize',window.__ORI_SYNC);
   window.addEventListener('orientationchange',function(){setTimeout(window.__ORI_SYNC,300)});
   window.__ORI_SYNC();
+})();
+
+/* ===== 禁止整页缩放：捏合/双击不改变页面大小（表格自身双指缩放保留） ===== */
+(function(){
+  var doc=document;
+  // iOS Safari 会忽略 viewport 的 user-scalable=no：用 gesture 事件阻止原生缩放
+  ['gesturestart','gesturechange','gestureend'].forEach(function(n){
+    doc.addEventListener(n,function(e){e.preventDefault()},{passive:false});
+  });
+  // 双指在页面其它位置捏合：阻止浏览器缩放；表格（.pt-table-wrap）内仍走它自己的双指缩放逻辑
+  doc.addEventListener('touchmove',function(e){
+    if(e.touches&&e.touches.length>1){
+      var t=e.target;
+      if(t&&t.closest&&t.closest('.pt-table-wrap'))return;
+      e.preventDefault();
+    }
+  },{passive:false});
+  // 双击放大：排除按钮/输入/表格等交互元素，避免影响正常点击
+  doc.addEventListener('dblclick',function(e){e.preventDefault()},{passive:false});
+  var lastTap=0,lastX=0,lastY=0;
+  doc.addEventListener('touchend',function(e){
+    if(e.touches&&e.touches.length)return;
+    var t=e.target;
+    if(t&&t.closest&&t.closest('button,a,input,textarea,select,[role="button"],.pt-toggle,.cal-cell,.pt-lg-group,.tab,.pt-table-wrap')){lastTap=0;return}
+    var c=e.changedTouches&&e.changedTouches[0];if(!c)return;
+    var now=Date.now();
+    if(now-lastTap<300&&Math.abs(c.clientX-lastX)<30&&Math.abs(c.clientY-lastY)<30){e.preventDefault();lastTap=0}
+    else{lastTap=now;lastX=c.clientX;lastY=c.clientY}
+  },{passive:false});
 })();
 
 /* ===== 嵌入模式：?embed=1[&page=price] 时按手机原生页面显示 ===== */
