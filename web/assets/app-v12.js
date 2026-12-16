@@ -181,7 +181,7 @@ function searchHitHtml(needle,convCount){
   if(hits.length){
     return `<div class="list-label">匹配的消息（${hits.length}）</div>`+hits.map(m=>{
       const conv=state.conversations.find(c=>c.id===m.conversationId),title=conv?chatTitle(conv):'会话';
-      return `<button type="button" class="conversation" data-action="search-result" data-id="${esc(m.id)}" data-conversation="${esc(m.conversationId)}" aria-label="跳转到匹配的消息"><span class="conversation-body"><span class="conversation-line"><span class="conversation-name">${esc(title)}</span><span class="conversation-time">${time(m.createdAt)}</span></span><span class="conversation-line"><span class="conversation-preview">${highlightText(messageSummary(m),needle)}</span></span></span></button>`;
+      return `<button type="button" class="conversation" data-action="search-result" data-id="${esc(m.id)}" data-conversation="${esc(m.conversationId)}" aria-label="跳转到匹配的消息"><span class="conversation-body"><span class="conversation-line"><span class="conversation-name">${esc(title)}</span><span class="conversation-time">${time(m.createdAt)}</span></span><span class="conversation-line"><span class="conversation-preview">${m.matchType==='fuzzy'||m.matchType==='loose'?'<span class="search-fuzzy-tag" title="模糊匹配">≈</span> ':''}${highlightText(messageSummary(m),needle)}</span></span></span></button>`;
     }).join('');
   }
   if(!convCount)return '<div class="empty-list"><b>没有找到匹配内容</b>可以试试会话名称、对方账号，或消息里的关键词。</div>';

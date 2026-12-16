@@ -5,7 +5,7 @@ export function readSettings(userId){try{const saved=JSON.parse(localStorage.get
 export function writeSettings(userId,settings){localStorage.setItem('ichat.reminders.'+userId,JSON.stringify(settings));}
 export function unlockAudio(){
   if(isNative)return;
-  try{const Audio=window.AudioContext||window.webkitAudioContext;if(!Audio)return;audio??=new Audio();if(audio.state==='suspended')audio.resume().catch(()=>{});}catch{}
+  try{const Audio=window.AudioContext||window.webkitAudioContext;if(!Audio)return;if(!audio)audio=new Audio();if(audio.state==='suspended')audio.resume().catch(()=>{});}catch{}
 }
 export async function play(settings,{test=false}={}){
   const now=Date.now();if(!test&&now-lastAlert<1500)return;lastAlert=now;
