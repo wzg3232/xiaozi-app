@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.ichat.studio" android:versionCode="12" android:versionName="1.4.1">
-  <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="36" />
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
   <uses-permission android:name="android.permission.INTERNET" />
   <uses-permission android:name="android.permission.CAMERA" />
   <uses-permission android:name="android.permission.RECORD_AUDIO" />
@@ -18,11 +17,11 @@
   <uses-feature android:name="android.hardware.location" android:required="false" />
   <uses-feature android:name="android.hardware.location.gps" android:required="false" />
   <uses-feature android:name="android.hardware.location.network" android:required="false" />
-  <application android:label="小紫在" android:icon="@drawable/ic_launcher" android:allowBackup="false" android:usesCleartextTraffic="true" android:hardwareAccelerated="true" android:theme="@style/XiaoziTheme" android:supportsRtl="true" android:enableOnBackInvokedCallback="true">
+  <application android:label="${appLabel}" android:icon="@drawable/ic_launcher" android:allowBackup="false" android:usesCleartextTraffic="true" android:hardwareAccelerated="true" android:theme="@style/XiaoziTheme" android:supportsRtl="true" android:enableOnBackInvokedCallback="true">
     <activity android:name="com.ichat.studio.MainActivity" android:exported="true" android:screenOrientation="portrait" android:configChanges="orientation|screenSize|keyboardHidden" android:windowSoftInputMode="adjustResize">
       <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
     </activity>
-    <provider android:name="com.ichat.studio.CameraCaptureProvider" android:authorities="com.ichat.studio.camera" android:exported="false" android:grantUriPermissions="true" />
+    <provider android:name="com.ichat.studio.CameraCaptureProvider" android:authorities="${cameraAuthority}" android:exported="false" android:grantUriPermissions="true" />
     <service android:name="com.ichat.studio.MessageNotificationService" android:exported="false" android:foregroundServiceType="dataSync" android:stopWithTask="false" />
   </application>
 </manifest>
