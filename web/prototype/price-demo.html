@@ -2532,7 +2532,9 @@ const WXDATA={"meta":{"source":"meter.zdflower.com 省级气象与电价预测�
   const fsUnlock=()=>{try{const so=screen.orientation;if(so&&so.unlock)so.unlock()}catch(e){}};
   const fsExit=()=>{try{if(document.fullscreenElement||document.webkitFullscreenElement){const fn=document.exitFullscreen||document.webkitExitFullscreen;if(fn)fn.call(document)}}catch(e){}};
   const fsSyncTip=()=>{if(fsTip)fsTip.style.display='none'};
-  const fsTopMob=window.self===window.top&&/Android|iPhone|iPad|iPod|Mobile|HarmonyOS/i.test(fsUA);
+  const fsTouchMob=((navigator.maxTouchPoints||0)>0||(window.matchMedia&&window.matchMedia('(pointer:coarse)').matches))
+    &&Math.min((window.screen&&screen.width)||9999,(window.screen&&screen.height)||9999)<=900;
+  const fsTopMob=window.self===window.top&&(/Android|iPhone|iPad|iPod|Mobile|HarmonyOS|OpenHarmony|ArkWeb/i.test(fsUA)||fsTouchMob);
   function fsSyncRot(){
     if(!fsMask)return;
     const on=fsMask.classList.contains('on');
@@ -2651,7 +2653,11 @@ const WXDATA={"meta":{"source":"meter.zdflower.com 省级气象与电价预测�
 /* ===== 方向规则：普通页恒为竖屏，点全屏后才横屏（真机顶层页面；桌面预览框由外壳转横屏） ===== */
 (function(){
   var ua=navigator.userAgent||'';
-  var topMob=window.self===window.top&&/Android|iPhone|iPad|iPod|Mobile|HarmonyOS/i.test(ua);
+  // 手机判定：除常见 UA 外，补充鸿蒙 NEXT（OpenHarmony/ArkWeb，UA 不含 Android）与触摸设备兜底，
+  // 否则这些手机竖屏点全屏不会走旋转舞台，横屏双栏会被直接挤进竖屏里。
+  var touchMob=((navigator.maxTouchPoints||0)>0||(window.matchMedia&&window.matchMedia('(pointer:coarse)').matches))
+    &&Math.min((window.screen&&screen.width)||9999,(window.screen&&screen.height)||9999)<=900;
+  var topMob=window.self===window.top&&(/Android|iPhone|iPad|iPod|Mobile|HarmonyOS|OpenHarmony|ArkWeb/i.test(ua)||touchMob);
   window.__ORI_TOP_MOB=topMob;
   window.__ORI_SYNC=function(){
     var fsOpen=!!document.querySelector('.pt-fullscreen,.wx-fs-mask.on');
