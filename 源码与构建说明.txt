@@ -53,3 +53,11 @@ node_modules、录屏和历史安装包均未进入本包。通过 npm ci 安装
 
 checksums.json 包含每个交付文件的 SHA256（清单本身除外）。
 不要直接运行其他历史版本的升级脚本；本包不会自动修改当前线上服务。
+
+五、管理台（Node + SQLite，2026-12-18 增补）
+当前分支新增 /admin 管理台，与 App 共用 Node 进程、SQLite 和账号体系，不引入其他管理平台。
+先执行 npm run build，再启动服务，然后给已有账号授权管理员：
+    node scripts/make-admin.mjs <username>
+浏览器打开 http://127.0.0.1:4200/admin，用该账号登录。取消管理员可加 --revoke。
+管理台支持用户查询、禁用/启用、强制下线，以及会话/群聊/消息查看和管理员撤回消息。
+详细说明见 docs/管理台说明.md。
