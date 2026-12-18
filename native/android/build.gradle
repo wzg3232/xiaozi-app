@@ -1,5 +1,21 @@
+buildscript {
+    repositories {
+        google()
+        mavenCentral()
+        maven { url 'https://developer.huawei.com/repo/' }
+    }
+    dependencies {
+        classpath 'com.huawei.agconnect:agcp:1.9.6.301'
+    }
+}
+
 plugins {
     id 'com.android.application' version '8.13.2'
+}
+
+// The AppGallery Connect plugin needs native/android/agconnect-services.json (not tracked in git).
+if (file('agconnect-services.json').exists()) {
+    apply plugin: 'com.huawei.agconnect'
 }
 
 def envOr = { String name, String fallback -> System.getenv(name) ?: fallback }
@@ -71,4 +87,9 @@ android {
         abortOnError false
         checkReleaseBuilds false
     }
+}
+
+dependencies {
+    implementation 'com.huawei.hms:push:6.13.0.302'
+    implementation 'com.huawei.agconnect:agconnect-core:1.9.6.301'
 }

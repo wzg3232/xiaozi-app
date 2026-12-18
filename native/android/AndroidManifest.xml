@@ -23,5 +23,8 @@
     </activity>
     <provider android:name="com.ichat.studio.CameraCaptureProvider" android:authorities="${cameraAuthority}" android:exported="false" android:grantUriPermissions="true" />
     <service android:name="com.ichat.studio.MessageNotificationService" android:exported="false" android:foregroundServiceType="dataSync" android:stopWithTask="false" />
+    <service android:name="com.ichat.studio.HmsPushService" android:exported="false">
+      <intent-filter><action android:name="com.huawei.push.action.MESSAGING_EVENT" /></intent-filter>
+    </service>
   </application>
 </manifest>

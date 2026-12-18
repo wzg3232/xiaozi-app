@@ -3,6 +3,8 @@ package com.ichat.studio;
 import android.app.Activity;
 import android.os.Bundle;
 import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
 import android.graphics.Color;
 import android.content.Intent;
 import android.net.Uri;
@@ -30,6 +32,10 @@ public final class MainActivity extends Activity {
     private WebView web;
     private NativeActions actions;
     private Object systemBackCallback;
+    private final Handler pushHandler = new Handler(Looper.getMainLooper());
+    private final Runnable pushSync = new Runnable() {
+        @Override public void run() { syncPushSession(); pushHandler.postDelayed(this, 4000); }
+    };
     @Override public void onCreate(Bundle savedState) {
         super.onCreate(savedState);
         getWindow().setStatusBarColor(Color.rgb(250,247,253));
@@ -70,6 +76,9 @@ public final class MainActivity extends Activity {
             @Override public void onPageStarted(WebView view,String url,android.graphics.Bitmap icon) {
                 if(actions!=null) actions.pageChanged();
             }
+            @Override public void onPageFinished(WebView view,String url) {
+                syncPushSession();
+            }
             @Override public WebResourceResponse shouldInterceptRequest(WebView view,WebResourceRequest request) {
                 Uri uri=request.getUrl();
                 if(!NativeActions.isLocalOrigin(uri)) return null;
@@ -103,11 +112,25 @@ public final class MainActivity extends Activity {
         if(Build.VERSION.SDK_INT>=33)systemBackCallback=BackApi33.install(this);
         if(savedState==null||web.restoreState(savedState)==null||!NativeActions.isLocalPage(web.getUrl())) web.loadUrl("http://localhost/index.html?native=1");
     }
+    private void syncPushSession() {
+        if (web == null) return;
+        web.evaluateJavascript("(function(){try{var s=JSON.parse(localStorage.getItem('ichat.session')||'null');return JSON.stringify({b:(window.ICHAT_CONFIG&&window.ICHAT_CONFIG.serverUrl)||localStorage.getItem('ichat.server')||'',t:(s&&s.token)||''});}catch(e){return '';}})()", new ValueCallback<String>() {
+            @Override public void onReceiveValue(String value) {
+                if (value == null || value.isEmpty() || "null".equals(value)) return;
+                try {
+                    String raw = value;
+                    if (raw.startsWith("\"")) raw = new org.json.JSONTokener(raw).nextValue().toString();
+                    org.json.JSONObject session = new org.json.JSONObject(raw);
+                    PushRegistrar.updateSession(MainActivity.this, session.optString("b",""), session.optString("t",""));
+                } catch (Exception ignored) {}
+            }
+        });
+    }
     private WebResourceResponse missing() {
         return new WebResourceResponse("text/plain","UTF-8",404,"Not Found",java.util.Collections.emptyMap(),new ByteArrayInputStream(new byte[0]));
     }
-    @Override protected void onResume(){super.onResume();foreground=true;if(actions!=null)actions.onResume();}
-    @Override protected void onPause(){foreground=false;if(actions!=null)actions.onPause();super.onPause();}
+    @Override protected void onResume(){super.onResume();foreground=true;if(actions!=null)actions.onResume();pushHandler.removeCallbacks(pushSync);pushHandler.postDelayed(pushSync,1200);}
+    @Override protected void onPause(){foreground=false;if(actions!=null)actions.onPause();pushHandler.removeCallbacks(pushSync);super.onPause();}
     @Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);if(actions!=null)actions.onActivityResult(request,result,data);}
     @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] results){super.onRequestPermissionsResult(request,permissions,results);if(actions!=null)actions.onRequestPermissionsResult(request,permissions,results);}
     @Override public void onBackPressed() {
@@ -117,7 +140,7 @@ public final class MainActivity extends Activity {
         });
     }
     @Override public void onSaveInstanceState(Bundle state){super.onSaveInstanceState(state);if(web!=null)web.saveState(state);}
-    @Override public void onDestroy(){if(Build.VERSION.SDK_INT>=33&&systemBackCallback!=null)BackApi33.remove(this,systemBackCallback);if(actions!=null){actions.destroy();actions=null;}if(web!=null){web.removeJavascriptInterface("iChatNative");web.destroy();web=null;}super.onDestroy();}
+    @Override public void onDestroy(){pushHandler.removeCallbacks(pushSync);if(Build.VERSION.SDK_INT>=33&&systemBackCallback!=null)BackApi33.remove(this,systemBackCallback);if(actions!=null){actions.destroy();actions=null;}if(web!=null){web.removeJavascriptInterface("iChatNative");web.destroy();web=null;}super.onDestroy();}
     private static final class BackApi33 {
         static Object install(MainActivity activity){android.window.OnBackInvokedCallback callback=activity::onBackPressed;activity.getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,callback);return callback;}
         static void remove(Activity activity,Object callback){activity.getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback((android.window.OnBackInvokedCallback)callback);}

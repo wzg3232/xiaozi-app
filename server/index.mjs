@@ -9,6 +9,7 @@ import {migrateV12,createFeatures} from './features.mjs';
 import {createCallHub} from './calls.mjs';
 import {migrateEnterprise,createEnterprise} from './enterprise.mjs';
 import {migrateWorkflows,createWorkflows} from './workflows.mjs';
+import {migratePush,createPush} from './push.mjs';
 import {createDemoEnterprise} from './demo-enterprise.mjs';
 import {createRealElectricity} from './real-electricity.mjs';
 import * as energyDirect from './energy-direct.mjs';
@@ -55,6 +56,7 @@ transaction(()=>{
 migrateV12(db,transaction);
 migrateEnterprise(db,transaction);
 migrateWorkflows(db,transaction);
+migratePush(db,transaction);
 const publicUser=user=>({id:user.id,username:user.username,displayName:user.display_name,about:user.about||'',avatarId:user.avatar_id||null});
 const selfUser=user=>({...publicUser(user),phone:user.phone||null,phoneVerified:false});
 const getUser=id=>db.prepare('SELECT * FROM users WHERE id=?').get(id);
@@ -97,7 +99,7 @@ function conversationView(conversationId,userId){
 }
 function publishConversation(id){for(const userId of conversationMembers(id))sendTo(userId,{type:'conversation',conversation:conversationView(id,userId)});publishPresence();}
 function insertMessage(conversationId,senderId,body,kind='text',mediaId=null,clientId=randomUUID()){const id=randomUUID();db.prepare('INSERT INTO messages(id,conversation_id,sender_id,client_id,body,created_at,kind,media_id) VALUES(?,?,?,?,?,?,?,?)').run(id,conversationId,senderId,clientId,body,nowISO(),kind,mediaId);return db.prepare('SELECT * FROM messages WHERE id=?').get(id);}
-function publishMessage(row){features.onMessage(row);for(const userId of conversationMembers(row.conversation_id)){const member=membership(row.conversation_id,userId);if(member&&row.seq>=member.history_from_seq)sendTo(userId,{type:'message',message:messageView(row,userId),conversation:conversationView(row.conversation_id,userId)});}}
+function publishMessage(row){features.onMessage(row);for(const userId of conversationMembers(row.conversation_id)){const member=membership(row.conversation_id,userId);if(member&&row.seq>=member.history_from_seq)sendTo(userId,{type:'message',message:messageView(row,userId),conversation:conversationView(row.conversation_id,userId)});}push.notifyMessage(row).catch(error=>console.error('[push] delivery failed:',error?.message||error));}
 function groupInfo(id,userId){const conversation=db.prepare('SELECT * FROM conversations WHERE id=?').get(id);if(!conversation||conversation.kind!=='group'||!membership(id,userId))throw fail(403,'你无法访问这个群聊');return conversation;}
 function checkAvatar(mediaId,userId){if(mediaId===null||mediaId==='')return null;if(typeof mediaId!=='string'||!db.prepare("SELECT 1 FROM media WHERE id=? AND owner_id=? AND purpose='avatar'").get(mediaId,userId))throw fail(400,'请使用自己上传的头像');return mediaId;}
 function userIdsInput(value){if(!Array.isArray(value)||!value.length||value.length>99||value.some(id=>typeof id!=='string'||id.length>80))throw fail(400,'请选择 1–99 位好友');return [...new Set(value)];}
@@ -212,11 +214,15 @@ const demoEnterprise=createDemoEnterprise({json,fail});
 const realElectricity=createRealElectricity({json,fail});
 const calls=createCallHub({publicUser:id=>publicUser(getUser(id)),canCall:(a,b)=>areFriends(a,b)&&!features.blockedEither(a,b),isSocketValid:ws=>!!db.prepare('SELECT 1 FROM sessions WHERE token_hash=? AND expires_at>?').get(ws.authTokenHash,Date.now()),notify:sendTo,onEnded:info=>{const conversation=directConversation(info.callerId,info.calleeId),mode=info.mode==='video'?'视频':'语音',seconds=Math.max(0,Math.round(info.durationSeconds??info.durationMs/1000)||0),summary=seconds?`[${mode}通话] ${seconds}秒`:`[${mode}通话] ${info.reason==='rejected'?'对方未接听':['timeout','missed'].includes(info.reason)?'未接通':'已结束'}`,row=insertMessage(conversation.id,info.callerId,summary,'call',null,'call_'+info.id);db.prepare('UPDATE messages SET duration_ms=? WHERE id=?').run(Math.max(0,info.durationMs||0),row.id);publishMessage(db.prepare('SELECT * FROM messages WHERE id=?').get(row.id));}});
 
-const allowedOrigins=new Set((process.env.ALLOWED_ORIGINS||'http://localhost,https://localhost,capacitor://localhost,http://127.0.0.1:4690').split(',').map(value=>value.trim()));
+const push=createPush({db,transaction,body,json,requireSession,rateLimit,fail,string,nowISO,membership,conversationMembers,conversationView,isOnline:userId=>Array.from(peers.get(userId)||[]).some(socket=>socket.readyState===WebSocket.OPEN)});
+  const allowedOrigins=new Set((process.env.ALLOWED_ORIGINS||'http://localhost,https://localhost,capacitor://localhost,http://127.0.0.1:4690').split(',').map(value=>value.trim()));
 const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.ttf':'font/ttf','.json':'application/json; charset=utf-8','.webmanifest':'application/manifest+json'};
 const contentSecurityPolicy=`default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob: data:; worker-src 'self' blob:; object-src 'none'; connect-src 'self' http: https: ws: wss:; frame-src 'self'; frame-ancestors 'self'${demo?' http://127.0.0.1:4690':''}`;
+// 单文件交互原型（prototype/*）自身带内联脚本与内联样式，只对这一条路径放行，不影响 App 其它页面。
+const prototypeCsp=contentSecurityPolicy.replace("script-src 'self';","script-src 'self' 'unsafe-inline';");
 const server=http.createServer(async(req,res)=>{try{
-  res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','no-referrer');res.setHeader('Content-Security-Policy',contentSecurityPolicy);
+  const isPrototype=String(req.url||'').split('?')[0].startsWith('/prototype/');
+  res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','no-referrer');res.setHeader('Content-Security-Policy',isPrototype?prototypeCsp:contentSecurityPolicy);
   const origin=req.headers.origin,sameOrigin=origin===`http://${req.headers.host}`||origin===`https://${req.headers.host}`;
   if(origin&&(sameOrigin||allowedOrigins.has(origin))){res.setHeader('Access-Control-Allow-Origin',origin);res.setHeader('Vary','Origin');res.setHeader('Access-Control-Allow-Headers','Authorization,Content-Type,X-File-Name');res.setHeader('Access-Control-Allow-Methods','GET,HEAD,POST,DELETE,OPTIONS');res.setHeader('Access-Control-Expose-Headers','Content-Disposition,Content-Type,Content-Length');}else if(origin)throw fail(403,'这个应用来源尚未被服务器允许');
   if(req.method==='OPTIONS'){res.writeHead(204);res.end();return;}
@@ -238,6 +244,7 @@ const server=http.createServer(async(req,res)=>{try{
     if(demoEnterprise.handle(req,res,url))return;
     if(await workflows.handle(req,res,url,user,token))return;
     if(await features.handle(req,res,url,user,token))return;
+  if(await push.handle(req,res,url,user,token))return;
     user=requireSession(token);
     if(route==='/api/me'&&req.method==='GET'){json(res,200,{user:selfUser(user)});return;}
     if(route==='/api/me'&&req.method==='POST'){
