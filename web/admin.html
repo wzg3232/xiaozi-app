@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>小紫管理台</title>
+  <link rel="icon" href="/assets/brand-icon.png" type="image/png">
+  <link rel="stylesheet" href="/assets/admin.css">
+</head>
+<body>
+  <main id="login-view" class="login-shell">
+    <section class="login-card">
+      <div class="brand-lockup">
+        <img src="/assets/brand-flower.png" alt="" width="46" height="46">
+        <div>
+          <p class="eyebrow">XIAOZI ADMIN</p>
+          <h1>小紫管理台</h1>
+        </div>
+      </div>
+      <p class="muted">使用已有小紫账号登录，仅管理员可以进入。</p>
+      <form id="login-form" autocomplete="on">
+        <label>账号或手机号
+          <input id="login-identifier" type="text" autocomplete="username" maxlength="40" required>
+        </label>
+        <label>密码
+          <input id="login-password" type="password" autocomplete="current-password" maxlength="128" required>
+        </label>
+        <button id="login-submit" type="submit">登录</button>
+      </form>
+      <p id="login-error" class="alert" role="alert" hidden></p>
+      <p class="hint">第一次使用前，请先在服务器执行 <code>node scripts/make-admin.mjs &lt;账号&gt;</code> 指定管理员。</p>
+    </section>
+  </main>
+
+  <div id="dashboard" class="dashboard" hidden>
+    <header class="topbar">
+      <div class="brand-lockup">
+        <img src="/assets/brand-icon.png" alt="" width="30" height="30">
+        <span class="topbar-title">小紫管理台</span>
+        <span class="environment">Node + SQLite</span>
+      </div>
+      <div class="topbar-actions">
+        <a href="/" class="link">返回应用</a>
+        <span id="admin-name" class="admin-name"></span>
+        <button id="logout-button" class="link" type="button">退出</button>
+      </div>
+    </header>
+
+    <div class="layout">
+      <nav class="tabs" aria-label="管理模块">
+        <button type="button" class="tab active" data-tab="users">用户管理</button>
+        <button type="button" class="tab" data-tab="chat">聊天数据</button>
+      </nav>
+
+      <section id="users-view" class="panel">
+        <div class="panel-head">
+          <div>
+            <h2>用户管理</h2>
+            <p class="muted">查看账号、禁用或启用账号、强制账号下线。禁用会清除该账号的登录会话并断开实时连接。</p>
+          </div>
+          <button id="users-refresh" class="secondary" type="button">刷新</button>
+        </div>
+
+        <div id="overview" class="metrics" aria-label="数据概览"></div>
+
+        <form id="users-search-form" class="search-row" autocomplete="off">
+          <label class="sr-only" for="users-keyword">搜索用户</label>
+          <input id="users-keyword" type="search" maxlength="80" placeholder="账号 / 昵称 / 手机号">
+          <button type="submit">搜索</button>
+          <button id="users-reset" class="secondary" type="button">重置</button>
+        </form>
+
+        <div class="table-card">
+          <table>
+            <thead>
+              <tr>
+                <th>账号</th>
+                <th>昵称</th>
+                <th>手机号</th>
+                <th>状态</th>
+                <th>活跃会话</th>
+                <th>注册时间</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody id="users-table-body"></tbody>
+          </table>
+        </div>
+        <div class="pager">
+          <button id="users-prev" class="secondary" type="button">上一页</button>
+          <span id="users-page-info" class="muted"></span>
+          <button id="users-next" class="secondary" type="button">下一页</button>
+        </div>
+      </section>
+
+      <section id="chat-view" class="panel" hidden>
+        <div class="panel-head">
+          <div>
+            <h2>聊天数据</h2>
+            <p class="muted">查看会话、群聊成员和消息记录。消息按会话保存，管理员可以撤回不当内容。</p>
+          </div>
+          <button id="chat-refresh" class="secondary" type="button">刷新</button>
+        </div>
+
+        <form id="chat-search-form" class="search-row" autocomplete="off">
+          <label class="sr-only" for="chat-kind">会话类型</label>
+          <select id="chat-kind">
+            <option value="">全部类型</option>
+            <option value="direct">私聊</option>
+            <option value="group">群聊</option>
+          </select>
+          <label class="sr-only" for="chat-keyword">搜索会话</label>
+          <input id="chat-keyword" type="search" maxlength="80" placeholder="群名 / 参与者 / 会话编号">
+          <button type="submit">搜索</button>
+          <button id="chat-reset" class="secondary" type="button">重置</button>
+        </form>
+
+        <div class="table-card">
+          <table>
+            <thead>
+              <tr>
+                <th>类型</th>
+                <th>会话</th>
+                <th>成员数</th>
+                <th>消息数</th>
+                <th>最后消息</th>
+                <th>最后活跃</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody id="chat-table-body"></tbody>
+          </table>
+        </div>
+        <div class="pager">
+          <button id="chat-prev" class="secondary" type="button">上一页</button>
+          <span id="chat-page-info" class="muted"></span>
+          <button id="chat-next" class="secondary" type="button">下一页</button>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <dialog id="conversation-dialog" class="conversation-dialog" aria-labelledby="conversation-title">
+    <div class="dialog-header">
+      <div>
+        <p class="eyebrow">CONVERSATION</p>
+        <h2 id="conversation-title">会话详情</h2>
+      </div>
+      <button id="conversation-close" class="secondary" type="button">关闭</button>
+    </div>
+    <div id="conversation-meta" class="meta"></div>
+    <div class="dialog-body">
+      <aside class="members-panel">
+        <h3>成员</h3>
+        <div id="conversation-members" class="members"></div>
+      </aside>
+      <section class="messages-panel">
+        <h3>消息 <span id="conversation-message-count" class="muted"></span></h3>
+        <div id="conversation-messages" class="message-list"></div>
+      </section>
+    </div>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  <script type="module" src="/assets/admin.js"></script>
+</body>
+</html>
