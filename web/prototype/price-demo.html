@@ -182,10 +182,15 @@ th{color:#806a8b;font-weight:600;background:#faf6fc;position:sticky;top:0}
 .pt-win-menu button.on{background:#f3e8fa;color:#7b238c;font-weight:600}
 .pt-chart-hd .pt-full{border:1px solid #e2d6ec;background:#fff;color:#7b238c;border-radius:6px;padding:4px 10px;font-size:10px;cursor:pointer;font-family:inherit;white-space:nowrap;flex:none}
 .pt-legend{display:flex;flex-wrap:nowrap;gap:4px 12px;justify-content:flex-start;margin:1px 0 3px;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;scrollbar-color:rgba(160,130,180,.18) transparent;padding-bottom:7px}
-.wx-legend{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px 14px;margin:0 0 6px;font-size:10px;color:#5f5468}
-.wx-legend .pt-lg{display:inline-flex;align-items:center;gap:5px;font-size:10px;white-space:nowrap}
+.wx-legend{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:5px 8px;margin:0 0 6px;font-size:10px;color:#5f5468}
+.wx-legend .pt-lg{display:inline-flex;align-items:center;gap:5px;font-size:10px;white-space:nowrap;cursor:pointer;user-select:none}
+.wx-legend .pt-lg.off{opacity:.35;text-decoration:line-through}
 .wx-legend .pt-lg i{width:20px;height:0;border-top:2px solid;border-radius:2px;display:inline-block;position:relative;flex:none}
 .wx-legend .pt-lg i::after{content:'';position:absolute;left:6px;top:-3px;width:6px;height:6px;border:1.5px solid currentColor;border-radius:50%;background:#fff}
+.wx-legend .pt-lg[data-key]{border:1px solid #e9e8ea;background:#fcfcfc;border-radius:7px;padding:3px 7px;gap:4px;transition:border-color .15s,background .15s;-webkit-tap-highlight-color:transparent}
+.wx-legend .pt-lg[data-key]:hover{border-color:#d7d5d9;background:#f7f6f8}
+.wx-legend .pt-lg[data-key]:active{background:#f0eff2}
+.wx-legend .pt-lg[data-key].off{border-style:dashed;border-color:#e6e4e7;background:transparent}
 .pt-legend::-webkit-scrollbar{height:2px}
 .pt-legend::-webkit-scrollbar-track{background:transparent}
 .pt-legend::-webkit-scrollbar-thumb{background:rgba(160,130,180,.18);border-radius:2px;margin:0 10px}
@@ -499,6 +504,44 @@ html.force-port body.embed .phone{position:fixed;left:50%;top:50%;width:100dvh;h
 .pt-fullscreen.pt-fs-narrow:not(.pt-curve):not(.pt-data) .pt-fs-acts #ptFsExit{width:auto;min-width:0;padding:0 5px;font-size:10px}
 .pt-fullscreen.pt-fs-narrow .pt-tabs.pt-tabs-v{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;overflow:visible}
 .pt-fullscreen.pt-fs-narrow .pt-tabs.pt-tabs-v .pt-tab,.pt-fullscreen.pt-fs-narrow .pt-tabs.pt-tabs-v .pt-toggle{width:auto;min-width:0;padding:6px 2px;text-align:center}
+/* ===== 披露数据（雏形）：仅作用于 #sub-disclosure，不影响前三个板块 ===== */
+#sub-disclosure .card em{display:none}
+#sub-disclosure .card p{margin:6px 0 0}
+#sub-disclosure>.panel:first-of-type{margin-bottom:12px}
+#sub-disclosure .dc-demo{margin:10px 0 0;padding:7px 9px;border:1px solid #f0e3c4;background:#fcf5e6;color:#927346;border-radius:8px;font-size:9px;line-height:1.55}
+#sub-disclosure .pt-legend{gap:4px 6px}
+#sub-disclosure .pt-legend .pt-lg-group[data-date]{border:1px solid #e9e8ea;background:#fcfcfc;border-radius:7px;padding:3px 6px;margin:0;gap:2px;transition:border-color .15s,background .15s;-webkit-tap-highlight-color:transparent}
+#sub-disclosure .pt-legend .pt-lg-group[data-date]:hover{border-color:#d7d5d9;background:#f7f6f8}
+#sub-disclosure .pt-legend .pt-lg-group[data-date]:active{background:#f0eff2}
+#sub-disclosure .pt-legend .pt-lg-group[data-date].off{border-style:dashed;border-color:#e6e4e7;background:transparent}
+#sub-disclosure .pt-chart-hd{margin-top:9px}
+#sub-disclosure .pt-tabs.pt-tabs-v{gap:4px;margin:8px 0 4px}
+#sub-disclosure .pt-tabs.pt-tabs-v .pt-tab{flex:1 1 0;min-width:0;text-align:center;padding:8px 2px;font-size:9px;line-height:1.25;border-radius:6px;box-sizing:border-box}
+#sub-disclosure .pt-table-toggle{margin-top:4px;padding:7px;font-size:10px;border-radius:7px}
+/* 披露表只有「时间」一列行表头：取消公共规则里第二列表头在横向滚动时的吸顶，避免压住其它列表头 */
+#sub-disclosure .pt-table-wrap thead th:nth-child(2){left:auto}
+#sub-disclosure .pt-table-wrap tbody th:first-child{z-index:1}
+/* 披露数据全屏：复用 .pt-fullscreen 公共样式，仅补充披露表与披露专用细节（.dc-fs 限定，不影响前三块） */
+.pt-fullscreen.dc-fs .pt-table-wrap thead th:nth-child(2){left:auto}
+.pt-fullscreen.dc-fs .pt-table-wrap tbody th:first-child{z-index:1}
+.pt-fullscreen.dc-fs .pt-tabs.pt-tabs-v{gap:4px;flex-wrap:wrap}
+.pt-fullscreen.dc-fs .pt-tabs.pt-tabs-v .pt-tab{flex:1 1 22%;min-width:0;text-align:center;padding:6px 2px;font-size:11px;line-height:1.2}
+.pt-fullscreen.dc-fs.pt-fs-narrow .pt-tabs.pt-tabs-v{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+.pt-fullscreen.dc-fs .pt-ls-legend-title{font-size:12px;color:#7b238c;font-weight:600;margin:2px 0 5px}
+.pt-fullscreen.dc-fs .pt-legend{gap:8px 10px}
+.pt-fullscreen.dc-fs .pt-legend .pt-lg-group[data-date]{border:1px solid #e9e8ea;background:#fcfcfc;border-radius:8px;padding:4px 8px;margin:0;gap:2px;transition:border-color .15s,background .15s;-webkit-tap-highlight-color:transparent}
+.pt-fullscreen.dc-fs .pt-legend .pt-lg-group[data-date]:hover{border-color:#d7d5d9;background:#f7f6f8}
+.pt-fullscreen.dc-fs .pt-legend .pt-lg-group[data-date].off{border-style:dashed;border-color:#e6e4e7;background:transparent}
+/* 出清电价预测 / 用户负荷预测：日期图例改成淡边框按钮（普通页 + 全屏，仅这两块） */
+#sub-price .pt-legend,#sub-userload .pt-legend{gap:4px 6px}
+#sub-price .pt-legend .pt-lg-group[data-date],#sub-userload .pt-legend .pt-lg-group[data-date]{border:1px solid #e9e8ea;background:#fcfcfc;border-radius:7px;padding:3px 6px;margin:0;gap:2px;transition:border-color .15s,background .15s;-webkit-tap-highlight-color:transparent}
+#sub-price .pt-legend .pt-lg-group[data-date]:hover,#sub-userload .pt-legend .pt-lg-group[data-date]:hover{border-color:#d7d5d9;background:#f7f6f8}
+#sub-price .pt-legend .pt-lg-group[data-date]:active,#sub-userload .pt-legend .pt-lg-group[data-date]:active{background:#f0eff2}
+#sub-price .pt-legend .pt-lg-group[data-date].off,#sub-userload .pt-legend .pt-lg-group[data-date].off{border-style:dashed;border-color:#e6e4e7;background:transparent}
+.pt-fullscreen:not(.dc-fs) .pt-legend{gap:8px 10px}
+.pt-fullscreen:not(.dc-fs) .pt-legend .pt-lg-group[data-date]{border:1px solid #e9e8ea;background:#fcfcfc;border-radius:8px;padding:4px 8px;margin:0;gap:2px;transition:border-color .15s,background .15s;-webkit-tap-highlight-color:transparent}
+.pt-fullscreen:not(.dc-fs) .pt-legend .pt-lg-group[data-date]:hover{border-color:#d7d5d9;background:#f7f6f8}
+.pt-fullscreen:not(.dc-fs) .pt-legend .pt-lg-group[data-date].off{border-style:dashed;border-color:#e6e4e7;background:transparent}
 </style>
 </head>
 <body>
@@ -552,6 +595,7 @@ html.force-port body.embed .phone{position:fixed;left:50%;top:50%;width:100dvh;h
         <button data-sub="price" class="on">出清电价预测</button>
         <button data-sub="userload">用户负荷预测</button>
         <button data-sub="weather">省级气象预测</button>
+        <button data-sub="disclosure">披露数据</button>
       </div>
 
       <!-- 版面一：出清电价预测（原有能力和交互不变） -->
@@ -640,6 +684,24 @@ html.force-port body.embed .phone{position:fixed;left:50%;top:50%;width:100dvh;h
           </div>
           <div class="wx-fs-tip" id="wxFsTip"></div>
         </div>
+      </div>
+
+      <!-- 版面四：披露数据（雏形；接口文档有定义、当前无数据返回，先用示例数据演示布局） -->
+      <div id="sub-disclosure" style="display:none">
+        <div class="panel" style="padding:12px 13px">
+          <h3>披露数据</h3>
+          <div class="qform">
+            <div class="wide"><label>省份</label><select id="dcProv"></select></div>
+          </div>
+          <div class="dr-wrap" id="dcDateDD">
+            <button class="dr-field" id="dcDdTrigger" type="button"></button>
+          </div>
+          <div class="dc-demo">接口暂无数据返回，当前为界面雏形：以下为示例数据，仅用于演示布局，非真实业务数据。</div>
+          <div id="dcBody"></div>
+        </div>
+        <div class="subhead"><h2>核心指标</h2></div>
+        <div class="cards" id="dcCards"></div>
+        <div class="src">数据来源：接口文档字段示例（接口暂无数据返回，当前为界面雏形）</div>
       </div>
     </div>
 
@@ -812,6 +874,8 @@ function lineChart(svg,series,opts){
   const ov=svg.parentNode&&svg.parentNode.querySelector('svg.qoverlay');
   if(ov){ov.setAttribute('viewBox','0 0 '+W+' '+H);ov.setAttribute('preserveAspectRatio','xMidYMid meet')}
   const vals=[];series.forEach(s=>{if(!s.hidden)s.data.forEach(p=>vals.push(p.v))});
+  // 可选 frameVals：曲线被全部点日期隐藏时，仍用全量值画坐标轴/网格，只让曲线消失（不传则维持原空态留白）
+  if(!vals.length&&opts.frameVals)opts.frameVals.forEach(v=>{if(v!==null&&v!==undefined&&Number.isFinite(Number(v)))vals.push(Number(v))});
   if(!vals.length||!xCount){svg.innerHTML='';svg._geo=null;return}  // 空数据(如公司曲线空态)留空图，不抛错不造网格
   const sc=niceAxisScale(vals,opts.zero);
   const min=sc.min,max=sc.max,step=sc.step;
@@ -1251,7 +1315,9 @@ function renderAggPlatform(host,prov,dates,curView,state){
     +(isLoad?'':'<div class="pt-tabs pt-tabs-v">'+viewBtns+'</div>')+tableToggle+tableWrap;
 
   const chartSeries=shown.map(x=>({key:x.key,color:x.color,dash:x.dash,data:x.rows.map((r,k)=>r?{idx:k,v:r.v}:null).filter(Boolean)}));
-  lineChart(host.querySelector('#ptChart'),chartSeries,{zero:true,xCount:xCount,axisHours:axis});
+  // 全部日期被点隐藏时仍用全量值画坐标轴/网格，只让曲线消失
+  const frameVals=[];series.forEach(x=>x.rows.forEach(r=>{if(r&&r.v!==null&&r.v!==undefined&&Number.isFinite(Number(r.v)))frameVals.push(Number(r.v))}));
+  lineChart(host.querySelector('#ptChart'),chartSeries,{zero:true,xCount:xCount,axisHours:axis,frameVals:frameVals});
 
   const wrap=host.querySelector('#ptWrap'),overlay=host.querySelector('#ptOverlay'),tip=host.querySelector('#ptTip');
   const hide=()=>{overlay.innerHTML='';tip.style.display='none'};
@@ -1440,7 +1506,9 @@ function renderPlatform(host,prov,dates,curView,state){
   // 折线图：真实 Y 轴，同视图实际/预测叠加，按日期分色、按线型区分实际/预测
   const toChart=x=>({key:x.key,color:x.color,dash:x.dash,data:x.rows.map((r,k)=>({idx:k,v:r.v}))});
   const series=dataSeries.filter(x=>visible(x)).map(toChart);
-  const drawChart=()=>lineChart(host.querySelector('#ptChart'),series,{zero:true,xCount:xCount,axisHours:axis});
+  // 全部日期被点隐藏时仍用全量值画坐标轴/网格，只让曲线消失
+  const frameVals=[];dataSeries.forEach(x=>x.rows.forEach(r=>{if(r&&r.v!==null&&r.v!==undefined&&Number.isFinite(Number(r.v)))frameVals.push(Number(r.v))}));
+  const drawChart=()=>lineChart(host.querySelector('#ptChart'),series,{zero:true,xCount:xCount,axisHours:axis,frameVals:frameVals});
   drawChart();
 
   const fsTrig=host.querySelector('#fsDateTrigger');
@@ -2022,7 +2090,7 @@ const trigger=document.getElementById('ddTrigger');
 // ===== 电价预测板块 · 二级版面切换（出清电价预测 / 用户负荷预测） =====
 (function(){
   const sw=document.getElementById('priceSubSwitch');
-  const subs={price:document.getElementById('sub-price'),userload:document.getElementById('sub-userload'),weather:document.getElementById('sub-weather')};
+  const subs={price:document.getElementById('sub-price'),userload:document.getElementById('sub-userload'),weather:document.getElementById('sub-weather'),disclosure:document.getElementById('sub-disclosure')};
   function activate(sub){
     sw.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.sub===sub));
     Object.entries(subs).forEach(([key,el])=>{if(el)el.style.display=key===sub?'block':'none'});
@@ -2030,6 +2098,7 @@ const trigger=document.getElementById('ddTrigger');
     document.querySelector('.scroll').scrollTop=0;
     if(sub==='userload'&&window.__ULCTL)window.__ULCTL.refresh();
     if(sub==='weather'&&window.__WXCTL)window.__WXCTL.refresh();
+    if(sub==='disclosure'&&window.__DCCTL)window.__DCCTL.refresh();
   }
   sw.querySelectorAll('button').forEach(b=>{b.onclick=()=>activate(b.dataset.sub)});
   window.__SUBSWITCH={activate,reset:()=>activate('price')};
@@ -2111,7 +2180,7 @@ const WXDATA={"meta":{"source":"meter.zdflower.com 省级气象与电价预测�
   if(!provSel||!cards||!chartBox||!tableBox||!periodBox||!elBox)return;
   const DATA=WXDATA;
   const PROVS=Object.keys(DATA.provinces).map(code=>({code,name:DATA.provinces[code].name}));
-  const state={prov:'340000',period:'long',el:'sw',tableOpen:false,stack:'multi'};  // stack：短期用「多天显示 / 叠加显示」
+  const state={prov:'340000',period:'long',el:'sw',tableOpen:false,stack:'multi',dateOff:{}};  // stack：短期用「多天显示 / 叠加显示」；dateOff：叠加显示点日期图例隐藏当天曲线
   if(!DATA.provinces[state.prov])state.prov=PROVS[0].code;
   const EL={
     sw:{label:'总辐照',longUnit:'kWh/m²',shortUnit:'W/m²',color:'#0e9aa7'},
@@ -2148,7 +2217,7 @@ const WXDATA={"meta":{"source":"meter.zdflower.com 省级气象与电价预测�
   function setRange(arr){
     const all=allDates();
     const ds=(arr||[]).filter(d=>all.indexOf(d)>=0).sort();
-    applied=new Set(ds);selected=new Set(ds);
+    applied=new Set(ds);selected=new Set(ds);state.dateOff={};
     focusDate=ds.length?ds[ds.length-1]:null;
     if(trigger._drConf)DR.refresh(trigger);
     render();
@@ -2182,7 +2251,7 @@ const WXDATA={"meta":{"source":"meter.zdflower.com 省级气象与电价预测�
     series._wx={unit:unit,opt:opt};
     let legend='';
     if(series.length>1){
-      legend='<div class="wx-legend">'+series.map(se=>'<span class="pt-lg"><i style="border-color:'+se.color+';color:'+se.color+'"></i>'+se.label+(opt.name?' '+opt.name:'')+'</span>').join('')+'</div>';
+      legend='<div class="wx-legend">'+series.map(se=>'<span class="pt-lg'+(se.hidden?' off':'')+'"'+(se.key!==undefined?' data-key="'+se.key+'"':'')+'><i style="border-color:'+se.color+';color:'+se.color+'"></i>'+se.label+(opt.name?' '+opt.name:'')+'</span>').join('')+'</div>';
     }
     return legend+'<div class="wx-chart-wrap"><svg class="wx-svg" role="img" aria-label="省级气象走势" style="display:block;width:100%;height:'+H+'px;background:#fff;border:1px solid #eee7f2;border-radius:8px"></svg><svg class="wx-overlay" aria-hidden="true" style="display:block;width:100%;height:100%"></svg><div class="wx-tip"></div></div>';
   }
@@ -2194,7 +2263,9 @@ const WXDATA={"meta":{"source":"meter.zdflower.com 省级气象与电价预测�
     svg.setAttribute('viewBox','0 0 '+W+' '+H);svg.setAttribute('preserveAspectRatio','xMidYMid meet');
     if(ov){ov.setAttribute('viewBox','0 0 '+W+' '+H);ov.setAttribute('preserveAspectRatio','xMidYMid meet')}
     const vals=[];
-    series.forEach(s=>s.data.forEach(v=>{if(v!==null&&v!==undefined&&Number.isFinite(Number(v)))vals.push(Number(v))}));
+    series.forEach(s=>{if(s.hidden)return;s.data.forEach(v=>{if(v!==null&&v!==undefined&&Number.isFinite(Number(v)))vals.push(Number(v))})});
+    // 曲线被全部隐藏时仍按全量数据画坐标轴/网格，只去掉曲线，图表本身不消失
+    if(!vals.length)series.forEach(s=>s.data.forEach(v=>{if(v!==null&&v!==undefined&&Number.isFinite(Number(v)))vals.push(Number(v))}));
     if(!n||!vals.length){svg.innerHTML='';svg._geo=null;return}
     const sc=niceAxisScale(vals,unit!=='°C');  // 气温不强制从 0 起；辐照/风速/降水/云量从 0 起
     const yTicks=[];for(let v=sc.min;v<=sc.max+sc.step*1e-6;v+=sc.step)yTicks.push({v:v,label:axisNum(v,sc.step)});
@@ -2217,6 +2288,7 @@ const WXDATA={"meta":{"source":"meter.zdflower.com 省级气象与电价预测�
     const fin=v=>v!==null&&v!==undefined&&Number.isFinite(Number(v));
     // 先画线（遇空值断开，不跨缺口连线），再画空心圆点（点密时按最小间距抽稀）
     series.forEach(se=>{
+      if(se.hidden)return;
       let run=[];
       const flush=()=>{if(run.length>1)s+='<polyline points="'+run.map(o=>o[0].toFixed(1)+','+o[1].toFixed(1)).join(' ')+'" fill="none" stroke="'+se.color+'" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>';run=[]};
       se.data.forEach((v,i)=>{if(!fin(v)){flush();return}run.push([X(i),Y(v)])});
@@ -2224,7 +2296,7 @@ const WXDATA={"meta":{"source":"meter.zdflower.com 省级气象与电价预测�
     });
     const spacing=n>1?plotW/(n-1):plotW;
     const markStep=Math.max(1,Math.ceil(15/Math.max(spacing,0.5)));
-    series.forEach(se=>{se.data.forEach((v,i)=>{
+    series.forEach(se=>{if(se.hidden)return;se.data.forEach((v,i)=>{
       if(!fin(v))return;
       if(i%markStep!==0&&i!==n-1)return;
       s+='<circle cx="'+X(i).toFixed(1)+'" cy="'+Y(v).toFixed(1)+'" r="2.4" fill="#fff" stroke="'+se.color+'" stroke-width="1.4"/>';
@@ -2240,6 +2312,17 @@ const WXDATA={"meta":{"source":"meter.zdflower.com 省级气象与电价预测�
     if(!wrap||!n||!tips||!tips.length)return;
     const svg=wrap.querySelector('.wx-svg'),ov=wrap.querySelector('.wx-overlay'),tp=wrap.querySelector('.wx-tip');
     if(series._wx)wxDraw(svg,series,series._wx.unit,series._wx.opt);
+    // 点日期图例切换当天曲线显隐（省级气象短期「叠加显示」多天同图时生效）
+    host.querySelectorAll('.wx-legend .pt-lg[data-key]').forEach(el=>{
+      const k=el.dataset.key;
+      el.onclick=()=>{
+        const se=series.find(s=>String(s.key)===k);if(!se)return;
+        se.hidden=!se.hidden;
+        el.classList.toggle('off',!!se.hidden);
+        if(series._wx)wxDraw(svg,series,series._wx.unit,series._wx.opt);
+        hide();
+      };
+    });
     const geo=svg._geo;
     if(!geo)return;
     const W=geo.W,H=geo.H,L=geo.L,R=geo.R,T=geo.T,B=geo.B;
@@ -2253,15 +2336,18 @@ const WXDATA={"meta":{"source":"meter.zdflower.com 省级气象与电价预测�
       let idx=Math.round(((frac*W)-L)/(W-L-R)*(n-1));
       idx=Math.max(0,Math.min(n-1,idx));
       const tip=tips[idx]||{};
+      const hiddenKeys={};series.forEach(se=>{if(se.hidden)hiddenKeys[se.key!==undefined?se.key:se.label]=1});
+      const shownSeries=series.filter(se=>!se.hidden);
+      if(!shownSeries.length){hide();return}
       const x=X(idx).toFixed(1);
       let marks='<line x1="'+x+'" y1="'+T+'" x2="'+x+'" y2="'+(H-B)+'" stroke="#b9a6c4" stroke-width="1" stroke-dasharray="3 3"/>';
-      series.forEach(se=>{
+      shownSeries.forEach(se=>{
         const v=se.data[idx];
         if(v===null||v===undefined||!Number.isFinite(Number(v)))return;
         marks+='<circle cx="'+x+'" cy="'+Y(v).toFixed(1)+'" r="3.2" fill="'+se.color+'" stroke="#fff" stroke-width="1.4"/>';
       });
       ov.innerHTML=marks;
-      tp.innerHTML='<div class="qt">'+(tip.t||'')+'</div>'+(tip.items||[]).map(it=>'<div class="qr"><span class="qd" style="background:'+it[3]+'"></span>'+it[0]+'<span class="qv">'+it[1]+((it[2]&&it[1]!=='—')?' '+it[2]:'')+'</span></div>').join('');
+      tp.innerHTML='<div class="qt">'+(tip.t||'')+'</div>'+(tip.items||[]).filter(it=>!hiddenKeys[it[0]]).map(it=>'<div class="qr"><span class="qd" style="background:'+it[3]+'"></span>'+it[0]+'<span class="qv">'+it[1]+((it[2]&&it[1]!=='—')?' '+it[2]:'')+'</span></div>').join('');
       tp.style.display='block';
       let left=box.width*frac+10;
       if(left+tp.offsetWidth>box.width)left=box.width*frac-tp.offsetWidth-10;
@@ -2343,7 +2429,7 @@ const WXDATA={"meta":{"source":"meter.zdflower.com 省级气象与电价预测�
         if(fsLand){
           // 横屏：宽度交给 CSS 网格（左曲线 + 右明细栏），vh 按左栏实际宽度反算，让曲线铺满可用高度
           if(chartBox){chartBox.style.width='';chartBox.style.marginLeft='';chartBox.style.marginRight=''}
-          const legendH=(state.period==='short'&&state.stack==='overlay')?24:0;
+          const legendH=(state.period==='short'&&state.stack==='overlay')?28:0;
           const usedL=10+14+(rangeChip?rangeChip.offsetHeight:0)+6+legendH;
           // 横屏全屏的真实高度 = 视口短边（竖持旋转舞台与物理横屏都成立）；同时不超出容器实测高度，
           // 防止个别内核横屏后 dvh/布局视口仍返回竖屏高度、把卡片撑高导致曲线超高被裁
@@ -2417,7 +2503,7 @@ const WXDATA={"meta":{"source":"meter.zdflower.com 省级气象与电价预测�
         // 叠加显示：每天一条 00:00–23:00 曲线，同图对照（与平台「叠加显示」一致）
         const hours=Array.from({length:24},(_,i)=>String(i).padStart(2,'0')+':00');
         const pick=(d,hh)=>hourly.filter(r=>r.t.slice(0,5)===d&&r.t.slice(6)===hh)[0]||null;
-        const series=days.map((d,k)=>({label:d,color:DAY[k%DAY.length],data:hours.map(hh=>{const r=pick(d,hh);return r?r[state.el]:null})}));
+        const series=days.map((d,k)=>({key:d,label:d,color:DAY[k%DAY.length],data:hours.map(hh=>{const r=pick(d,hh);return r?r[state.el]:null})}));
         const tips=hours.map(hh=>({t:hh,items:days.map((d,k)=>{const r=pick(d,hh);return [d,fmtNum(r?r[state.el]:null,''),el.shortUnit,DAY[k%DAY.length]]})}));
         chartBox.innerHTML=chart(series,el.shortUnit,{labels:hours,marks:[0,6,12,18,23],dots:true,h:vh,name:el.label});
         bindHover(chartBox,series,tips,vh);
@@ -2436,13 +2522,13 @@ const WXDATA={"meta":{"source":"meter.zdflower.com 省级气象与电价预测�
         hourly.map(r=>[r.t,fmtNum(r.sw,''),fmtNum(r.temp,''),fmtNum(r.wind,''),fmtNum(r.rain,'')]));
     }
   }
-  provSel.onchange=()=>{state.prov=provSel.value;DR.close();initDate();render()};
+  provSel.onchange=()=>{state.prov=provSel.value;state.dateOff={};DR.close();initDate();render()};
   if(tableToggle)tableToggle.onclick=()=>{state.tableOpen=!state.tableOpen;render()};
   periodBox.onclick=e=>{
     const b=e.target.closest('button[data-p]');if(!b)return;
     const np=b.dataset.p;
     if(np!==state.period){
-      state.period=np;
+      state.period=np;state.dateOff={};
       // 切口径时同步日期选择：保留两者都覆盖的已选日期；若当前所选日期在新口径下全无数据（如长期选了 12-30 再切短期），自动落到新口径的可用区间（短期=12-14~12-15）
       const av=availDates();
       let keep=[...applied].filter(d=>av.indexOf(d)>=0);
@@ -2458,7 +2544,7 @@ const WXDATA={"meta":{"source":"meter.zdflower.com 省级气象与电价预测�
   };
   if(stackBox)stackBox.onclick=e=>{
     const b=e.target.closest('button[data-s]');if(!b)return;
-    state.stack=b.dataset.s;
+    if(state.stack!==b.dataset.s){state.stack=b.dataset.s;state.dateOff={};}
     render();
   };
   elBox.onclick=e=>{
@@ -2674,6 +2760,344 @@ const WXDATA={"meta":{"source":"meter.zdflower.com 省级气象与电价预测�
   render();
 })();
 
+
+
+// ===== 披露数据（雏形）：省份 + 日期区间 + 要素曲线 + 明细表 + 核心指标 + 全屏 =====
+(function(){
+  const host=document.getElementById('sub-disclosure');
+  if(!host)return;
+  const provSel=document.getElementById('dcProv');
+  const trigger=document.getElementById('dcDdTrigger');
+  const body=document.getElementById('dcBody');
+  const cardHost=document.getElementById('dcCards');
+  const DC_DATES=QDATA.dates.slice();
+  const DC_LATEST=DC_DATES[DC_DATES.length-1];
+  QDATA.provinces.forEach(p=>{const o=document.createElement('option');o.value=p.code;o.textContent=p.name;provSel.appendChild(o)});
+  provSel.value=QDATA.provinces[0].code;
+  // 字段对齐接口文档 DisclosureItem：名称/单位仅用于展示
+  const DC_FIELDS=[
+    {key:'load',name:'系统负荷预测',short:'负荷',unit:'MW',tab:true},
+    {key:'totalGen',name:'发电总出力预测',short:'总出力',unit:'MW',tab:true},
+    {key:'windPower',name:'风电出清电量',short:'风电',unit:'MW',tab:true},
+    {key:'powerPv',name:'光伏出清电量',short:'光伏',unit:'MW',tab:true},
+    {key:'powerHydro',name:'水电出清电量',short:'水电',unit:'MW',tab:true},
+    {key:'ep',name:'电价',short:'电价',unit:'元/MWh',tab:true},
+    {key:'supply',name:'外来受电计划',short:'外来受电',unit:'MW'},
+    {key:'cx',name:'抽蓄预测',short:'抽蓄',unit:'MW'},
+    {key:'nonMarketPv',name:'日前非市场光伏',short:'非市光伏',unit:'MW'},
+    {key:'nonMarketC',name:'日前非市场核电',short:'非市核电',unit:'MW'},
+    {key:'nonMarketWind',name:'日前非市场风电',short:'非市风电',unit:'MW'},
+    {key:'process',name:'处理量',short:'处理量',unit:'—'},
+    {key:'nonGridLoad',name:'非网供负荷',short:'非网供负荷',unit:'MW'},
+    {key:'powerExport',name:'外来受电/外送相关',short:'外送相关',unit:'MW'}
+  ];
+  const TAB_FIELDS=DC_FIELDS.filter(f=>f.tab);
+  const state={el:'load',selected:new Set([DC_LATEST]),tableOpen:false,dateOff:{}};
+  let fsCtx=null;  // 披露数据全屏上下文（仅本板块使用）
+  const pad2=n=>String(n).padStart(2,'0');
+  function hashSeed(str){let h=2166136261;for(let i=0;i<str.length;i++){h^=str.charCodeAt(i);h=Math.imul(h,16777619)}return (h>>>0)/4294967295}
+  const PROV_SCALE={'130000':0.74,'320000':1.0,'330000':0.86,'340000':0.8,'360000':0.64,'370000':0.93,'450000':0.68};
+  // 仅用于雏形布局演示的确定性示例数据（按 省+日期 生成，非真实业务数据）
+  function sampleDay(prov,date){
+    const sc=PROV_SCALE[prov]||0.8;
+    const a=hashSeed(prov+'|'+date),b=hashSeed(date+'#'+prov),dayF=0.94+0.12*a;
+    const prof=[0.78,0.75,0.72,0.70,0.69,0.71,0.75,0.81,0.87,0.91,0.93,0.92,0.89,0.87,0.86,0.87,0.90,0.95,1.00,0.99,0.96,0.92,0.87,0.82];
+    const rows=[];
+    for(let i=0;i<96;i++){
+      const tt=i/4,d=Math.floor(tt),f=tt-d;
+      const base=(prof[d%24]*(1-f)+prof[(d+1)%24]*f)*dayF;
+      const w1=Math.sin(tt/24*Math.PI*2+a*6.28),w2=Math.sin(tt/24*Math.PI*8+b*6.28);
+      const load=Math.round((28500*sc*base+1300*sc*(0.55*w1+0.45*w2))*100)/100;
+      const wind=Math.max(0,Math.round(4100*sc*(0.85+0.55*Math.sin(tt/24*Math.PI*2*1.35+b*6.28)+0.22*w2*(0.5+a))*100)/100);
+      const sun=Math.max(0,Math.sin(Math.PI*(tt-6)/12));
+      const pv=Math.round(5200*sc*sun*(0.72+0.28*Math.sin(tt/24*Math.PI*2*1.1+a*5))*Math.max(0.12,dayF-0.1)*100)/100;
+      const hydro=Math.round((2150*sc+280*sc*Math.sin(tt/24*Math.PI*2+b*4))*100)/100;
+      const supply=Math.round(load*(0.075+0.05*b)*100)/100;
+      const totalGen=Math.round((load*0.9+supply)*100)/100;
+      const cx=Math.round(1200*sc*(1+0.35*Math.sin(tt/24*Math.PI*4+a*3))*100)/100;
+      const peak=Math.exp(-Math.pow((tt-18)/2.6,2))*90+Math.exp(-Math.pow((tt-9)/2.2,2))*50;
+      const ep=Math.round((310*sc+70*Math.sin((tt-7)/24*Math.PI*2+a*4)+peak-45*Math.exp(-Math.pow((tt-13)/2.5,2)))*100)/100;
+      const nonMarketPv=Math.round(pv*0.16*100)/100;
+      const nonMarketC=Math.round(2400*sc*(0.92+0.16*b)*100)/100;
+      const nonMarketWind=Math.round(wind*0.22*100)/100;
+      const process=Math.round(load*0.045*100)/100;
+      const nonGridLoad=Math.round(load*0.06*100)/100;
+      const powerExport=Math.round((supply*0.55+320*sc*(0.5+a))*100)/100;
+      rows.push({t:pad2(Math.floor(i/4))+':'+pad2((i%4)*15),load,totalGen,windPower:wind,powerPv:pv,powerHydro:hydro,ep,supply,cx,nonMarketPv,nonMarketC,nonMarketWind,process,nonGridLoad,powerExport});
+    }
+    return rows;
+  }
+  const selDates=()=>DC_DATES.filter(d=>state.selected.has(d));
+  function cellVal(v,u){
+    if(typeof v!=='number')return v;
+    return u==='元/MWh'?v.toFixed(2):v.toLocaleString('zh-CN',{maximumFractionDigits:1});
+  }
+  function tblHtml(rows){
+    let s='<table><thead><tr><th>时间</th>'+DC_FIELDS.map(f=>'<th title="'+f.name+'">'+f.short+'</th>').join('')+'</tr></thead><tbody>';
+    rows.forEach(r=>{
+      s+='<tr><th>'+r.t+'</th>'+DC_FIELDS.map(f=>'<td>'+cellVal(r[f.key],f.unit)+'</td>').join('')+'</tr>';
+    });
+    return s+'</tbody></table>';
+  }
+  function dcHtml(inFull,ov){
+    const prov=provSel.value;
+    const dates=selDates();
+    const dLast=dates[dates.length-1]||DC_LATEST;
+    const rows=sampleDay(prov,dLast);
+    const cur=TAB_FIELDS.find(f=>f.key===state.el)||TAB_FIELDS[0];
+    const colorOf=d=>PT_COLORS[dates.length>1?Math.round(dates.indexOf(d)/(dates.length-1)*(PT_COLORS.length-1)):PT_COLORS.length-1];
+    const ylab=cur.unit==='元/MWh'
+      ?'<span class="pt-ylab-lb">价格&nbsp;</span><span class="pt-ylab-u">¥/MWh</span>'
+      :'<span class="pt-ylab-lb">'+cur.short+'&nbsp;</span><span class="pt-ylab-u">/MW</span>';
+    const legend='<div class="pt-legend">'+dates.map(d=>'<div class="pt-lg-group'+(state.dateOff[d]?' off':'')+'" data-date="'+d+'"><span class="pt-lg-date">'+d.slice(5)+'日</span><span class="pt-lg'+(state.dateOff[d]?' off':'')+'"><i style="border-color:'+colorOf(d)+';color:'+colorOf(d)+'"></i>'+cur.short+'</span></div>').join('')+'</div>';
+    const tabs=TAB_FIELDS.map(f=>'<button class="pt-tab'+(f.key===state.el?' on':'')+'" data-ek="'+f.key+'">'+f.short+'</button>').join('');
+    const chartBlock='<div class="qchart-wrap"><svg class="chart qchart" viewBox="0 0 340 150"></svg></div>';
+    const clip='<div class="pt-clip">'+dates.length+' 天 · 96 点 · 15 分钟/点</div>';
+    const tableBlock='<div class="pt-table-wrap"'+(inFull?'':' style="display:'+(state.tableOpen?'block':'none')+'"')+'>'+tblHtml(rows)+'</div>';
+    if(inFull){
+      const clear=ov&&(ov.classList.contains('pt-curve')||ov.classList.contains('pt-data'));
+      const vbtns=clear?'<div class="pt-fs-vbtns">'+tabs+'</div>':'';
+      const fsDate=clear?'':'<div class="fs-date"><button class="dr-field" id="dcFsDateTrigger" type="button"></button></div>';
+      const sideTabs=clear?'':'<div class="pt-tabs pt-tabs-v" id="dcFsEl">'+tabs+'</div>';
+      return '<div class="pt-ls-grid"><div class="pt-ls-main"><div class="pt-ls-legend-title">图例 · 按日期分色（示例数据）</div>'+legend+chartBlock+clip+'</div>'
+        +'<div class="pt-ls-side"><div class="pt-chart-hd"><span class="pt-hd-l"><span class="pt-ylab">'+ylab+'</span></span></div>'
+        +vbtns+fsDate+sideTabs+tableBlock+'</div></div>';
+    }
+    return '<div class="pt-chart-hd"><span class="pt-hd-l"><span class="pt-ylab">'+ylab+'</span></span><span class="pt-hd-r"><button class="pt-full" id="dcFull">全屏</button></span></div>'
+      +legend+chartBlock+clip
+      +'<div class="pt-tabs pt-tabs-v" id="dcEl">'+tabs+'</div>'
+      +'<button class="pt-table-toggle'+(state.tableOpen?' on':'')+'" id="dcTableToggle">'+(state.tableOpen?'收起详细数据 ▴':'详细数据 ▾')+'</button>'
+      +tableBlock;
+  }
+  // 把披露版面渲染到指定容器：普通页 #dcBody 或全屏 .pt-fs-host
+  function paintDc(target,inFull,ov){
+    if(!target)return;
+    target.innerHTML=dcHtml(inFull,ov);
+    const prov=provSel.value;
+    const dates=selDates();
+    const dLast=dates[dates.length-1]||DC_LATEST;
+    const rows=sampleDay(prov,dLast);
+    const cur=TAB_FIELDS.find(f=>f.key===state.el)||TAB_FIELDS[0];
+    const colorOf=d=>PT_COLORS[dates.length>1?Math.round(dates.indexOf(d)/(dates.length-1)*(PT_COLORS.length-1)):PT_COLORS.length-1];
+    const svg=target.querySelector('svg.qchart');
+    const drawDcChart=()=>{
+      if(!svg)return;
+      const allVals=[];
+      dates.forEach(d=>{
+        const ra=d===dLast?rows:sampleDay(prov,d);
+        ra.forEach(r=>allVals.push(r[cur.key]));
+      });
+      const series=dates.filter(d=>!state.dateOff[d]).map(d=>{
+        const rr=d===dLast?rows:sampleDay(prov,d);
+        return {key:d,color:colorOf(d),data:rr.map((r,i)=>({idx:i,v:r[cur.key]}))};
+      });
+      // 全部日期被点隐藏时用 frameVals 保留坐标轴/网格，曲线本身消失
+      lineChart(svg,series,{zero:true,xCount:96,axisHours:rows.map(r=>r.t),frameVals:allVals});
+    };
+    drawDcChart();
+    // 点日期图例整组切换当天曲线显隐（与出清电价/用户负荷一致；普通页与全屏共用）
+    target.querySelectorAll('.pt-lg-group[data-date]').forEach(el=>{
+      el.onclick=()=>{
+        const d=el.dataset.date;
+        state.dateOff[d]=!state.dateOff[d];
+        el.classList.toggle('off',!!state.dateOff[d]);
+        el.querySelectorAll('.pt-lg').forEach(li=>li.classList.toggle('off',!!state.dateOff[d]));
+        drawDcChart();
+      };
+    });
+    target.querySelectorAll('.pt-tab').forEach(b=>{b.onclick=()=>{state.el=b.dataset.ek;renderAll()}});
+    const tg=target.querySelector('#dcTableToggle');
+    if(tg)tg.onclick=()=>{state.tableOpen=!state.tableOpen;renderMain()};
+    if(inFull&&fsCtx&&window.DR){
+      const ft=target.querySelector('#dcFsDateTrigger');
+      if(ft)DR.mount({
+        field:ft,
+        dates:()=>DC_DATES.slice(),
+        sel:()=>selDates(),
+        max:7,
+        hint:'可连选最多 7 天（示例日期与前三个板块快照区间一致）',
+        onChange:arr=>{state.selected=new Set(arr);state.dateOff={};if(trigger._drConf)DR.refresh(trigger);renderAll()}
+      });
+    }else if(!inFull){
+      const fb=target.querySelector('#dcFull');
+      if(fb)fb.onclick=openFs;
+    }
+  }
+  function renderMetricsNow(){
+    const prov=provSel.value;
+    const dates=selDates();
+    const dLast=dates[dates.length-1]||DC_LATEST;
+    const rows=sampleDay(prov,dLast);
+    const avg=k=>rows.reduce((s,r)=>s+r[k],0)/rows.length;
+    const max=k=>Math.max.apply(null,rows.map(r=>r[k]));
+    renderMetrics([
+      {label:'最大负荷',value:max('load'),unit:'MW',hint:''},
+      {label:'新能源总出力',value:Math.round((avg('windPower')+avg('powerPv')+avg('powerHydro'))*100)/100,unit:'MW',hint:''},
+      {label:'光伏出力',value:max('powerPv'),unit:'MW',hint:''},
+      {label:'风电出力',value:Math.round(avg('windPower')*100)/100,unit:'MW',hint:''},
+      {label:'平均电价',value:Math.round(avg('ep')*100)/100,unit:'元/MWh',hint:''},
+      {label:'抽蓄预测',value:Math.round(avg('cx')*100)/100,unit:'MW',hint:''}
+    ],cardHost);
+  }
+  function renderMain(){paintDc(body,false,null)}
+  function renderAll(){renderMain();renderMetricsNow();if(fsCtx)renderFs()}
+
+  // ===== 披露数据全屏：复用公共 .pt-fullscreen 样式与旋转舞台，逻辑只作用于本板块 =====
+  function updateFsChrome(ov){
+    const curve=ov.classList.contains('pt-curve'),data=ov.classList.contains('pt-data'),clear=curve||data;
+    const cb=ov.querySelector('#dcFsClear');
+    if(cb){cb.classList.toggle('on',clear);cb.textContent=clear?(curve?'清屏看数据':'清屏看曲线'):'清屏 ▾'}
+    const xb=ov.querySelector('#dcFsExit');
+    if(xb)xb.textContent=clear?'退出清屏':'退出';
+    ov.querySelectorAll('#dcFsMenu button[data-mode]').forEach(b=>b.classList.toggle('on',b.dataset.mode===(curve?'curve':data?'data':'')));
+  }
+  // 全屏工具条位置：普通态贴右栏头栏右缘；清屏态竖排到右侧键列（与其它三块全屏一致）
+  function alignDcActs(ov){
+    const bar=ov.querySelector('.pt-fs-acts'),card=ov.querySelector('.pt-fs-card'),hd=ov.querySelector('.pt-ls-side .pt-chart-hd');
+    if(!bar||!card)return;
+    const rot=ov.classList.contains('pt-fs-rot');
+    const cr=card.getBoundingClientRect(),H=card.offsetHeight;
+    const loc=el=>{
+      if(!el)return null;
+      const r=el.getBoundingClientRect();
+      if(!rot)return {left:r.left-cr.left,top:r.top-cr.top,right:r.right-cr.left,bottom:r.bottom-cr.top,width:r.width,height:r.height};
+      const left=r.top-cr.top,right=r.bottom-cr.top;
+      const top=H-(r.right-cr.left),bottom=H-(r.left-cr.left);
+      return {left,top,right,bottom,width:right-left,height:bottom-top};
+    };
+    const bd=parseFloat(getComputedStyle(card).borderTopWidth)||0;
+    const clear=ov.classList.contains('pt-curve')||ov.classList.contains('pt-data');
+    const sideB=loc(ov.querySelector('.pt-ls-side')),hdB=loc(hd);
+    if(!clear&&hdB){
+      const bs=[...bar.querySelectorAll('.pt-fs-act')];
+      const gap=parseFloat(getComputedStyle(bar).columnGap)||0;
+      const w=Math.round(bs.reduce((n,b)=>n+(b.offsetWidth||0),0)+gap*Math.max(0,bs.length-1));
+      bar.style.width=w+'px';
+      bar.style.left=Math.max(0,Math.round(hdB.right-bd-w))+'px';
+      bar.style.top=Math.max(0,Math.round(hdB.top-bd-2))+'px';
+      if(hd)hd.style.paddingRight=(w+8)+'px';
+    }else if(sideB){
+      if(hd)hd.style.paddingRight='';
+      const bs=[...bar.querySelectorAll('.pt-fs-act')];
+      const w=Math.max(52,Math.max.apply(null,bs.map(b=>b.offsetWidth||0)));
+      bar.style.width=w+'px';
+      bar.style.left=Math.max(0,Math.round(sideB.right-bd-w))+'px';
+      bar.style.top=Math.max(0,Math.round(sideB.top-bd+4))+'px';
+    }
+  }
+  function renderFs(){
+    if(!fsCtx)return;
+    const ov=fsCtx.ov;
+    paintDc(fsCtx.host,true,ov);
+    updateFsChrome(ov);
+    alignDcActs(ov);
+  }
+  function syncFsOrient(){
+    if(!fsCtx)return;
+    const ov=fsCtx.ov;
+    const topMob=!!window.__ORI_TOP_MOB;
+    const rot=topMob&&window.innerHeight>window.innerWidth;
+    ov.classList.add('pt-fs-real');
+    ov.classList.toggle('pt-fs-rot',rot);
+    if(rot){ov.style.width=window.innerHeight+'px';ov.style.height=window.innerWidth+'px'}
+    else{ov.style.width='';ov.style.height=''}
+    const stageW=rot?window.innerHeight:window.innerWidth;
+    ov.classList.toggle('pt-fs-narrow',stageW<=839);
+    if(window.__ORI_SYNC)window.__ORI_SYNC();
+    requestAnimationFrame(()=>{if(fsCtx)alignDcActs(fsCtx.ov)});
+  }
+  function openFs(){
+    if(fsCtx)return;
+    const ov=document.createElement('div');
+    ov.className='pt-fullscreen dc-fs';
+    ov.innerHTML='<div class="pt-fs-card"><div class="pt-fs-status"><span>9:41</span><span>●●● ▰</span></div>'
+      +'<div class="pt-fs-acts">'
+      +'<div class="pt-fs-clear"><button class="pt-fs-act" id="dcFsClear" data-act="clear">清屏 ▾</button>'
+      +'<div class="pt-fs-menu" id="dcFsMenu"><button data-mode="curve">清屏看曲线</button><button data-mode="data">清屏看数据</button></div></div>'
+      +'<button class="pt-fs-act" id="dcFsExit" data-act="exit">退出</button></div>'
+      +'<div class="pt-fs-host"></div></div>';
+    document.body.appendChild(ov);
+    const fc={ov,host:ov.querySelector('.pt-fs-host'),enteredFs:false};
+    fsCtx=fc;
+    const inFrame=window.self!==window.top;
+    const reqFs=el=>{try{const fn=el.requestFullscreen||el.webkitRequestFullscreen||el.msRequestFullscreen;const p=fn&&fn.call(el);if(p&&p.then)return p.then(()=>{fc.enteredFs=true}).catch(()=>{});}catch(e){}return Promise.resolve()};
+    const lockLand=()=>{try{const so=screen.orientation;if(so&&so.lock){const p=so.lock('landscape');if(p&&p.catch)p.catch(()=>{})}}catch(e){}};
+    const unlockOrient=()=>{try{const so=screen.orientation;if(so&&so.unlock)so.unlock()}catch(e){}};
+    const exitNative=()=>{try{if(document.fullscreenElement||document.webkitFullscreenElement){const fn=document.exitFullscreen||document.webkitExitFullscreen;if(fn)fn.call(document)}}catch(e){}};
+    const onRz=()=>syncFsOrient();
+    const onFc=()=>{if(fc.enteredFs&&!document.fullscreenElement&&!document.webkitFullscreenElement)closeFs()};
+    const onKey=e=>{if(e.key==='Escape'){DR.close();closeFs()}};
+    fc.cleanup=()=>{
+      clearInterval(fc.poll);
+      window.removeEventListener('resize',onRz);window.removeEventListener('orientationchange',onRz);
+      document.removeEventListener('fullscreenchange',onFc);document.removeEventListener('webkitfullscreenchange',onFc);
+      document.removeEventListener('keydown',onKey);
+    };
+    const switchMode=mode=>{
+      const on=!ov.classList.contains('pt-'+mode);
+      ov.classList.remove('pt-curve','pt-data');
+      if(on)ov.classList.add('pt-'+mode);
+      const menu=ov.querySelector('#dcFsMenu');if(menu)menu.classList.remove('open');
+      DR.close();
+      renderFs();
+    };
+    ov.onclick=e=>{
+      if(e.target===ov){closeFs();return}
+      const mi=e.target.closest('#dcFsMenu button[data-mode]');
+      if(mi){switchMode(mi.dataset.mode);return}
+      const act=e.target.closest('.pt-fs-act');
+      if(act){
+        if(act.dataset.act==='exit'){
+          if(ov.classList.contains('pt-curve')||ov.classList.contains('pt-data')){
+            ov.classList.remove('pt-curve','pt-data');
+            const menu=ov.querySelector('#dcFsMenu');if(menu)menu.classList.remove('open');
+            DR.close();renderFs();return;
+          }
+          closeFs();return;
+        }
+        if(act.dataset.act==='clear'){
+          const curve=ov.classList.contains('pt-curve'),data=ov.classList.contains('pt-data');
+          if(curve||data){switchMode(curve?'data':'curve');return}
+          const menu=ov.querySelector('#dcFsMenu');if(menu)menu.classList.toggle('open');
+          return;
+        }
+      }
+      const menu=ov.querySelector('#dcFsMenu');if(menu)menu.classList.remove('open');
+    };
+    window.addEventListener('resize',onRz);window.addEventListener('orientationchange',onRz);
+    document.addEventListener('fullscreenchange',onFc);document.addEventListener('webkitfullscreenchange',onFc);
+    document.addEventListener('keydown',onKey);
+    syncFsOrient();
+    renderFs();
+    if(inFrame){try{window.parent.postMessage({qfs:'on'},'*')}catch(e){}}
+    else{reqFs(ov).then(()=>{if(fc.enteredFs)lockLand();syncFsOrient()})}
+    fc.poll=setInterval(syncFsOrient,300);
+    setTimeout(syncFsOrient,400);
+  }
+  function closeFs(){
+    if(!fsCtx)return;
+    const fc=fsCtx;fsCtx=null;
+    DR.close();
+    if(fc.cleanup)fc.cleanup();
+    try{const so=screen.orientation;if(so&&so.unlock)so.unlock()}catch(e){}
+    try{if(document.fullscreenElement||document.webkitFullscreenElement){const fn=document.exitFullscreen||document.webkitExitFullscreen;if(fn)fn.call(document)}}catch(e){}
+    fc.ov.remove();
+    if(window.self!==window.top){try{window.parent.postMessage({qfs:'off'},'*')}catch(e){}}
+    if(window.__ORI_SYNC)window.__ORI_SYNC();
+  }
+
+  provSel.onchange=()=>{state.dateOff={};if(fsCtx)DR.close();renderAll()};
+  if(window.DR)DR.mount({
+    field:trigger,
+    dates:()=>DC_DATES.slice(),
+    sel:()=>selDates(),
+    max:7,
+    hint:'可连选最多 7 天（示例日期与前三个板块快照区间一致）',
+    onChange:arr=>{state.selected=new Set(arr);state.dateOff={};renderAll()}
+  });
+  window.__DCCTL={refresh:()=>renderAll()};
+  renderAll();
+})();
 
 /* ===== 方向规则：普通页恒为竖屏，点全屏后才横屏（真机顶层页面；桌面预览框由外壳转横屏） ===== */
 (function(){
