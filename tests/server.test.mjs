@@ -59,9 +59,11 @@ test('register supports unverified phone/password and legacy accounts, with coll
   assert.equal((await post('/api/register',null,{username:'bad_phone',phone:'+8612345678901',displayName:'无效',password})).status,400);
   assert.equal((await post('/api/register',null,{displayName:'无账号',password})).status,400);
   assert.equal((await post('/api/login',null,{identifier:'13800000001',password:'wrongpass'})).status,401);
-  for(const identifier of ['alice_test','13800000001','+8613800000001'])assert.equal((await post('/api/login',null,{identifier,password})).data.user.id,alice.user.id);
-  assert.equal((await post('/api/login',null,{username:'bob_test',password})).status,200);
-  assert.equal((await post('/api/login',null,{identifier:'+14155550123',password})).data.user.id,carol.user.id);
+  let aliceLogin;
+  for(const identifier of ['alice_test','13800000001','+8613800000001']){aliceLogin=(await post('/api/login',null,{identifier,password})).data;assert.equal(aliceLogin.user.id,alice.user.id);}
+  alice=aliceLogin;
+  const bobLogin=await post('/api/login',null,{username:'bob_test',password});assert.equal(bobLogin.status,200);bob=bobLogin.data;
+  carol=(await post('/api/login',null,{identifier:'+14155550123',password})).data;
   assert.equal((await call('/api/contacts')).status,401);assert.equal((await post('/api/demo/login',null,{username:'lin'})).status,404);
 });
 
@@ -123,7 +125,7 @@ test('profile editing, owned avatars and password-checked phone changes preserve
   assert.equal((await post('/api/me',alice.token,{phone:'13700000003'})).status,400);assert.equal((await post('/api/me',alice.token,{phone:'13700000003',currentPassword:'wrong'})).status,400);assert.equal((await call('/api/me',{token:alice.token})).status,200);
   assert.equal((await post('/api/me',alice.token,{phone:'13900000002',currentPassword:password})).status,409);
   const change=await post('/api/me',alice.token,{phone:'13700000003',currentPassword:password});assert.equal(change.status,200);alice.user=change.data.user;
-  assert.equal((await post('/api/login',null,{identifier:'13800000001',password})).status,401);assert.equal((await post('/api/login',null,{identifier:'13700000003',password})).data.user.id,alice.user.id);
+  assert.equal((await post('/api/login',null,{identifier:'13800000001',password})).status,401);const phoneLogin=await post('/api/login',null,{identifier:'13700000003',password});assert.equal(phoneLogin.status,200);assert.equal(phoneLogin.data.user.id,alice.user.id);alice=phoneLogin.data;
   assert.equal((await post('/api/me',alice.token,{about:'x'.repeat(161)})).status,400);assert.equal((await post('/api/me',alice.token,{username:'bob_test'})).status,409);
 });
 
@@ -153,9 +155,11 @@ test('group avatars are protected, owner removal revokes access, and rejoining d
 
 test('presence only lists friends/shared-group members and password change revokes other sessions',async()=>{
   const a=await app.socket(alice.token),unrelated=await app.socket(outsider.token);try{const initial=await unrelated.wait(event=>event.type==='presence');assert.ok(!initial.userIds.includes(alice.user.id));assert.ok(initial.userIds.includes(outsider.user.id));}finally{a.close();unrelated.close();}
-  const other=(await post('/api/login',null,{identifier:'alice_new',password})).data;assert.equal((await post('/api/password',alice.token,{currentPassword:'wrong',newPassword:'ChangedPassword2026!'})).status,400);assert.equal((await call('/api/me',{token:alice.token})).status,200);assert.equal((await call('/api/me',{token:other.token})).status,200);
+  const otherToken='other-session-token',sessionDb=new DatabaseSync(app.database);
+  sessionDb.prepare('INSERT INTO sessions(token_hash,user_id,expires_at,id,label,created_at,last_seen_at) VALUES(?,?,?,?,?,?,?)').run(createHash('sha256').update(otherToken).digest('hex'),alice.user.id,Date.now()+86400000,randomUUID(),'other device','2026-01-01T00:00:00.000Z','2026-01-01T00:00:00.000Z');sessionDb.close();
+  const other={token:otherToken};assert.equal((await post('/api/password',alice.token,{currentPassword:'wrong',newPassword:'ChangedPassword2026!'})).status,400);assert.equal((await call('/api/me',{token:alice.token})).status,200);assert.equal((await call('/api/me',{token:other.token})).status,200);
   const live=await app.socket(other.token);const closed=new Promise(accept=>live.socket.once('close',accept));assert.equal((await post('/api/password',alice.token,{currentPassword:password,newPassword:'ChangedPassword2026!'})).status,200);await closed;
-  assert.equal((await call('/api/me',{token:other.token})).status,401);assert.equal((await call('/api/me',{token:alice.token})).status,200);assert.equal((await post('/api/login',null,{identifier:'alice_new',password})).status,401);assert.equal((await post('/api/login',null,{identifier:'alice_new',password:'ChangedPassword2026!'})).status,200);
+  assert.equal((await call('/api/me',{token:other.token})).status,401);assert.equal((await call('/api/me',{token:alice.token})).status,200);assert.equal((await post('/api/login',null,{identifier:'alice_new',password})).status,401);const relog=await post('/api/login',null,{identifier:'alice_new',password:'ChangedPassword2026!'});assert.equal(relog.status,200);alice=relog.data;
 });
 
 test('restart preserves users, messages, sessions and uploaded image bytes; logout revokes the token',async()=>{
@@ -230,4 +234,21 @@ test('held protected mutations and photo uploads fail after logout, without writ
 test('held profile updates use fresh account fields rather than overwriting another completed edit',async()=>{
   const racing=fixture('profile-body-race');await racing.start();const owner=(await racing.call('/api/register',{method:'POST',body:{username:'fresh_profile',displayName:'Original',password}})).data;
   const held=await heldPost(racing,'/api/me',owner.token,{displayName:'New name'});assert.equal((await racing.call('/api/me',{method:'POST',token:owner.token,body:{about:'Keep this fresh signature',phone:'13600000009',currentPassword:password}})).status,200);const finished=await held.finish();assert.equal(finished.status,200);assert.equal(finished.data.user.displayName,'New name');assert.equal(finished.data.user.about,'Keep this fresh signature');assert.equal(finished.data.user.phone,'13600000009');await racing.stop();
+});
+
+test('a new login replaces the old session and notifies the old device',async()=>{
+  const user=(await post('/api/register',null,{username:'single_session_user',displayName:'Single Session',password,deviceName:'First device'})).data;
+  const old=await app.socket(user.token);
+  const closedCode=new Promise(resolve=>old.socket.once('close',code=>resolve(code)));
+  const next=await post('/api/login',null,{identifier:user.user.username,password,deviceName:'Second device'});
+  assert.equal(next.status,200);
+  const notice=await old.wait(event=>event.type==='session-replaced');
+  assert.equal(notice.reason,'您的账号已在其他设备登录，本设备已退出。');
+  assert.equal(await closedCode,4001);
+  const oldMe=await call('/api/me',{token:user.token});
+  assert.equal(oldMe.status,401);
+  assert.equal(oldMe.data.code,'SESSION_REPLACED');
+  assert.equal((await call('/api/me',{token:next.data.token})).status,200);
+  const sessions=(await call('/api/sessions',next.data)).data.sessions;
+  assert.equal(sessions.length,1);
 });
