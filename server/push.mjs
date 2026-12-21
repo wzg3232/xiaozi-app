@@ -45,7 +45,9 @@ export function createHuaweiProvider({appId,appSecret,oauthUrl='https://oauth-lo
   }
   async function send(tokens,payload){
     const access=await accessToken();
-    const body={validate_only:false,message:{token:tokens,android:{notification:{title:payload.title,body:payload.body,click_action:{type:3}},data:JSON.stringify(payload.data||{})}}};
+    // Huawei treats notification messages without a category as marketing notifications,
+    // which are rate-limited per device. Chat messages use the approved IM self-classification.
+    const body={validate_only:false,message:{token:tokens,android:{category:'IM',notification:{title:payload.title,body:payload.body,click_action:{type:3}},data:JSON.stringify(payload.data||{})}}};
     const response=await fetchImpl(String(pushBase).replace(/\/$/,'')+'/v1/'+encodeURIComponent(appId)+'/messages:send',{method:'POST',headers:{Authorization:'Bearer '+access,'Content-Type':'application/json'},body:JSON.stringify(body)});
     const text=await response.text();
     if(!response.ok)throw Error('Huawei Push HTTP '+response.status+' '+text.slice(0,200));
