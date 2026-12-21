@@ -287,8 +287,11 @@ async function viewPhoto(id){try{const url=await mediaUrl(id);if(!url)return;ima
 
 function updateConnection(){for(const label of document.querySelectorAll('.connection-status')){label.classList.toggle('connected',state.connected);label.classList.toggle('connecting',!state.connected);label.textContent=state.connected?'已连接':'重连中';}const c=active(),status=document.querySelector('.partner-state');if(c&&status)status.textContent=isGroup(c)?`${c.memberCount||''} 位成员`:(state.online.has(c.partner?.id)?'在线，聊一聊吧':'消息会在对方上线后送达');}
 async function syncSession(){const ticket=sessionTicket();await Promise.all([refreshConversations(),relationships()]);assertSession(ticket);if(state.activeId&&!state.historyJump){const id=state.activeId;const result=await api('/api/conversations/'+id+'/messages');if(id===state.activeId&&!state.page){state.messages=result.messages;state.hasMore=result.hasMore;renderMessages(false);}}}
+// Android calls these from MainActivity.onPause/onResume. Closing the socket makes
+// the server treat this device as offline so Huawei Push delivers notifications.
+let appSuspended=false;
 function connectSocket(attempt=0){
-  if(!state.token)return;const token=state.token,ticket=sessionTicket(),url=new URL(apiBase);url.protocol=url.protocol==='https:'?'wss:':'ws:';url.pathname='/ws';url.search='';const socket=new WebSocket(url,['ichat.v1',token]);state.socket=socket;
+  if(!state.token||appSuspended)return;const token=state.token,ticket=sessionTicket(),url=new URL(apiBase);url.protocol=url.protocol==='https:'?'wss:':'ws:';url.pathname='/ws';url.search='';const socket=new WebSocket(url,['ichat.v1',token]);state.socket=socket;
   socket.addEventListener('open',()=>{if(state.socket!==socket||!sameSession(ticket))return;state.connected=true;updateConnection();syncSession().catch(()=>{});api('/api/calls/current').then(({call})=>{if(state.socket===socket&&sameSession(ticket)&&call)calls.restore(call);}).catch(()=>{});});
   socket.addEventListener('message',event=>{if(state.socket!==socket||!sameSession(ticket))return;try{const data=JSON.parse(event.data);
     if(data.type?.startsWith('call-')){if(data.type==='call-state'&&data.call?.state!=='ended'&&voiceSession?.recording)stopVoiceRecording();calls.handleEvent(data);}
@@ -305,6 +308,22 @@ function connectSocket(attempt=0){
   }catch{}});
   socket.addEventListener('close',()=>{if(state.socket!==socket)return;state.connected=false;calls.connectionClosed();updateConnection();setTimeout(()=>{if(state.token===token&&state.socket===socket)connectSocket(Math.min(attempt+1,5));},Math.min(1000*2**attempt,15000));});socket.addEventListener('error',()=>{});
 }
+function suspendAppConnection(){
+  if(appSuspended)return;
+  appSuspended=true;
+  const socket=state.socket;
+  state.socket=null;
+  if(socket){try{socket.close();}catch{}calls.connectionClosed();}
+  state.connected=false;
+  updateConnection();
+}
+function resumeAppConnection(){
+  if(!appSuspended)return;
+  appSuspended=false;
+  if(state.token&&!state.socket)connectSocket();
+}
+window.iChatAppBackground=suspendAppConnection;
+window.iChatAppForeground=resumeAppConnection;
 async function startSession(){const ticket=sessionTicket();state.tab='chats';state.query='';state.page=null;renderShell();await Promise.all([refreshConversations(),relationships()]);assertSession(ticket);connectSocket();state.notificationsEnabled=localStorage.getItem('ichat.notifications.'+state.user.id)==='1';if(nativeTools.isNative)syncNotificationState().catch(()=>{});if(demoIdentity&&state.conversations.length&&query.get('goto')!=='energy')await openConversation(state.conversations[0].id);if(query.get('add'))addFriendDialog(query.get('add'));if(state.pendingOpenId){const id=state.pendingOpenId;state.pendingOpenId=null;if(state.conversations.some(c=>c.id===id))await openConversation(id);}}
 function showConnection(){if(fixedServer)return;document.querySelector('#server-url').value=apiBase;document.querySelector('#connection-error').textContent='';document.querySelector('#connection-dialog').showModal();}
 /* FEATURE_IMPLEMENTATION_V12 */
@@ -529,7 +548,7 @@ document.addEventListener('click',async event=>{
     else if(action==='request-permission')await requestCapability(target.dataset.name);
     else if(action==='system-settings')await nativeTools.openSystemSettings();
     else if(action==='toggle-notifications'){const stamp=dialogEpoch,section=featureDialog.dataset.section;target.disabled=true;await setNotifications(target.dataset.value==='true');if(sameDialog(stamp))await(section==='reminders'?reminderSettingsDialog():permissionsDialog());}
-    else if(action==='logout'){if(!closeFeature())return;const revoke=post('/api/logout');logoutLocally();revoke.catch(()=>{});}
+    else if(action==='logout'){if(!closeFeature())return;target.disabled=true;await nativeTools.unregisterPush().catch(()=>{});const revoke=post('/api/logout');logoutLocally();revoke.catch(()=>{});}
     else if(action==='older')await loadOlder();
     else if(action==='emoji'){const picker=document.querySelector('#emoji-picker');picker.hidden=!picker.hidden;picker.innerHTML=picker.hidden?'':['😊','🙌','✨','👍','☕','💚'].map(e=>`<button type="button" data-action="insert-emoji" data-emoji="${e}" aria-label="表情${e}">${e}</button>`).join('');}
     else if(action==='insert-emoji'){const input=document.querySelector('#message-input');if(input.value.length<1998)input.value+=target.dataset.emoji;saveComposerDraft();input.focus();}

@@ -78,6 +78,7 @@ public final class MainActivity extends Activity {
             }
             @Override public void onPageFinished(WebView view,String url) {
                 syncPushSession();
+                if(!foreground&&web!=null)web.evaluateJavascript("window.iChatAppBackground&&window.iChatAppBackground()",null);
             }
             @Override public WebResourceResponse shouldInterceptRequest(WebView view,WebResourceRequest request) {
                 Uri uri=request.getUrl();
@@ -129,8 +130,8 @@ public final class MainActivity extends Activity {
     private WebResourceResponse missing() {
         return new WebResourceResponse("text/plain","UTF-8",404,"Not Found",java.util.Collections.emptyMap(),new ByteArrayInputStream(new byte[0]));
     }
-    @Override protected void onResume(){super.onResume();foreground=true;if(actions!=null)actions.onResume();pushHandler.removeCallbacks(pushSync);pushHandler.postDelayed(pushSync,1200);}
-    @Override protected void onPause(){foreground=false;if(actions!=null)actions.onPause();pushHandler.removeCallbacks(pushSync);super.onPause();}
+    @Override protected void onResume(){super.onResume();foreground=true;if(actions!=null)actions.onResume();if(web!=null)web.evaluateJavascript("window.iChatAppForeground&&window.iChatAppForeground()",null);pushHandler.removeCallbacks(pushSync);pushHandler.postDelayed(pushSync,1200);}
+    @Override protected void onPause(){foreground=false;if(web!=null)web.evaluateJavascript("window.iChatAppBackground&&window.iChatAppBackground()",null);if(actions!=null)actions.onPause();pushHandler.removeCallbacks(pushSync);super.onPause();}
     @Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);if(actions!=null)actions.onActivityResult(request,result,data);}
     @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] results){super.onRequestPermissionsResult(request,permissions,results);if(actions!=null)actions.onRequestPermissionsResult(request,permissions,results);}
     @Override public void onBackPressed() {

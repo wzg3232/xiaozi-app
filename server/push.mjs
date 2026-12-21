@@ -7,11 +7,15 @@ export function migratePush(db,transaction){transaction(()=>{
     brand TEXT NOT NULL,
     token TEXT NOT NULL,
     device_name TEXT NOT NULL DEFAULT '',
+    device_id TEXT,
     created_at TEXT NOT NULL,
     last_seen_at TEXT NOT NULL,
     UNIQUE(brand, token)
   );
-  CREATE INDEX IF NOT EXISTS push_tokens_user ON push_tokens(user_id);
+  CREATE INDEX IF NOT EXISTS push_tokens_user ON push_tokens(user_id);`);
+  const columns=db.prepare('PRAGMA table_info(push_tokens)').all();
+  if(!columns.some(column=>column.name==='device_id'))db.exec('ALTER TABLE push_tokens ADD COLUMN device_id TEXT');
+  db.exec(`CREATE INDEX IF NOT EXISTS push_tokens_device ON push_tokens(brand,device_id);
   CREATE TABLE IF NOT EXISTS push_deliveries(
     seq INTEGER PRIMARY KEY AUTOINCREMENT,
     id TEXT NOT NULL UNIQUE,
@@ -45,7 +49,9 @@ export function createHuaweiProvider({appId,appSecret,oauthUrl='https://oauth-lo
   }
   async function send(tokens,payload){
     const access=await accessToken();
-    const body={validate_only:false,message:{token:tokens,android:{notification:{title:payload.title,body:payload.body,click_action:{type:3}},data:JSON.stringify(payload.data||{})}}};
+    // Huawei treats notification messages without a category as marketing notifications,
+    // which are rate-limited per device. Chat messages use the approved IM self-classification.
+    const body={validate_only:false,message:{token:tokens,android:{category:'IM',notification:{title:payload.title,body:payload.body,click_action:{type:3}},data:JSON.stringify(payload.data||{})}}};
     const response=await fetchImpl(String(pushBase).replace(/\/$/,'')+'/v1/'+encodeURIComponent(appId)+'/messages:send',{method:'POST',headers:{Authorization:'Bearer '+access,'Content-Type':'application/json'},body:JSON.stringify(body)});
     const text=await response.text();
     if(!response.ok)throw Error('Huawei Push HTTP '+response.status+' '+text.slice(0,200));
@@ -119,11 +125,14 @@ export function createPush(c){
       if(!BRANDS.includes(brand))throw fail(400,'不支持的推送品牌');
       const value=string(data.token).trim();
       if(value.length<8||value.length>512||/[\u0000-\u001f\u007f]/.test(value))throw fail(400,'设备推送标识不正确');
+      const deviceId=string(data.deviceId).trim();
+      if(deviceId&&(deviceId.length<8||deviceId.length>128||!/^[A-Za-z0-9._:-]+$/.test(deviceId)))throw fail(400,'设备标识不正确');
       const deviceName=string(data.deviceName).replace(/[\u0000-\u001f\u007f]/g,'').trim().slice(0,80);
       const now=nowISO();
       transaction(()=>{
         db.prepare('DELETE FROM push_tokens WHERE brand=? AND token=?').run(brand,value);
-        db.prepare('INSERT INTO push_tokens(id,user_id,brand,token,device_name,created_at,last_seen_at) VALUES(?,?,?,?,?,?,?)').run(randomUUID(),user.id,brand,value,deviceName,now,now);
+        db.prepare('INSERT INTO push_tokens(id,user_id,brand,token,device_name,device_id,created_at,last_seen_at) VALUES(?,?,?,?,?,?,?,?)').run(randomUUID(),user.id,brand,value,deviceName,deviceId||null,now,now);
+        if(deviceId)db.prepare('DELETE FROM push_tokens WHERE brand=? AND device_id=? AND NOT (user_id=? AND token=?)').run(brand,deviceId,user.id,value);
       });
       json(res,200,{ok:true});return true;
     }
