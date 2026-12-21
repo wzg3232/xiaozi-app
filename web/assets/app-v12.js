@@ -89,7 +89,7 @@ async function api(path,options={}){
   if(!apiBase)throw Error('请先填写服务器地址');let response;const ticket=sessionTicket();
   try{response=await fetchWithin(apiBase+path,{...options,headers:{'Content-Type':'application/json',...(ticket.token?{Authorization:'Bearer '+ticket.token}:{}),...options.headers}},path.startsWith('/api/media?')?120000:15000);}catch{assertSession(ticket);throw Error('暂时连不上服务器，请检查网络后重试');}
   let data;try{data=await response.json();}catch{throw Error('服务器返回格式不正确，请稍后重试');}
-  assertSession(ticket);if(!response.ok){const error=Error(data.error||'操作失败，请重试');error.status=response.status;if(response.status===401&&ticket.token){logoutLocally();}throw error;}return data;
+  assertSession(ticket);if(!response.ok){const error=Error(data.error||'操作失败，请重试');error.status=response.status;error.code=data.code;if(response.status===401&&ticket.token){if(data.code==='SESSION_REPLACED')handleSessionReplaced();else logoutLocally();}throw error;}return data;
 }
 const post=(path,data={})=>api(path,{method:'POST',body:JSON.stringify(data)});
 function saveSession(session){
@@ -108,6 +108,17 @@ function logoutLocally(){
   closeQr();calls.reset();disposeVoice();dialogSubmitting=false;nativeTools.stopNotifications().catch(()=>{});sessionEpoch++;dialogEpoch++;
   Object.assign(state,{token:null,user:null,activeId:null,messages:[],conversations:[],contacts:[],requests:{incoming:[],outgoing:[]},connected:false,online:new Set(),pendingDraft:null,pendingPhoto:null,pendingRich:null,sending:false,uploading:false,replyTo:null,page:null,favorites:[],moments:[],momentDraft:null,notificationsEnabled:false});
   state.drafts.clear();searchMessages.clear();photoTarget=null;fileTarget=null;momentTarget=null;momentUpload=false;const socket=state.socket;state.socket=null;socket?.close();localStorage.removeItem(sessionKey);clearMedia();document.querySelectorAll('dialog[open]').forEach(d=>d.close());renderLogin();
+}
+function showSessionWarning(){
+  if(!state.sessionWarningPending)return;
+  state.sessionWarningPending=false;
+  openDialog('账号安全提醒',`<p>您的账号已在其他设备登录。</p><p class="hint">请注意，如果不是本人登录，很可能账户已被盗用，请立即修改密码并再次登录。</p><button type="button" class="button full-width" data-action="close-modal">我知道了</button>`);
+}
+function handleSessionReplaced(){
+  if(!state.token)return;
+  logoutLocally();
+  state.sessionWarningPending=true;
+  if(document.visibilityState==='visible')showSessionWarning();
 }
 async function mediaUrl(id){
   if(!id)return null;
@@ -295,6 +306,7 @@ function connectSocket(attempt=0){
   if(!state.token||appSuspended)return;const token=state.token,ticket=sessionTicket(),url=new URL(apiBase);url.protocol=url.protocol==='https:'?'wss:':'ws:';url.pathname='/ws';url.search='?ack=1';const socket=new WebSocket(url,['ichat.v1',token]);state.socket=socket;
   socket.addEventListener('open',()=>{if(state.socket!==socket||!sameSession(ticket))return;state.connected=true;updateConnection();syncSession().catch(()=>{});api('/api/calls/current').then(({call})=>{if(state.socket===socket&&sameSession(ticket)&&call)calls.restore(call);}).catch(()=>{});});
   socket.addEventListener('message',event=>{if(state.socket!==socket||!sameSession(ticket))return;try{const data=JSON.parse(event.data);
+    if(data.type==='session-replaced'){handleSessionReplaced();return;}
     if(data.type?.startsWith('call-')){if(data.type==='call-state'&&data.call?.state!=='ended'&&voiceSession?.recording)stopVoiceRecording();calls.handleEvent(data);}
     else if(data.type==='presence'){state.online=new Set(data.userIds);updateConnection();}
     else if(data.type==='message'){const deliveredId=data.message.id;if(deliveredMessageIds.has(deliveredId)){acknowledgeMessageDelivery(socket,deliveredId);return;}const index=state.conversations.findIndex(c=>c.id===data.conversation.id);if(index>=0)state.conversations.splice(index,1);state.conversations.unshift(data.conversation);if(state.activeId===data.message.conversationId&&!state.page){const container=document.querySelector('#messages'),nearBottom=!container||container.scrollHeight-container.scrollTop-container.clientHeight<140;mergeMessages([data.message]);renderMessages(!state.historyJump&&(nearBottom||data.message.senderId===state.user.id));if(document.visibilityState==='visible')markRead(state.activeId);}if(state.tab==='chats')renderList();showMessageReminder(data);showBrowserNotification(data);updateConnection();deliveredMessageIds.add(deliveredId);if(deliveredMessageIds.size>500)deliveredMessageIds.delete(deliveredMessageIds.values().next().value);acknowledgeMessageDelivery(socket,deliveredId);}
@@ -307,7 +319,7 @@ function connectSocket(attempt=0){
     else if(data.type==='moments'){if(state.page==='moments'){state.momentsDirty=true;renderMoments();}}
     else if(data.type==='profile'){for(const c of state.conversations)if(c.partner?.id===data.user.id){c.partner=data.user;if(!isGroup(c))c.title=data.user.displayName;}state.contacts=state.contacts.map(u=>u.id===data.user.id?{...u,...data.user}:u);state.messages=state.messages.map(m=>m.senderId===data.user.id?{...m,sender:data.user}:m);if(data.user.id===state.user.id){api('/api/me').then(({user})=>{assertSession(ticket);state.user=user;saveSession({token:state.token,user});renderList();}).catch(()=>{});}else{renderList();refreshChatUI();}}
   }catch{}});
-  socket.addEventListener('close',()=>{if(state.socket!==socket)return;state.connected=false;calls.connectionClosed();updateConnection();setTimeout(()=>{if(state.token===token&&state.socket===socket)connectSocket(Math.min(attempt+1,5));},Math.min(1000*2**attempt,15000));});socket.addEventListener('error',()=>{});
+  socket.addEventListener('close',event=>{if(state.socket!==socket)return;if(event.code===4001){handleSessionReplaced();return;}state.connected=false;calls.connectionClosed();updateConnection();setTimeout(()=>{if(state.token===token&&state.socket===socket)connectSocket(Math.min(attempt+1,5));},Math.min(1000*2**attempt,15000));});socket.addEventListener('error',()=>{});
 }
 function suspendAppConnection(){
   if(appSuspended)return;
@@ -321,7 +333,11 @@ function suspendAppConnection(){
 function resumeAppConnection(){
   if(!appSuspended)return;
   appSuspended=false;
-  if(state.token&&!state.socket)connectSocket();
+  if(state.sessionWarningPending)showSessionWarning();
+  if(state.token){
+    api('/api/me').then(({user})=>{if(state.token)state.user=user;}).catch(()=>{});
+    if(!state.socket)connectSocket();else syncSession().catch(()=>{});
+  }
 }
 window.iChatAppBackground=suspendAppConnection;
 window.iChatAppForeground=resumeAppConnection;
@@ -454,7 +470,7 @@ async function setNotifications(enabled){
   assertSession(ticket);state.notificationsEnabled=enabled;localStorage.setItem('ichat.notifications.'+state.user.id,enabled?'1':'0');notify(enabled?(nativeTools.isNative?'后台提醒已开启，每次最长 5 小时':'网页消息提醒已开启'):'消息提醒已关闭');
 }
 function showBrowserNotification(data){if(nativeTools.isNative||!state.notificationsEnabled||!window.Notification||Notification.permission!=='granted'||document.visibilityState==='visible'||data.conversation?.muted||data.message?.senderId===state.user?.id)return;try{const ticket=sessionTicket(),n=new Notification(chatTitle(data.conversation),{body:messageSummary(data.message),tag:data.conversation.id});n.onclick=()=>{window.focus();if(sameSession(ticket))openConversation(data.conversation.id);n.close();};}catch{}}
-async function devicesDialog(){const ticket=sessionTicket(),stamp=dialogEpoch,{sessions}=await api('/api/sessions');assertSession(ticket);if(stamp!==dialogEpoch)return;openDialog('登录设备',`<p class="hint">可以退出其他设备的登录状态。</p><div class="device-list">${sessions.map(s=>`<div class="device-row">${icon('device')}<span><b>${esc(s.label||'小紫在 设备')}</b><small>${s.current?'当前设备 · ':''}最近使用 ${day(s.lastSeenAt||s.createdAt)} ${time(s.lastSeenAt||s.createdAt)}</small></span>${s.current?'<span class="pill">本机</span>':`<button class="text-button danger-text" data-action="revoke-device" data-id="${esc(s.id)}" data-name="${esc(s.label||'这台设备')}">退出</button>`}</div>`).join('')}</div>`);}
+async function devicesDialog(){const ticket=sessionTicket(),stamp=dialogEpoch,{sessions}=await api('/api/sessions');assertSession(ticket);if(stamp!==dialogEpoch)return;openDialog('登录设备',`<p class="hint">当前同一账号仅允许一台设备在线；新设备登录会使本设备退出。</p><div class="device-list">${sessions.map(s=>`<div class="device-row">${icon('device')}<span><b>${esc(s.label||'小紫在 设备')}</b><small>${s.current?'当前设备 · ':''}最近使用 ${day(s.lastSeenAt||s.createdAt)} ${time(s.lastSeenAt||s.createdAt)}</small></span>${s.current?'<span class="pill">本机</span>':`<button class="text-button danger-text" data-action="revoke-device" data-id="${esc(s.id)}" data-name="${esc(s.label||'这台设备')}">退出</button>`}</div>`).join('')}</div>`);}
 async function pickPhoneContact(){const ticket=sessionTicket(),stamp=dialogEpoch;let result;if(nativeTools.isNative)result=await nativeTools.pickContact();else if(navigator.contacts?.select){const selected=await navigator.contacts.select(['name','tel'],{multiple:false});result={name:selected[0]?.name?.[0],phone:selected[0]?.tel?.[0]};}else throw Error('请在手机应用中选择联系人，或手动输入手机号');assertSession(ticket);if(stamp!==dialogEpoch)return;const phone=result?.phone||result?.tel?.[0]||result?.phoneNumber;if(!phone)return;addFriendDialog(String(phone).replace(/[\s()-]/g,''));}
 document.addEventListener('click',async event=>{
   const target=event.target.closest('[data-action]');if(!target||target.disabled)return;event.preventDefault();const action=target.dataset.action;
@@ -557,7 +573,7 @@ document.addEventListener('click',async event=>{
 });
 document.querySelector('#cancel-connection').addEventListener('click',()=>document.querySelector('#connection-dialog').close());
 document.querySelector('#connection-form').addEventListener('submit',async e=>{e.preventDefault();try{const url=new URL(document.querySelector('#server-url').value.trim());if(!['http:','https:'].includes(url.protocol)||url.username||url.password||url.search||url.hash||url.pathname!=='/')throw Error('请填写完整服务器地址，不包含用户名、密码或路径');const response=await fetchWithin(url.origin+'/api/health',{},10000),health=await response.json();if(!response.ok||health.app!=='iChat')throw Error('这个地址不是可用的小紫在服务器');localStorage.setItem('ichat.server',url.origin);localStorage.removeItem(sessionKey);state.socket?.close();location.reload();}catch(error){document.querySelector('#connection-error').textContent=error.message;}});
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible'&&voiceSession?.recording)stopVoiceRecording();if(document.visibilityState==='visible'&&state.token){if(nativeTools.isNative)syncNotificationState().catch(()=>{});syncSession().catch(()=>{});if(state.activeId)markRead(state.activeId);}});
-async function init(){renderLogin();try{const saved=JSON.parse(localStorage.getItem(sessionKey)||'null');if(saved?.token&&saved?.user){saveSession(saved);}}catch{localStorage.removeItem(sessionKey);}try{state.demo=(await api('/api/health')).demo;}catch{}if(state.token){try{state.user=(await api('/api/me')).user;await startSession();return;}catch(error){if(error.status===401)logoutLocally();else notify(error.message);}}if(demoIdentity&&state.demo){saveSession(await post('/api/demo/login',{username:demoIdentity}));await startSession();return;}if(!Array.from(document.querySelectorAll('#auth-form input')).some(i=>i.value))renderLogin();if(native&&!apiBase)showConnection();}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible'&&voiceSession?.recording)stopVoiceRecording();if(document.visibilityState==='visible'){if(state.sessionWarningPending)showSessionWarning();if(state.token){if(nativeTools.isNative)syncNotificationState().catch(()=>{});syncSession().catch(()=>{});if(state.activeId)markRead(state.activeId);}}});
+async function init(){renderLogin();try{const saved=JSON.parse(localStorage.getItem(sessionKey)||'null');if(saved?.token&&saved?.user){saveSession(saved);}}catch{localStorage.removeItem(sessionKey);}try{state.demo=(await api('/api/health')).demo;}catch{}if(state.token){try{state.user=(await api('/api/me')).user;await startSession();return;}catch(error){if(error.status!==401)notify(error.message);}}if(demoIdentity&&state.demo){saveSession(await post('/api/demo/login',{username:demoIdentity}));await startSession();return;}if(!Array.from(document.querySelectorAll('#auth-form input')).some(i=>i.value))renderLogin();if(native&&!apiBase)showConnection();}
 init().catch(()=>notify('启动暂时失败，请重新打开应用'));
 /* build marker: wzg3232 2026-12-11 */

@@ -32,6 +32,7 @@ transaction(()=>{
   CREATE TABLE IF NOT EXISTS conversations(id TEXT PRIMARY KEY,direct_key TEXT NOT NULL UNIQUE,created_at TEXT NOT NULL);
   CREATE TABLE IF NOT EXISTS members(conversation_id TEXT NOT NULL REFERENCES conversations(id),user_id TEXT NOT NULL REFERENCES users(id),read_seq INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(conversation_id,user_id));
   CREATE TABLE IF NOT EXISTS messages(seq INTEGER PRIMARY KEY AUTOINCREMENT,id TEXT NOT NULL UNIQUE,conversation_id TEXT NOT NULL REFERENCES conversations(id),sender_id TEXT NOT NULL REFERENCES users(id),client_id TEXT NOT NULL,body TEXT NOT NULL,created_at TEXT NOT NULL,UNIQUE(sender_id,client_id));
+  CREATE TABLE IF NOT EXISTS session_revocations(token_hash TEXT PRIMARY KEY,user_id TEXT NOT NULL,reason TEXT NOT NULL,revoked_at INTEGER NOT NULL);
   CREATE TABLE IF NOT EXISTS schema_migrations(name TEXT PRIMARY KEY,applied_at TEXT NOT NULL);`);
   const add=(table,column,definition)=>{if(!db.prepare(`PRAGMA table_info(${table})`).all().some(row=>row.name===column))db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);};
   for(const [column,definition]of [['phone','TEXT'],['about',"TEXT NOT NULL DEFAULT ''"],['avatar_id','TEXT'],['is_admin','INTEGER NOT NULL DEFAULT 0'],['disabled_at','TEXT']])add('users',column,definition);
@@ -73,9 +74,36 @@ function passwordMatches(user,password){if(typeof password!=='string'||password.
 function ensureAvailable(username,phone,exceptId=''){if(db.prepare('SELECT 1 FROM users WHERE id<>? AND (username=? OR phone=?)').get(exceptId,username,username))throw fail(409,'这个账号已被使用，换一个试试');if(phone&&db.prepare('SELECT 1 FROM users WHERE id<>? AND (phone=? OR username=?)').get(exceptId,phone,phone))throw fail(409,'这个手机号已被使用');}
 function findIdentifier(input){const identifier=string(input).trim().toLowerCase();if(!identifier||identifier.length>40)return null;const account=db.prepare('SELECT * FROM users WHERE username=?').get(identifier);if(account)return account;let phone;try{phone=normalizePhone(identifier);}catch{return null;}return phone?db.prepare('SELECT * FROM users WHERE phone=?').get(phone):null;}
 function makeUser(username,displayName,password,phone=null){const salt=randomBytes(16).toString('hex'),id=randomUUID();db.prepare('INSERT INTO users(id,username,display_name,password_hash,salt,created_at,phone) VALUES(?,?,?,?,?,?,?)').run(id,username,displayName,scryptSync(password,salt,64).toString('hex'),salt,nowISO(),phone);return getUser(id);}
-function issueSession(user,req,deviceName){if(user?.disabled_at)throw fail(403,'账号已被禁用，请联系管理员');const token=randomBytes(32).toString('base64url'),now=nowISO();db.prepare('DELETE FROM sessions WHERE expires_at<=?').run(Date.now());db.prepare('INSERT INTO sessions(token_hash,user_id,expires_at,id,label,created_at,last_seen_at) VALUES(?,?,?,?,?,?,?)').run(hashToken(token),user.id,Date.now()+30*86400000,randomUUID(),features.sessionLabel(req,deviceName),now,now);return {token,user:selfUser(user)};}
+function issueSession(user,req,deviceName){
+  if(user?.disabled_at)throw fail(403,'账号已被禁用，请联系管理员');
+  const token=randomBytes(32).toString('base64url'),now=nowISO(),oldSockets=Array.from(peers.get(user.id)||[]);
+  transaction(()=>{
+    const revokedAt=Date.now();
+    db.prepare('DELETE FROM sessions WHERE expires_at<=?').run(Date.now());
+    const oldSessions=db.prepare('SELECT token_hash FROM sessions WHERE user_id=?').all(user.id);
+    for(const old of oldSessions)db.prepare('INSERT OR REPLACE INTO session_revocations(token_hash,user_id,reason,revoked_at) VALUES(?,?,?,?)').run(old.token_hash,user.id,'session_replaced',revokedAt);
+    db.prepare('DELETE FROM sessions WHERE user_id=?').run(user.id);
+    db.prepare('DELETE FROM session_revocations WHERE revoked_at<?').run(Date.now()-30*86400000);
+    db.prepare('DELETE FROM push_tokens WHERE user_id=?').run(user.id);
+    db.prepare('INSERT INTO sessions(token_hash,user_id,expires_at,id,label,created_at,last_seen_at) VALUES(?,?,?,?,?,?,?)').run(hashToken(token),user.id,Date.now()+30*86400000,randomUUID(),features.sessionLabel(req,deviceName),now,now);
+  });
+  for(const socket of oldSockets){
+    if(socket.readyState!==WebSocket.OPEN)continue;
+    try{socket.send(JSON.stringify({type:'session-replaced',reason:'您的账号已在其他设备登录，本设备已退出。'}));}catch{}
+    setTimeout(()=>{try{socket.close(4001,'Session replaced');}catch{}},100);
+  }
+  return {token,user:selfUser(user)};
+}
 function sessionFromToken(token){if(!token||token.length>200)return null;return db.prepare('SELECT users.* FROM sessions JOIN users ON users.id=sessions.user_id WHERE token_hash=? AND expires_at>? AND users.disabled_at IS NULL').get(hashToken(token),Date.now());}
-function requireSession(token){const user=sessionFromToken(token);if(!user)throw fail(401,'登录已过期，请重新登录');db.prepare('UPDATE sessions SET last_seen_at=? WHERE token_hash=? AND (last_seen_at IS NULL OR last_seen_at<?)').run(nowISO(),hashToken(token),new Date(Date.now()-60000).toISOString());return user;}
+function requireSession(token){
+  const hash=hashToken(token),user=sessionFromToken(token);
+  if(!user){
+    const revoked=db.prepare('SELECT reason FROM session_revocations WHERE token_hash=?').get(hash);
+    if(revoked?.reason==='session_replaced'){const error=fail(401,'账号已在其他设备登录，请重新登录');error.publicCode='SESSION_REPLACED';throw error;}
+    throw fail(401,'登录已过期，请重新登录');
+  }
+  db.prepare('UPDATE sessions SET last_seen_at=? WHERE token_hash=? AND (last_seen_at IS NULL OR last_seen_at<?)').run(nowISO(),hash,new Date(Date.now()-60000).toISOString());return user;
+}
 function pair(a,b){return [a,b].sort();}
 function areFriends(a,b){const [x,y]=pair(a,b);return !!db.prepare('SELECT 1 FROM friendships WHERE user_a=? AND user_b=?').get(x,y);}
 function addFriendship(a,b){const [x,y]=pair(a,b);db.prepare('INSERT OR IGNORE INTO friendships(user_a,user_b,created_at) VALUES(?,?,?)').run(x,y,nowISO());}
@@ -360,7 +388,7 @@ const server=http.createServer(async(req,res)=>{try{
   // embedded demo keep opening the application. Native clients use /index.html.
   if(route==='/'&&!['add','demo','native'].some(key=>url.searchParams.has(key))&&existsSync(resolve(dist,'home.html')))file=resolve(dist,'home.html');
   if(!file.startsWith(dist+sep)&&file!==dist)throw fail(403,'路径不可访问');if(!existsSync(file)||statSync(file).isDirectory()){if(extname(route))throw fail(404,'文件不存在');file=resolve(dist,route==='/showcase'?'showcase.html':'index.html');}if(!existsSync(file))throw fail(503,'请先运行 npm run build');res.writeHead(200,{'Content-Type':mime[extname(file)]||'application/octet-stream','Cache-Control':extname(file)==='.html'?'no-cache':'public,max-age=300'});res.end(req.method==='HEAD'?undefined:readFileSync(file));
-}catch(error){const status=error.status||500;if(status===500)console.error('Request failed:',error.message);if(!res.headersSent)json(res,status,{error:status===500?'服务器暂时出了点问题，请重试':error.message});else res.end();}});
+}catch(error){const status=error.status||500;if(status===500)console.error('Request failed:',error.message);if(!res.headersSent)json(res,status,{error:status===500?'服务器暂时出了点问题，请重试':error.message,...(error.publicCode?{code:error.publicCode}:{})});else res.end();}});
 server.requestTimeout=20000;server.headersTimeout=15000;
 const wss=new WebSocketServer({noServer:true,maxPayload:96*1024,handleProtocols:protocols=>protocols.has('ichat.v1')?'ichat.v1':false});
 server.on('upgrade',(req,socket,head)=>{try{
