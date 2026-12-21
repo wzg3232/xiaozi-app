@@ -3,6 +3,7 @@ package com.ichat.studio;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.os.Build;
+import android.provider.Settings;
 import android.util.Log;
 import com.huawei.agconnect.config.AGConnectServicesConfig;
 import com.huawei.hms.aaid.HmsInstanceId;
@@ -11,13 +12,16 @@ import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.util.UUID;
 import org.json.JSONObject;
 
 /** Obtains the Huawei push token and registers this device with the iChat server. */
 final class PushRegistrar {
     private static final String PREFS="ichat_push";
     private static final Object LOCK=new Object();
+    private static final long TOKEN_CHECK_INTERVAL=5*60*1000L;
     private static boolean inFlight;
+    private static volatile long lastTokenCheck;
 
     private PushRegistrar(){}
 
@@ -55,9 +59,18 @@ final class PushRegistrar {
         String base=prefs.getString("session_base",""),session=prefs.getString("session_token","");
         if(base.isEmpty()||session.isEmpty())return;
         String token=HmsPushService.savedToken(context);
-        if(token.isEmpty())token=requestToken(context);
+        String deviceId=deviceId(context);
+        long now=System.currentTimeMillis();
+        if(token.isEmpty()||now-lastTokenCheck>TOKEN_CHECK_INTERVAL){
+            String current=requestToken(context);
+            if(!current.isEmpty()){
+                if(!current.equals(token))Log.i("iChatPush","Huawei push token refreshed");
+                token=current;
+            }
+            lastTokenCheck=now;
+        }
         if(token.isEmpty())return;
-        String key=base+"|"+session+"|"+token;
+        String key=base+"|"+session+"|"+token+"|"+deviceId;
         if(key.equals(prefs.getString("last_registered","")))return;
         HttpURLConnection connection=null;
         try{
@@ -71,6 +84,7 @@ final class PushRegistrar {
             JSONObject payload=new JSONObject();
             payload.put("brand","huawei");
             payload.put("token",token);
+            payload.put("deviceId",deviceId);
             payload.put("deviceName",(Build.MANUFACTURER+" "+Build.MODEL).trim());
             byte[] bytes=payload.toString().getBytes(StandardCharsets.UTF_8);
             try(OutputStream output=connection.getOutputStream()){output.write(bytes);}
@@ -80,6 +94,17 @@ final class PushRegistrar {
             if(code>=200&&code<300){prefs.edit().putString("last_registered",key).apply();Log.i("iChatPush","Huawei push token registered");}
             else Log.w("iChatPush","Huawei push register HTTP "+code);
         }finally{if(connection!=null)connection.disconnect();}
+    }
+
+    private static String deviceId(Context context){
+        try{
+            String id=Settings.Secure.getString(context.getContentResolver(),Settings.Secure.ANDROID_ID);
+            if(id!=null&&!id.trim().isEmpty())return id.trim();
+        }catch(Exception error){Log.w("iChatPush","Huawei push device id unavailable",error);}
+        SharedPreferences prefs=prefs(context);
+        String id=prefs.getString("device_id","");
+        if(id.isEmpty()){id=UUID.randomUUID().toString();prefs.edit().putString("device_id",id).apply();}
+        return id;
     }
 
     private static String requestToken(Context context){

@@ -114,6 +114,27 @@ test('unregistered tokens stop receiving push',async()=>{
   assert.equal(countDeliveries(b.user.id),before);
 });
 
+test('a new token replaces older tokens for the same device and keeps other devices',async()=>{
+  const owner=await register('push_device_owner'),other=await register('push_device_other');
+  const registerToken=(user,body)=>post('/api/push/register',user,body);
+  assert.equal((await registerToken(owner,{brand:'huawei',token:'device-a-old-token-0001',deviceName:'P30',deviceId:'device-a-00000001'})).status,200);
+  assert.equal((await registerToken(owner,{brand:'huawei',token:'device-a-new-token-0002',deviceName:'P30',deviceId:'device-a-00000001'})).status,200);
+  let rows=dbRows('SELECT token,user_id,device_id FROM push_tokens WHERE device_id=? ORDER BY token','device-a-00000001');
+  assert.deepEqual(rows.map(r=>r.token),['device-a-new-token-0002']);
+  assert.equal(rows[0].user_id,owner.user.id);
+  assert.equal(rows[0].device_id,'device-a-00000001');
+  assert.equal((await registerToken(owner,{brand:'huawei',token:'device-b-token-0003',deviceName:'P40',deviceId:'device-b-00000002'})).status,200);
+  rows=dbRows('SELECT token FROM push_tokens WHERE user_id=? ORDER BY token',owner.user.id);
+  assert.deepEqual(rows.map(r=>r.token),['device-a-new-token-0002','device-b-token-0003']);
+  assert.equal((await registerToken(other,{brand:'huawei',token:'device-a-other-user-0004',deviceName:'P30',deviceId:'device-a-00000001'})).status,200);
+  rows=dbRows('SELECT token,user_id FROM push_tokens WHERE device_id=?','device-a-00000001');
+  assert.equal(rows.length,1);
+  assert.equal(rows[0].token,'device-a-other-user-0004');
+  assert.equal(rows[0].user_id,other.user.id);
+  assert.equal((await registerToken(owner,{brand:'huawei',token:'invalid-device-token-0005',deviceId:'bad id'})).status,400);
+  assert.equal((await registerToken(owner,{brand:'huawei',token:'invalid-device-token-0006',deviceId:'short'})).status,400);
+});
+
 test('the Huawei provider requests an OAuth token, sends a notification message and caches the token',async()=>{
   const calls=[];
   const fetchImpl=async(url,options)=>{
