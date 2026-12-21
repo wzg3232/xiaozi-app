@@ -33,6 +33,16 @@ export function migratePush(db,transaction){transaction(()=>{
 });}
 
 const BRANDS=['huawei'];
+const PUSH_RETRY_LIMIT=3;
+const PUSH_RETRY_DELAY_MS=500;
+export async function sendWithRetries(send,{attempts=PUSH_RETRY_LIMIT,delayMs=PUSH_RETRY_DELAY_MS}={}){
+  let lastError;
+  for(let attempt=1;attempt<=attempts;attempt++){
+    try{await send();return {ok:true,attempt};}
+    catch(error){lastError=error;if(attempt<attempts)await new Promise(resolve=>setTimeout(resolve,delayMs));}
+  }
+  return {ok:false,attempts,error:lastError};
+}
 
 export function createHuaweiProvider({appId,appSecret,oauthUrl='https://oauth-login.cloud.huawei.com/oauth2/v3/token',pushBase='https://push-api.cloud.huawei.com',fetchImpl=fetch}){
   const configured=!!(appId&&appSecret);
@@ -51,7 +61,9 @@ export function createHuaweiProvider({appId,appSecret,oauthUrl='https://oauth-lo
     const access=await accessToken();
     // Huawei treats notification messages without a category as marketing notifications,
     // which are rate-limited per device. Chat messages use the approved IM self-classification.
-    const body={validate_only:false,message:{token:tokens,android:{category:'IM',notification:{title:payload.title,body:payload.body,click_action:{type:3}},data:JSON.stringify(payload.data||{})}}};
+    const notification={title:payload.title,body:payload.body,click_action:{type:3}};
+    if(Number.isInteger(payload.notifyId)&&payload.notifyId>=0&&payload.notifyId<=2147483647)notification.notify_id=payload.notifyId;
+    const body={validate_only:false,message:{token:tokens,android:{category:'IM',notification,data:JSON.stringify(payload.data||{})}}};
     const response=await fetchImpl(String(pushBase).replace(/\/$/,'')+'/v1/'+encodeURIComponent(appId)+'/messages:send',{method:'POST',headers:{Authorization:'Bearer '+access,'Content-Type':'application/json'},body:JSON.stringify(body)});
     const text=await response.text();
     if(!response.ok)throw Error('Huawei Push HTTP '+response.status+' '+text.slice(0,200));
@@ -102,14 +114,15 @@ export function createPush(c){
         body:previewBody(row),
         data:{type:'message',conversationId:row.conversation_id,messageId:row.id,kind:row.kind||'text'}
       };
+      if(Number.isSafeInteger(row.seq)&&row.seq>=0&&row.seq<=2147483647)payload.notifyId=row.seq;
       for(const token of tokens){
         if(!huawei.configured){recordDelivery({userId,token,payload,status:'unconfigured'});continue;}
-        try{
-          await huawei.send([token],payload);
-          recordDelivery({userId,token,payload,status:'sent'});
-        }catch(error){
-          recordDelivery({userId,token,payload,status:'failed',error:String(error?.message||error).slice(0,300)});
-          console.error('[push] Huawei send failed:',error?.message||error);
+        const result=await sendWithRetries(()=>huawei.send([token],payload));
+        if(result.ok)recordDelivery({userId,token,payload,status:'sent'});
+        else{
+          const message=String(result.error?.message||result.error);
+          recordDelivery({userId,token,payload,status:'failed',error:message.slice(0,300)});
+          console.error('[push] Huawei send failed after',result.attempts,'attempts:',message);
         }
       }
     }
