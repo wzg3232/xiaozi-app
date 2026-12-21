@@ -22,6 +22,8 @@ final class PushRegistrar {
     private static final long TOKEN_CHECK_INTERVAL=5*60*1000L;
     private static boolean inFlight;
     private static volatile long lastTokenCheck;
+    private static boolean signedOut;
+    private static String signedOutSession="";
 
     private PushRegistrar(){}
 
@@ -31,6 +33,12 @@ final class PushRegistrar {
         if(base==null||token==null)return;
         base=base.trim();token=token.trim();
         if(base.isEmpty()||token.isEmpty())return;
+        synchronized(LOCK){
+            if(signedOut){
+                if(token.equals(signedOutSession))return;
+                signedOut=false;signedOutSession="";
+            }
+        }
         SharedPreferences prefs=prefs(context);
         boolean changed=!base.equals(prefs.getString("session_base",""))||!token.equals(prefs.getString("session_token",""));
         if(changed){
@@ -43,11 +51,11 @@ final class PushRegistrar {
     static void schedule(Context context){
         final Context app=context.getApplicationContext();
         synchronized(LOCK){
-            if(inFlight)return;
+            if(inFlight||signedOut)return;
             inFlight=true;
             Thread thread=new Thread(()->{
                 try{run(app);}catch(Exception error){Log.w("iChatPush","push registration failed",error);}
-                finally{synchronized(LOCK){inFlight=false;}}
+                finally{synchronized(LOCK){inFlight=false;LOCK.notifyAll();}}
             },"iChatPushRegister");
             thread.setDaemon(true);
             thread.start();
@@ -55,6 +63,7 @@ final class PushRegistrar {
     }
 
     private static void run(Context context)throws Exception{
+        synchronized(LOCK){if(signedOut)return;}
         SharedPreferences prefs=prefs(context);
         String base=prefs.getString("session_base",""),session=prefs.getString("session_token","");
         if(base.isEmpty()||session.isEmpty())return;
@@ -91,9 +100,62 @@ final class PushRegistrar {
             int code=connection.getResponseCode();
             InputStream stream=code>=200&&code<300?connection.getInputStream():connection.getErrorStream();
             if(stream!=null)try(InputStream input=stream){byte[] buffer=new byte[256];while(input.read(buffer)>=0){/* drain */}}
-            if(code>=200&&code<300){prefs.edit().putString("last_registered",key).apply();Log.i("iChatPush","Huawei push token registered");}
+            if(code>=200&&code<300){prefs.edit().putString("last_registered",key).putString("registered_token",token).apply();Log.i("iChatPush","Huawei push token registered");}
             else Log.w("iChatPush","Huawei push register HTTP "+code);
         }finally{if(connection!=null)connection.disconnect();}
+    }
+
+    static boolean unregister(Context context){
+        final Context app=context.getApplicationContext();
+        final SharedPreferences prefs=prefs(app);
+        String base,session,pushToken;
+        synchronized(LOCK){
+            base=prefs.getString("session_base","").trim();
+            session=prefs.getString("session_token","").trim();
+            pushToken=prefs.getString("registered_token","");
+            if(pushToken.isEmpty())pushToken=HmsPushService.savedToken(app);
+            signedOut=true;
+            signedOutSession=session;
+            if(base.isEmpty()||session.isEmpty()){
+                prefs.edit().remove("last_registered").remove("registered_token").remove("session_base").remove("session_token").apply();
+                return true;
+            }
+            long deadline=System.currentTimeMillis()+5000;
+            while(inFlight){
+                long remaining=deadline-System.currentTimeMillis();
+                if(remaining<=0)break;
+                try{LOCK.wait(remaining);}catch(InterruptedException error){Thread.currentThread().interrupt();break;}
+            }
+            inFlight=true;
+            prefs.edit().remove("last_registered").remove("registered_token").remove("session_base").remove("session_token").apply();
+        }
+        boolean ok=true;
+        HttpURLConnection connection=null;
+        try{
+            if(!pushToken.isEmpty()){
+                connection=(HttpURLConnection)new URL(base.replaceAll("/+$","")+"/api/push/unregister").openConnection();
+                connection.setConnectTimeout(5000);
+                connection.setReadTimeout(5000);
+                connection.setRequestMethod("POST");
+                connection.setRequestProperty("Content-Type","application/json; charset=utf-8");
+                connection.setRequestProperty("Authorization","Bearer "+session);
+                connection.setDoOutput(true);
+                JSONObject payload=new JSONObject();
+                payload.put("brand","huawei");
+                payload.put("token",pushToken);
+                try(OutputStream output=connection.getOutputStream()){output.write(payload.toString().getBytes(StandardCharsets.UTF_8));}
+                int code=connection.getResponseCode();
+                InputStream stream=code>=200&&code<300?connection.getInputStream():connection.getErrorStream();
+                if(stream!=null)try(InputStream input=stream){byte[] buffer=new byte[256];while(input.read(buffer)>=0){/* drain */}}
+                ok=code>=200&&code<300;
+                if(!ok)Log.w("iChatPush","Huawei push unregister HTTP "+code);
+            }
+        }catch(Exception error){ok=false;Log.w("iChatPush","Huawei push unregister failed",error);}
+        finally{
+            if(connection!=null)connection.disconnect();
+            synchronized(LOCK){inFlight=false;LOCK.notifyAll();}
+        }
+        return ok;
     }
 
     private static String deviceId(Context context){

@@ -548,7 +548,7 @@ document.addEventListener('click',async event=>{
     else if(action==='request-permission')await requestCapability(target.dataset.name);
     else if(action==='system-settings')await nativeTools.openSystemSettings();
     else if(action==='toggle-notifications'){const stamp=dialogEpoch,section=featureDialog.dataset.section;target.disabled=true;await setNotifications(target.dataset.value==='true');if(sameDialog(stamp))await(section==='reminders'?reminderSettingsDialog():permissionsDialog());}
-    else if(action==='logout'){if(!closeFeature())return;const revoke=post('/api/logout');logoutLocally();revoke.catch(()=>{});}
+    else if(action==='logout'){if(!closeFeature())return;target.disabled=true;await nativeTools.unregisterPush().catch(()=>{});const revoke=post('/api/logout');logoutLocally();revoke.catch(()=>{});}
     else if(action==='older')await loadOlder();
     else if(action==='emoji'){const picker=document.querySelector('#emoji-picker');picker.hidden=!picker.hidden;picker.innerHTML=picker.hidden?'':['😊','🙌','✨','👍','☕','💚'].map(e=>`<button type="button" data-action="insert-emoji" data-emoji="${e}" aria-label="表情${e}">${e}</button>`).join('');}
     else if(action==='insert-emoji'){const input=document.querySelector('#message-input');if(input.value.length<1998)input.value+=target.dataset.emoji;saveComposerDraft();input.focus();}
