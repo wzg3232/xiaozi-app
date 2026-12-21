@@ -112,7 +112,7 @@ function logoutLocally(){
 function showSessionWarning(){
   if(!state.sessionWarningPending)return;
   state.sessionWarningPending=false;
-  openDialog('账号安全提醒',`<p>您的账号已在其他设备登录。</p><p class="hint">请注意，如果不是本人登录，很可能账户已被盗用，请立即修改密码并再次登录。</p><button type="button" class="button full-width" data-action="close-modal">我知道了</button>`);
+  openDialog('账号安全提醒',`<p>您的账号已在其他设备登录。</p><p class="hint">请注意，如果不是本人登录，很可能账户已被盗用，请立即登录并修改密码。</p><button type="button" class="button full-width" data-action="close-modal">我知道了</button>`);
 }
 function handleSessionReplaced(){
   if(!state.token)return;
