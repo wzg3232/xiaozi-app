@@ -133,6 +133,7 @@ test('the Huawei provider requests an OAuth token, sends a notification message 
   assert.match(push.options.headers.Authorization,/^Bearer hw-token$/);
   const payload=JSON.parse(push.options.body);
   assert.deepEqual(payload.message.token,['device-token-1']);
+  assert.equal(payload.message.android.category,'IM');
   assert.equal(payload.message.android.notification.title,'Title');
   assert.equal(payload.message.android.notification.body,'Body');
   assert.deepEqual(payload.message.android.notification.click_action,{type:3});
