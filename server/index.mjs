@@ -85,7 +85,26 @@ if(demo){let lin=db.prepare('SELECT * FROM users WHERE username=?').get('lin'),c
 
 const peers=new Map();
 function disconnectUser(userId,code=1000,reason='Signed out'){for(const socket of peers.get(userId)||[])socket.close(code,reason);}
-function sendTo(userId,event){for(const socket of peers.get(userId)||[])if(socket.readyState===WebSocket.OPEN){if(!db.prepare('SELECT 1 FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>? AND u.disabled_at IS NULL').get(socket.authTokenHash,Date.now())){socket.close(1000,'Session expired');continue;}if(socket.bufferedAmount>1024*1024){socket.close(1013,'Connection too slow');continue;}socket.send(JSON.stringify(event));}}
+function sendTo(userId,event,filter=null){for(const socket of peers.get(userId)||[])if(socket.readyState===WebSocket.OPEN&&(!filter||filter(socket))){if(!db.prepare('SELECT 1 FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>? AND u.disabled_at IS NULL').get(socket.authTokenHash,Date.now())){socket.close(1000,'Session expired');continue;}if(socket.bufferedAmount>1024*1024){socket.close(1013,'Connection too slow');continue;}socket.send(JSON.stringify(event));}}
+const ONLINE_MESSAGE_RETRY_LIMIT=3;
+const ONLINE_MESSAGE_RETRY_DELAY_MS=1000;
+const pendingOnlineMessages=new Map();
+function onlineAckSockets(userId){return Array.from(peers.get(userId)||[]).filter(socket=>socket.readyState===WebSocket.OPEN&&socket.messageAckCapable===true);}
+function scheduleOnlineMessageRetry(userId,messageId,event){
+  const key=userId+':'+messageId;
+  if(pendingOnlineMessages.has(key)||!onlineAckSockets(userId).length)return;
+  const pending={attempt:1,userId,messageId,event,timer:null};
+  pendingOnlineMessages.set(key,pending);
+  const arm=()=>{pending.timer=setTimeout(()=>{
+    if(pendingOnlineMessages.get(key)!==pending)return;
+    if(pending.attempt>=ONLINE_MESSAGE_RETRY_LIMIT||!onlineAckSockets(userId).length){pendingOnlineMessages.delete(key);pending.timer=null;return;}
+    pending.attempt+=1;
+    sendTo(userId,event,socket=>socket.messageAckCapable===true);
+    arm();
+  },ONLINE_MESSAGE_RETRY_DELAY_MS);};
+  arm();
+}
+function acknowledgeOnlineMessage(userId,messageId){const key=userId+':'+messageId,pending=pendingOnlineMessages.get(key);if(pending){clearTimeout(pending.timer);pendingOnlineMessages.delete(key);}}
 function relatedIds(id){return new Set([...friendIds(id),...db.prepare("SELECT DISTINCT b.user_id AS id FROM members a JOIN members b ON a.conversation_id=b.conversation_id JOIN conversations c ON c.id=a.conversation_id WHERE a.user_id=? AND c.kind='group' AND c.archived=0 AND b.user_id<>?").all(id,id).map(row=>row.id)].filter(other=>!features?.blockedEither(id,other)));}
 function publishPresence(){for(const id of peers.keys()){const related=relatedIds(id);sendTo(id,{type:'presence',userIds:[...peers.keys()].filter(peer=>peer===id||related.has(peer))});}}
 function relationshipChanged(a,b){features?.onRelationship(a,b);for(const id of [a,b])sendTo(id,{type:'relationship'});publishPresence();}
@@ -101,7 +120,7 @@ function conversationView(conversationId,userId){
 }
 function publishConversation(id){for(const userId of conversationMembers(id))sendTo(userId,{type:'conversation',conversation:conversationView(id,userId)});publishPresence();}
 function insertMessage(conversationId,senderId,body,kind='text',mediaId=null,clientId=randomUUID()){const id=randomUUID();db.prepare('INSERT INTO messages(id,conversation_id,sender_id,client_id,body,created_at,kind,media_id) VALUES(?,?,?,?,?,?,?,?)').run(id,conversationId,senderId,clientId,body,nowISO(),kind,mediaId);return db.prepare('SELECT * FROM messages WHERE id=?').get(id);}
-function publishMessage(row){features.onMessage(row);for(const userId of conversationMembers(row.conversation_id)){const member=membership(row.conversation_id,userId);if(member&&row.seq>=member.history_from_seq)sendTo(userId,{type:'message',message:messageView(row,userId),conversation:conversationView(row.conversation_id,userId)});}push.notifyMessage(row).catch(error=>console.error('[push] delivery failed:',error?.message||error));}
+function publishMessage(row){features.onMessage(row);for(const userId of conversationMembers(row.conversation_id)){const member=membership(row.conversation_id,userId);if(member&&row.seq>=member.history_from_seq){const event={type:'message',message:messageView(row,userId),conversation:conversationView(row.conversation_id,userId)};sendTo(userId,event);if(userId!==row.sender_id)scheduleOnlineMessageRetry(userId,row.id,event);}}push.notifyMessage(row).catch(error=>console.error('[push] delivery failed:',error?.message||error));}
 function groupInfo(id,userId){const conversation=db.prepare('SELECT * FROM conversations WHERE id=?').get(id);if(!conversation||conversation.kind!=='group'||!membership(id,userId))throw fail(403,'你无法访问这个群聊');return conversation;}
 function checkAvatar(mediaId,userId){if(mediaId===null||mediaId==='')return null;if(typeof mediaId!=='string'||!db.prepare("SELECT 1 FROM media WHERE id=? AND owner_id=? AND purpose='avatar'").get(mediaId,userId))throw fail(400,'请使用自己上传的头像');return mediaId;}
 function userIdsInput(value){if(!Array.isArray(value)||!value.length||value.length>99||value.some(id=>typeof id!=='string'||id.length>80))throw fail(400,'请选择 1–99 位好友');return [...new Set(value)];}
@@ -347,7 +366,7 @@ const wss=new WebSocketServer({noServer:true,maxPayload:96*1024,handleProtocols:
 server.on('upgrade',(req,socket,head)=>{try{
   if(new URL(req.url,'http://localhost').pathname!=='/ws'){socket.destroy();return;}rateLimit(req,'ws',60,60000);const origin=req.headers.origin;if(origin&&!allowedOrigins.has(origin)&&origin!==`http://${req.headers.host}`&&origin!==`https://${req.headers.host}`){socket.end('HTTP/1.1 403 Forbidden\r\n\r\n');return;}
   const protocols=String(req.headers['sec-websocket-protocol']||'').split(',').map(value=>value.trim()),token=protocols.find(value=>value!=='ichat.v1'),user=sessionFromToken(token);if(!user){socket.end('HTTP/1.1 401 Unauthorized\r\n\r\n');return;}if((peers.get(user.id)?.size||0)>=8){socket.end('HTTP/1.1 429 Too Many Requests\r\n\r\n');return;}
-  wss.handleUpgrade(req,socket,head,ws=>{ws.userId=user.id;ws.authTokenHash=hashToken(token);ws.alive=true;ws.on('pong',()=>ws.alive=true);const sockets=peers.get(user.id)||new Set();sockets.add(ws);peers.set(user.id,sockets);ws.on('message',raw=>{try{const current=requireSession(token);calls.handle(ws,raw,current);}catch{ws.close(1008,'Session expired');}});ws.on('close',()=>{calls.detach(ws);sockets.delete(ws);if(!sockets.size)peers.delete(user.id);publishPresence();});ws.on('error',()=>ws.terminate());publishPresence();});
+  wss.handleUpgrade(req,socket,head,ws=>{ws.userId=user.id;ws.messageAckCapable=new URL(req.url,'http://localhost').searchParams.get('ack')==='1';ws.authTokenHash=hashToken(token);ws.alive=true;ws.on('pong',()=>ws.alive=true);const sockets=peers.get(user.id)||new Set();sockets.add(ws);peers.set(user.id,sockets);ws.on('message',raw=>{try{const current=requireSession(token);if(raw&&raw.length<=4096){let input;try{input=JSON.parse(raw.toString());}catch{}if(input&&input.type==='message-ack'&&typeof input.messageId==='string'&&input.messageId.length<=80){acknowledgeOnlineMessage(ws.userId,input.messageId);return;}}calls.handle(ws,raw,current);}catch{ws.close(1008,'Session expired');}});ws.on('close',()=>{calls.detach(ws);sockets.delete(ws);if(!sockets.size)peers.delete(user.id);publishPresence();});ws.on('error',()=>ws.terminate());publishPresence();});
 }catch{socket.destroy();}});
 const heartbeat=setInterval(()=>{for(const ws of wss.clients){const active=db.prepare('SELECT 1 FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>? AND u.disabled_at IS NULL').get(ws.authTokenHash,Date.now());if(!ws.alive||!active){ws.terminate();continue;}ws.alive=false;ws.ping();}},30000);heartbeat.unref();
 server.listen(port,host,()=>console.log(`iChat 1.2.0 listening on http://${host}:${server.address().port}${demo?' (DEMO MODE)':''}`));
