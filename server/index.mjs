@@ -10,6 +10,7 @@ import {createCallHub} from './calls.mjs';
 import {migrateEnterprise,createEnterprise} from './enterprise.mjs';
 import {migrateWorkflows,createWorkflows} from './workflows.mjs';
 import {migratePush,createPush} from './push.mjs';
+import {migrateSchedules,createSchedules} from './schedules.mjs';
 import {createDemoEnterprise} from './demo-enterprise.mjs';
 import {createRealElectricity} from './real-electricity.mjs';
 import * as energyDirect from './energy-direct.mjs';
@@ -59,6 +60,7 @@ migrateV12(db,transaction);
 migrateEnterprise(db,transaction);
 migrateWorkflows(db,transaction);
 migratePush(db,transaction);
+migrateSchedules(db,transaction);
 const publicUser=user=>({id:user.id,username:user.username,displayName:user.display_name,about:user.about||'',avatarId:user.avatar_id||null});
 const selfUser=user=>({...publicUser(user),phone:user.phone||null,phoneVerified:false});
 const getUser=id=>db.prepare('SELECT * FROM users WHERE id=?').get(id);
@@ -263,7 +265,9 @@ const demoEnterprise=createDemoEnterprise({json,fail});
 const realElectricity=createRealElectricity({json,fail});
 const calls=createCallHub({publicUser:id=>publicUser(getUser(id)),canCall:(a,b)=>areFriends(a,b)&&!features.blockedEither(a,b),isSocketValid:ws=>!!db.prepare('SELECT 1 FROM sessions WHERE token_hash=? AND expires_at>?').get(ws.authTokenHash,Date.now()),notify:sendTo,onEnded:info=>{const conversation=directConversation(info.callerId,info.calleeId),mode=info.mode==='video'?'视频':'语音',seconds=Math.max(0,Math.round(info.durationSeconds??info.durationMs/1000)||0),summary=seconds?`[${mode}通话] ${seconds}秒`:`[${mode}通话] ${info.reason==='rejected'?'对方未接听':['timeout','missed'].includes(info.reason)?'未接通':'已结束'}`,row=insertMessage(conversation.id,info.callerId,summary,'call',null,'call_'+info.id);db.prepare('UPDATE messages SET duration_ms=? WHERE id=?').run(Math.max(0,info.durationMs||0),row.id);publishMessage(db.prepare('SELECT * FROM messages WHERE id=?').get(row.id));}});
 
-const push=createPush({db,transaction,body,json,requireSession,rateLimit,fail,string,nowISO,membership,conversationMembers,conversationView,isOnline:userId=>Array.from(peers.get(userId)||[]).some(socket=>socket.readyState===WebSocket.OPEN)});
+const isOnline=userId=>Array.from(peers.get(userId)||[]).some(socket=>socket.readyState===WebSocket.OPEN);
+const push=createPush({db,transaction,body,json,requireSession,rateLimit,fail,string,nowISO,membership,conversationMembers,conversationView,isOnline});
+const schedules=createSchedules({db,transaction,body,json,fail,rateLimit,requireSession,nowISO,sendTo,isOnline,push});
 function withdrawMessageAsAdmin(id){
   const row=db.prepare('SELECT * FROM messages WHERE id=?').get(id);
   if(!row)throw fail(404,'消息不存在');
@@ -297,7 +301,7 @@ const server=http.createServer(async(req,res)=>{try{
   const url=new URL(req.url,'http://localhost'),route=url.pathname;
   if(ENERGY_PROXY_PATHS.has(route)&&['GET','HEAD'].includes(req.method)){await serveEnergy(req,res,url);return;}
   if(admin.handle(req,res,url))return;
-  if(route==='/api/health'&&req.method==='GET'){json(res,200,{ok:true,app:'iChat',version:'1.2.0',demo,features:['phone-password','friends','groups','photos','profile','voice','files','location','contact-cards','message-actions','favorites','moments','devices','notifications','calls','ai-assistant','enterprise-workspace']});return;}
+  if(route==='/api/health'&&req.method==='GET'){json(res,200,{ok:true,app:'iChat',version:'1.2.0',demo,features:['phone-password','friends','groups','photos','profile','voice','files','location','contact-cards','message-actions','favorites','moments','devices','notifications','calls','ai-assistant','enterprise-workspace','schedule-reminders']});return;}
   if(route==='/api/register'&&req.method==='POST'){
     rateLimit(req,'register',15,3600000);const input=await body(req),phone=normalizePhone(input.phone),displayName=validateName(input.displayName),password=validatePassword(input.password);
     if(!input.username&&!phone)throw fail(400,'请填写手机号或账号');const username=input.username?validateUsername(input.username):'u_'+randomBytes(6).toString('hex');ensureAvailable(username,phone);json(res,201,issueSession(makeUser(username,displayName,password,phone),req,input.deviceName));return;
@@ -314,6 +318,7 @@ const server=http.createServer(async(req,res)=>{try{
     if(await workflows.handle(req,res,url,user,token))return;
     if(await features.handle(req,res,url,user,token))return;
   if(await push.handle(req,res,url,user,token))return;
+    if(await schedules.handle(req,res,url,user,token))return;
     user=requireSession(token);
     if(route==='/api/me'&&req.method==='GET'){json(res,200,{user:selfUser(user)});return;}
     if(route==='/api/me'&&req.method==='POST'){
@@ -397,6 +402,7 @@ server.on('upgrade',(req,socket,head)=>{try{
   wss.handleUpgrade(req,socket,head,ws=>{ws.userId=user.id;ws.messageAckCapable=new URL(req.url,'http://localhost').searchParams.get('ack')==='1';ws.authTokenHash=hashToken(token);ws.alive=true;ws.on('pong',()=>ws.alive=true);const sockets=peers.get(user.id)||new Set();sockets.add(ws);peers.set(user.id,sockets);ws.on('message',raw=>{try{const current=requireSession(token);if(raw&&raw.length<=4096){let input;try{input=JSON.parse(raw.toString());}catch{}if(input&&input.type==='message-ack'&&typeof input.messageId==='string'&&input.messageId.length<=80){acknowledgeOnlineMessage(ws.userId,input.messageId);return;}}calls.handle(ws,raw,current);}catch{ws.close(1008,'Session expired');}});ws.on('close',()=>{calls.detach(ws);sockets.delete(ws);if(!sockets.size)peers.delete(user.id);publishPresence();});ws.on('error',()=>ws.terminate());publishPresence();});
 }catch{socket.destroy();}});
 const heartbeat=setInterval(()=>{for(const ws of wss.clients){const active=db.prepare('SELECT 1 FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>? AND u.disabled_at IS NULL').get(ws.authTokenHash,Date.now());if(!ws.alive||!active){ws.terminate();continue;}ws.alive=false;ws.ping();}},30000);heartbeat.unref();
+schedules.start();
 server.listen(port,host,()=>console.log(`iChat 1.2.0 listening on http://${host}:${server.address().port}${demo?' (DEMO MODE)':''}`));
-let closing=false;function shutdown(){if(closing)return;closing=true;clearInterval(heartbeat);enterprise.close();calls.close();for(const socket of wss.clients)socket.close(1001,'Server restarting');server.close(()=>{db.close();process.exit(0)});setTimeout(()=>process.exit(0),2000).unref();}
+let closing=false;function shutdown(){if(closing)return;closing=true;clearInterval(heartbeat);schedules.close();enterprise.close();calls.close();for(const socket of wss.clients)socket.close(1001,'Server restarting');server.close(()=>{db.close();process.exit(0)});setTimeout(()=>process.exit(0),2000).unref();}
 process.on('SIGINT',shutdown);process.on('SIGTERM',shutdown);process.on('message',message=>{if(message==='shutdown')shutdown();});
