@@ -61,7 +61,8 @@ export function createHuaweiProvider({appId,appSecret,oauthUrl='https://oauth-lo
     const access=await accessToken();
     // Chat uses the approved IM self-classification. Callers can set a scenario
     // category (schedule reminders use WORK) instead of inheriting the default.
-    const notification={title:payload.title,body:payload.body,click_action:{type:3}};
+    const clickAction=payload.clickAction&&typeof payload.clickAction==='object'?payload.clickAction:{type:3};
+    const notification={title:payload.title,body:payload.body,click_action:clickAction};
     if(Number.isInteger(payload.notifyId)&&payload.notifyId>=0&&payload.notifyId<=2147483647)notification.notify_id=payload.notifyId;
     const category=typeof payload.category==='string'&&payload.category.trim()?payload.category.trim():'IM';
     const body={validate_only:false,message:{token:tokens,android:{category,notification,data:JSON.stringify(payload.data||{})}}};
