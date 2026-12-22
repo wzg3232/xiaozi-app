@@ -59,11 +59,12 @@ export function createHuaweiProvider({appId,appSecret,oauthUrl='https://oauth-lo
   }
   async function send(tokens,payload){
     const access=await accessToken();
-    // Huawei treats notification messages without a category as marketing notifications,
-    // which are rate-limited per device. Chat messages use the approved IM self-classification.
+    // Chat uses the approved IM self-classification. Callers can set a scenario
+    // category (schedule reminders use WORK) instead of inheriting the default.
     const notification={title:payload.title,body:payload.body,click_action:{type:3}};
     if(Number.isInteger(payload.notifyId)&&payload.notifyId>=0&&payload.notifyId<=2147483647)notification.notify_id=payload.notifyId;
-    const body={validate_only:false,message:{token:tokens,android:{category:'IM',notification,data:JSON.stringify(payload.data||{})}}};
+    const category=typeof payload.category==='string'&&payload.category.trim()?payload.category.trim():'IM';
+    const body={validate_only:false,message:{token:tokens,android:{category,notification,data:JSON.stringify(payload.data||{})}}};
     const response=await fetchImpl(String(pushBase).replace(/\/$/,'')+'/v1/'+encodeURIComponent(appId)+'/messages:send',{method:'POST',headers:{Authorization:'Bearer '+access,'Content-Type':'application/json'},body:JSON.stringify(body)});
     const text=await response.text();
     if(!response.ok)throw Error('Huawei Push HTTP '+response.status+' '+text.slice(0,200));
@@ -100,14 +101,26 @@ export function createPush(c){
       .run(randomUUID(),userId,'huawei',token,payload.title,payload.body,JSON.stringify(payload.data||{}),status,error,nowISO());
   }
 
+  async function notifyUser(userId,payload){
+    const tokens=db.prepare('SELECT token FROM push_tokens WHERE user_id=? AND brand=?').all(userId,'huawei').map(r=>r.token);
+    for(const token of tokens){
+      if(!huawei.configured){recordDelivery({userId,token,payload,status:'unconfigured'});continue;}
+      const result=await sendWithRetries(()=>huawei.send([token],payload));
+      if(result.ok)recordDelivery({userId,token,payload,status:'sent'});
+      else{
+        const message=String(result.error?.message||result.error);
+        recordDelivery({userId,token,payload,status:'failed',error:message.slice(0,300)});
+        console.error('[push] Huawei send failed after',result.attempts,'attempts:',message);
+      }
+    }
+  }
+
   async function notifyMessage(row){
     for(const userId of conversationMembers(row.conversation_id)){
       if(userId===row.sender_id)continue;
       const member=membership(row.conversation_id,userId);
       if(!member||member.muted||row.seq<member.history_from_seq)continue;
       if(isOnline(userId))continue;
-      const tokens=db.prepare('SELECT token FROM push_tokens WHERE user_id=? AND brand=?').all(userId,'huawei').map(r=>r.token);
-      if(!tokens.length)continue;
       const conversation=conversationView(row.conversation_id,userId);
       const payload={
         title:String(conversation?.title||'小紫在').slice(0,80),
@@ -115,16 +128,7 @@ export function createPush(c){
         data:{type:'message',conversationId:row.conversation_id,messageId:row.id,kind:row.kind||'text'}
       };
       if(Number.isSafeInteger(row.seq)&&row.seq>=0&&row.seq<=2147483647)payload.notifyId=row.seq;
-      for(const token of tokens){
-        if(!huawei.configured){recordDelivery({userId,token,payload,status:'unconfigured'});continue;}
-        const result=await sendWithRetries(()=>huawei.send([token],payload));
-        if(result.ok)recordDelivery({userId,token,payload,status:'sent'});
-        else{
-          const message=String(result.error?.message||result.error);
-          recordDelivery({userId,token,payload,status:'failed',error:message.slice(0,300)});
-          console.error('[push] Huawei send failed after',result.attempts,'attempts:',message);
-        }
-      }
+      await notifyUser(userId,payload);
     }
   }
 
@@ -161,5 +165,5 @@ export function createPush(c){
     return false;
   }
 
-  return {handle,notifyMessage};
+  return {handle,notifyMessage,notifyUser};
 }

@@ -36,10 +36,12 @@ let apiBase=(!native&&location.protocol==='https:')?location.origin:configuredSe
 if(fixedServer)document.documentElement.classList.add('fixed-server');
 const state={token:null,user:null,tab:'chats',conversations:[],contacts:[],requests:{incoming:[],outgoing:[]},messages:[],activeId:null,hasMore:false,query:'',authMode:'login',online:new Set(),socket:null,connected:false,demo:false,sending:false,pendingDraft:null,pendingPhoto:null,uploading:false,drafts:new Map(),replyTo:null,pendingRich:null,page:null,historyJump:false,favorites:[],moments:[],hasMoreMoments:false,momentDraft:null,notificationsEnabled:false};
 const mediaCache=new Map();
-const reminderSeen=new Set(),deliveredMessageIds=new Set();let reminderTimer;
+const reminderSeen=new Set(),scheduleReminderSeen=new Set(),deliveredMessageIds=new Set();let reminderTimer,scheduleNoticeTimer;
 const messageNotice=document.createElement('div');messageNotice.id='message-notice';messageNotice.className='message-notice';messageNotice.hidden=true;messageNotice.setAttribute('role','status');messageNotice.setAttribute('aria-live','polite');document.body.append(messageNotice);
+const scheduleNotice=document.createElement('div');scheduleNotice.id='schedule-notice';scheduleNotice.className='message-notice schedule-notice';scheduleNotice.hidden=true;scheduleNotice.setAttribute('role','status');scheduleNotice.setAttribute('aria-live','polite');document.body.append(scheduleNotice);
 function clearMessageNotice(){clearTimeout(reminderTimer);messageNotice.hidden=true;messageNotice.replaceChildren();}
-function clearReminders(){clearMessageNotice();reminderSeen.clear();}
+function clearScheduleNotice(){clearTimeout(scheduleNoticeTimer);scheduleNotice.hidden=true;scheduleNotice.replaceChildren();}
+function clearReminders(){clearMessageNotice();clearScheduleNotice();reminderSeen.clear();scheduleReminderSeen.clear();}
 function showMessageReminder(data){
   const pane=document.querySelector('#chat-pane');
   if(!reminderTools.shouldAlert(data,{userId:state.user?.id,visible:document.visibilityState==='visible',activeId:state.activeId,page:state.page,chatVisible:!!pane?.getClientRects().length})||reminderSeen.has(data.message.id))return;
@@ -51,6 +53,25 @@ function showMessageReminder(data){
   open.addEventListener('click',async()=>{if(!sameSession(ticket)||!closeFeature())return;clearMessageNotice();try{await openConversation(data.message.conversationId);}catch(error){notify(error.message);}});
   const close=document.createElement('button');close.type='button';close.className='message-notice-close';close.setAttribute('aria-label','关闭新消息提醒');close.textContent='×';close.onclick=clearMessageNotice;
   messageNotice.append(open,close);messageNotice.hidden=false;reminderTimer=setTimeout(clearMessageNotice,6000);
+}
+function showScheduleReminder(reminder){
+  if(!reminder?.id||!state.user||scheduleReminderSeen.has(reminder.id))return;
+  scheduleReminderSeen.add(reminder.id);if(scheduleReminderSeen.size>200)scheduleReminderSeen.delete(scheduleReminderSeen.values().next().value);
+  const ticket=sessionTicket();clearScheduleNotice();
+  const open=document.createElement('button');open.type='button';open.className='message-notice-open';open.setAttribute('aria-label','打开日程提醒中心');
+  const title=document.createElement('b'),preview=document.createElement('span');title.textContent='日程提醒';preview.textContent=`${reminder.title||'日程'} · ${reminder.body||'到时间了'}`;open.append(title,preview);
+  open.addEventListener('click',()=>{if(!sameSession(ticket))return;clearScheduleNotice();openScheduleFromReminder();});
+  const close=document.createElement('button');close.type='button';close.className='message-notice-close';close.setAttribute('aria-label','关闭日程提醒');close.textContent='×';close.onclick=clearScheduleNotice;
+  scheduleNotice.append(open,close);scheduleNotice.hidden=false;scheduleNoticeTimer=setTimeout(clearScheduleNotice,10000);
+}
+function openScheduleFromReminder(){
+  if(!state.token||!closeFeature())return;
+  clearScheduleNotice();
+  dialogEpoch++;pageEpoch++;saveComposerDraft();
+  state.tab='manage';state.query='';state.page=null;state.activeId=null;state.messages=[];state.replyTo=null;
+  document.querySelector('.app-shell')?.classList.remove('chat-open');
+  renderSidebar();
+  enterprisePage?.openSchedule?.('reminders');
 }
 document.addEventListener('pointerdown',()=>{if(state.user&&reminderTools.readSettings(state.user.id).sound)reminderTools.unlockAudio();},{capture:true});
 document.addEventListener('keydown',()=>{if(state.user&&reminderTools.readSettings(state.user.id).sound)reminderTools.unlockAudio();},{capture:true});
@@ -307,6 +328,7 @@ function connectSocket(attempt=0){
   socket.addEventListener('open',()=>{if(state.socket!==socket||!sameSession(ticket))return;state.connected=true;updateConnection();syncSession().catch(()=>{});api('/api/calls/current').then(({call})=>{if(state.socket===socket&&sameSession(ticket)&&call)calls.restore(call);}).catch(()=>{});});
   socket.addEventListener('message',event=>{if(state.socket!==socket||!sameSession(ticket))return;try{const data=JSON.parse(event.data);
     if(data.type==='session-replaced'){handleSessionReplaced();return;}
+    if(data.type==='schedule-reminder'){window.dispatchEvent(new CustomEvent('ichat-schedule-reminder',{detail:data.reminder}));showScheduleReminder(data.reminder);return;}
     if(data.type?.startsWith('call-')){if(data.type==='call-state'&&data.call?.state!=='ended'&&voiceSession?.recording)stopVoiceRecording();calls.handleEvent(data);}
     else if(data.type==='presence'){state.online=new Set(data.userIds);updateConnection();}
     else if(data.type==='message'){const deliveredId=data.message.id;if(deliveredMessageIds.has(deliveredId)){acknowledgeMessageDelivery(socket,deliveredId);return;}const index=state.conversations.findIndex(c=>c.id===data.conversation.id);if(index>=0)state.conversations.splice(index,1);state.conversations.unshift(data.conversation);if(state.activeId===data.message.conversationId&&!state.page){const container=document.querySelector('#messages'),nearBottom=!container||container.scrollHeight-container.scrollTop-container.clientHeight<140;mergeMessages([data.message]);renderMessages(!state.historyJump&&(nearBottom||data.message.senderId===state.user.id));if(document.visibilityState==='visible')markRead(state.activeId);}if(state.tab==='chats')renderList();showMessageReminder(data);showBrowserNotification(data);updateConnection();deliveredMessageIds.add(deliveredId);if(deliveredMessageIds.size>500)deliveredMessageIds.delete(deliveredMessageIds.values().next().value);acknowledgeMessageDelivery(socket,deliveredId);}
