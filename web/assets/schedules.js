@@ -43,7 +43,7 @@ function reminderText(offsets){
 export function createScheduleCenter({host,api,post,notify=()=>{},isCurrent=()=>true,onBack=()=>{},icon=()=>''}){
   const doc=host.ownerDocument,win=doc.defaultView||globalThis;
   const section=doc.createElement('section');section.className='schedule-center';host.replaceChildren(section);
-  let disposed=false,epoch=0,loading=false,saving=false,events=[],reminders=[],unreadCount=0,view='events',editing=null;
+  let disposed=false,epoch=0,loading=false,saving=false,events=[],reminders=[],scheduleUnread=0,importantUnread=0,unreadCount=0,view='events',editing=null;
 
   const current=()=>!disposed&&section.isConnected&&isCurrent();
   const errorMessage=error=>error?.message||'暂时无法完成操作，请重试';
@@ -59,11 +59,16 @@ export function createScheduleCenter({host,api,post,notify=()=>{},isCurrent=()=>
     loading=true;const generation=++epoch;
     if(!silent)section.innerHTML=heading('日程提醒')+'<p class="enterprise-loading">正在读取日程…</p>';
     try{
-      const [scheduleResult,reminderResult]=await Promise.all([api('/api/schedules'),api('/api/schedules/reminders')]);
+      const [scheduleResult,reminderResult,importantResult]=await Promise.all([api('/api/schedules'),api('/api/schedules/reminders'),api('/api/important-items/reminders').catch(error=>{if(error?.status===404)return {unreadCount:0,reminders:[]};throw error;})]);
       if(!current()||generation!==epoch)return;
       events=Array.isArray(scheduleResult.events)?scheduleResult.events:[];
-      reminders=Array.isArray(reminderResult.reminders)?reminderResult.reminders:[];
-      unreadCount=Number(reminderResult.unreadCount??scheduleResult.unreadCount??0);
+      const scheduleReminders=Array.isArray(reminderResult.reminders)?reminderResult.reminders:[];
+      const importantReminders=Array.isArray(importantResult.reminders)?importantResult.reminders:[];
+      reminders=[...scheduleReminders.map(reminder=>({...reminder,kind:'schedule'})),...importantReminders.map(reminder=>({...reminder,kind:'important'}))]
+        .sort((a,b)=>Date.parse(b.createdAt||b.fireAt||b.remindAt)-Date.parse(a.createdAt||a.fireAt||a.remindAt));
+      scheduleUnread=Number(reminderResult.unreadCount??0);
+      importantUnread=Number(importantResult.unreadCount??0);
+      unreadCount=scheduleUnread+importantUnread;
       editing=null;loading=false;announceUnread();render();
     }catch(error){
       if(!current()||generation!==epoch)return;
@@ -95,22 +100,25 @@ export function createScheduleCenter({host,api,post,notify=()=>{},isCurrent=()=>
   }
 
   function reminderCard(reminder){
-    const read=!!reminder.readAt;
-    const label=OFFSET_LABELS.get(Number(reminder.offsetMinutes))||'日程提醒';
+    const read=!!reminder.readAt,important=reminder.kind==='important';
+    const label=important?'重要事项':(OFFSET_LABELS.get(Number(reminder.offsetMinutes))||'日程提醒');
     return `<article class="schedule-reminder ${read?'read':''}">
       <span class="schedule-reminder-dot" aria-hidden="true"></span>
       <div class="schedule-reminder-main">
         <span class="schedule-reminder-kind">${escapeHtml(label)}</span>
         <h3>${escapeHtml(reminder.title)}</h3>
         <p>${escapeHtml(reminder.body)}</p>
-        <small>日程时间：${escapeHtml(dateTimeText(reminder.eventStartsAt))}</small>
+        <small>${important?`提醒时间：${escapeHtml(dateTimeText(reminder.remindAt))}`:`日程时间：${escapeHtml(dateTimeText(reminder.eventStartsAt))}`}</small>
       </div>
-      ${read?'<span class="schedule-read-tag">已读</span>':`<button type="button" class="text-button" data-schedule="mark-read" data-id="${escapeHtml(reminder.id)}">标为已读</button>`}
+      <div class="schedule-reminder-actions">
+        ${important?`<button type="button" class="text-button" data-schedule="open-important" data-id="${escapeHtml(reminder.itemId)}">查看事项</button>`:''}
+        ${read?'<span class="schedule-read-tag">已读</span>':`<button type="button" class="text-button" data-schedule="mark-read" data-id="${escapeHtml(reminder.id)}">标为已读</button>`}
+      </div>
     </article>`;
   }
 
   function remindersView(){
-    return `<div class="schedule-reminder-head"><p>${unreadCount?`未读 ${unreadCount} 条`:'提醒都已读完'}</p>${unreadCount?`<button type="button" class="text-button" data-schedule="read-all">全部标为已读</button>`:''}</div>${reminders.length?reminders.map(reminderCard).join(''):`<div class="schedule-empty"><span>${icon('bell')}</span><h3>还没有提醒记录</h3><p>创建日程并设置提醒后，到点会出现在这里。</p></div>`}`;
+    return `<div class="schedule-reminder-head"><p>${unreadCount?`未读 ${unreadCount} 条`:'提醒都已读完'}</p>${unreadCount?`<button type="button" class="text-button" data-schedule="read-all">全部标为已读</button>`:''}</div>${reminders.length?reminders.map(reminderCard).join(''):`<div class="schedule-empty"><span>${icon('bell')}</span><h3>还没有提醒记录</h3><p>创建日程或重要事项并设置提醒后，到点会出现在这里。</p></div>`}`;
   }
 
   function render(){
@@ -177,14 +185,25 @@ export function createScheduleCenter({host,api,post,notify=()=>{},isCurrent=()=>
 
   async function markRead(id,button){
     if(button)button.disabled=true;
-    try{const result=await post('/api/schedules/reminders/'+encodeURIComponent(id)+'/read',{});if(!current())return;const item=reminders.find(reminder=>reminder.id===id);if(item&&result.reminder)Object.assign(item,result.reminder);unreadCount=Number(result.unreadCount??unreadCount);announceUnread();render();}
-    catch(error){if(current())notify(errorMessage(error));if(button?.isConnected)button.disabled=false;}
+    try{
+      const item=reminders.find(reminder=>reminder.id===id);if(!item)throw Error('提醒不存在');
+      const important=item.kind==='important';
+      const result=await post((important?'/api/important-items/reminders/':'/api/schedules/reminders/')+encodeURIComponent(id)+'/read',{});
+      if(!current())return;
+      if(result.reminder)Object.assign(item,result.reminder);else item.readAt=new Date().toISOString();
+      if(important)importantUnread=Number(result.unreadCount??importantUnread);else scheduleUnread=Number(result.unreadCount??scheduleUnread);
+      unreadCount=scheduleUnread+importantUnread;announceUnread();render();
+    }catch(error){if(current())notify(errorMessage(error));if(button?.isConnected)button.disabled=false;}
   }
 
   async function readAll(button){
     if(button)button.disabled=true;
-    try{const result=await post('/api/schedules/reminders/read-all',{});if(!current())return;const now=new Date().toISOString();for(const reminder of reminders)if(!reminder.readAt)reminder.readAt=now;unreadCount=Number(result.unreadCount??0);announceUnread();render();}
-    catch(error){if(current())notify(errorMessage(error));if(button?.isConnected)button.disabled=false;}
+    try{
+      await Promise.all([post('/api/schedules/reminders/read-all',{}),post('/api/important-items/reminders/read-all',{})]);
+      if(!current())return;
+      const now=new Date().toISOString();for(const reminder of reminders)if(!reminder.readAt)reminder.readAt=now;
+      scheduleUnread=0;importantUnread=0;unreadCount=0;announceUnread();render();
+    }catch(error){if(current())notify(errorMessage(error));if(button?.isConnected)button.disabled=false;}
   }
 
   function onClick(event){
@@ -199,6 +218,7 @@ export function createScheduleCenter({host,api,post,notify=()=>{},isCurrent=()=>
     if(action==='delete')return deleteEvent(button.dataset.id);
     if(action==='mark-read')return markRead(button.dataset.id,button);
     if(action==='read-all')return readAll(button);
+    if(action==='open-important'){win.dispatchEvent(new CustomEvent('ichat-open-important-item',{detail:{itemId:button.dataset.id}}));return;}
   }
 
   function onSubmit(event){
@@ -212,10 +232,11 @@ export function createScheduleCenter({host,api,post,notify=()=>{},isCurrent=()=>
   section.addEventListener('click',onClick);
   section.addEventListener('submit',onSubmit);
   win.addEventListener('ichat-schedule-reminder',onReminderEvent);
+  win.addEventListener('ichat-important-item-reminder',onReminderEvent);
 
   return {
     open({view:initialView='events'}={}){view=initialView==='reminders'?'reminders':'events';editing=null;load();},
     refresh(){return load();},
-    destroy(){if(disposed)return;disposed=true;epoch++;section.removeEventListener('click',onClick);section.removeEventListener('submit',onSubmit);win.removeEventListener('ichat-schedule-reminder',onReminderEvent);section.remove();}
+    destroy(){if(disposed)return;disposed=true;epoch++;section.removeEventListener('click',onClick);section.removeEventListener('submit',onSubmit);win.removeEventListener('ichat-schedule-reminder',onReminderEvent);win.removeEventListener('ichat-important-item-reminder',onReminderEvent);section.remove();}
   };
 }
