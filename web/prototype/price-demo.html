@@ -1487,10 +1487,7 @@ function renderPlatform(host,prov,dates,curView,state){
     ?'<button type="button" class="pt-xmode '+(isMulti?'multi':'overlay')+'" id="ptXMode" aria-pressed="'+(isMulti?'true':'false')+'" title="'+(isMulti?'当前：多天显示（日期顺排在时间轴上）· 点击切到叠加显示（每天一条线叠在 24 小时轴上）':'当前：叠加显示（每天一条线叠在 24 小时轴上）· 点击切到多天显示（日期顺排在时间轴上）')+'"><span class="pt-xm-ic" aria-hidden="true">⇄</span>'+(isMulti?'多天显示':'叠加显示')+'</button>'
     :'';
   // 底部条改为「多天显示 / 叠加显示」切换键（不再显示 N 天·N 点文案）；缩放控件保留在左侧
-  const clipped='<div class="pt-clip pt-modebar">'
-    +'<span class="pt-zctl"><button type="button" class="pt-zb" data-xz="-1" aria-label="缩小时间轴" title="缩小时间轴"'+(xZoomInit<=1?' disabled':'')+'>−</button>'
-    +'<span class="pt-zlv">'+xZoomInit+'×</span>'
-    +'<button type="button" class="pt-zb" data-xz="1" aria-label="放大时间轴" title="放大时间轴（放大后可左右滑动看时段）"'+(xZoomInit>=4?' disabled':'')+'>＋</button></span>'+xmBtn+'</div>';
+  const clipped=xmBtn?'<div class="pt-clip pt-modebar">'+xmBtn+'</div>':'';
   // 独立用户负荷版面不显示电价视图标签栏；下载按钮全屏时移到头栏窗口下拉框右侧，竖屏仍在标签栏。
   const dlBtn='<button class="pt-dl" id="ptDownload">↓ 下载</button>';
   const viewBtns=isLoad?'':PT_VIEWS.map(v=>
@@ -2645,12 +2642,12 @@ const WXDATA={"meta":{"source":"meter.zdflower.com 省级气象与电价预测�
     // 全屏内详细数据常显并撑满右栏；普通页由「详细数据」按钮控制
     if(tableWrap)tableWrap.style.display=fsOpen?'flex':(state.tableOpen?'block':'none');
     if(stackBox){
-      stackBox.style.display=state.period==='short'?'flex':'none';  // 只在短期出现，与平台一致
-      if(state.period==='short'){
-        const z=Math.max(1,Math.min(4,Number(state.xZoom)||1)),ov=state.stack==='overlay',wxDays=availApplied().length;
-        stackBox.innerHTML='<span class="pt-zctl"><button type="button" class="pt-zb" data-xz="-1" aria-label="缩小时间轴" title="缩小时间轴"'+(z<=1?' disabled':'')+'>−</button><span class="pt-zlv">'+z+'×</span><button type="button" class="pt-zb" data-xz="1" aria-label="放大时间轴" title="放大时间轴（放大后可左右滑动看时段）"'+(z>=4?' disabled':'')+'>＋</button></span>'
-          +(wxDays>1?'<button type="button" class="pt-xmode '+(ov?'overlay':'multi')+'" id="wxXMode" data-s="'+(ov?'multi':'overlay')+'" aria-pressed="'+(ov?'false':'true')+'" title="'+(ov?'当前：叠加显示（每天一条线叠在 24 小时轴上）· 点击切到多天显示（日期顺排在时间轴上）':'当前：多天显示（日期顺排在时间轴上）· 点击切到叠加显示（每天一条线叠在 24 小时轴上）')+'"><span class="pt-xm-ic" aria-hidden="true">⇄</span>'+(ov?'叠加显示':'多天显示')+'</button>':'');
-      }
+      const wxDays=state.period==='short'?availApplied().length:0;
+      stackBox.style.display=wxDays>1?'flex':'none';  // 仅短期多天才显示「多天显示/叠加显示」切换键（对齐出清电价：单日不显示模式条）
+      if(wxDays>1){
+        const ov=state.stack==='overlay';
+        stackBox.innerHTML='<button type="button" class="pt-xmode '+(ov?'overlay':'multi')+'" id="wxXMode" data-s="'+(ov?'multi':'overlay')+'" aria-pressed="'+(ov?'false':'true')+'" title="'+(ov?'当前：叠加显示（每天一条线叠在 24 小时轴上）· 点击切到多天显示（日期顺排在时间轴上）':'当前：多天显示（日期顺排在时间轴上）· 点击切到叠加显示（每天一条线叠在 24 小时轴上）')+'"><span class="pt-xm-ic" aria-hidden="true">⇄</span>'+(ov?'叠加显示':'多天显示')+'</button>';
+      }else stackBox.innerHTML='';
     }
     if(fsOpen){
       const t=document.getElementById('wxFsTitle'),pv=DATA.provinces[state.prov];
@@ -3160,14 +3157,11 @@ const WXDATA={"meta":{"source":"meter.zdflower.com 省级气象与电价预测�
       +'<svg class="chart qchart" id="dcChart" viewBox="0 0 340 150"></svg>'
       +'<svg class="qoverlay" id="dcOverlay" viewBox="0 0 340 150"></svg>'
       +'</div></div><svg class="pt-yfix" id="dcYFix" aria-hidden="true"></svg><div class="qtip" id="dcTip"></div></div>';
-    // 底部模式条与出清/负荷同一套：左侧缩放区（− 1× ＋），右侧「多天显示 / 叠加显示」切换键；单天只留缩放区
-    const zctl='<span class="pt-zctl"><button type="button" class="pt-zb" data-xz="-1" aria-label="缩小时间轴" title="缩小时间轴"'+(xZoomInit<=1?' disabled':'')+'>−</button>'
-      +'<span class="pt-zlv">'+xZoomInit+'×</span>'
-      +'<button type="button" class="pt-zb" data-xz="1" aria-label="放大时间轴" title="放大时间轴（放大后可左右滑动看时段）"'+(xZoomInit>=4?' disabled':'')+'>＋</button></span>';
+    // 底部模式条只保留「多天显示 / 叠加显示」切换键；单天不显示模式条
     const xmBtn=multiDays
       ?'<button type="button" class="pt-xmode '+(isMulti?'multi':'overlay')+'" id="dcXMode" aria-pressed="'+(isMulti?'true':'false')+'" title="'+(isMulti?'当前：多天显示（所选日期顺排在连续时间轴上）· 点击切到叠加显示（每天一条线叠在 24 小时轴上）':'当前：叠加显示（每天一条线叠在 24 小时轴上）· 点击切到多天显示（所选日期顺排在连续时间轴上）')+'"><span class="pt-xm-ic" aria-hidden="true">⇄</span>'+(isMulti?'多天显示':'叠加显示')+'</button>'
       :'';
-    const modeBar='<div class="pt-clip pt-modebar">'+zctl+xmBtn+'</div>';
+    const modeBar=xmBtn?'<div class="pt-clip pt-modebar">'+xmBtn+'</div>':'';
     // 明细表与出清同口径：列出所选各天（叠加显示下被隐藏的日期不进表）
     const tDates=isMulti?dates.slice():dates.filter(d=>!state.dateOff[d]);
     const tList=(tDates.length?tDates:[dLast]).map(d=>({date:d,rows:dcRows(prov,d)}));
