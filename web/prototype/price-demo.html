@@ -533,7 +533,7 @@ html.force-port body.embed .phone{position:fixed;left:50%;top:50%;width:100dvh;h
 /* 窄横屏（<=839px）：顶部五键收成紧凑一列不溢出；6 个视图键改 3×2 等宽网格，两行右缘同样对齐 */
 /* 窄横屏（全屏舞台宽度<=839）：由 JS 按舞台实际宽度打 pt-fs-narrow 类；旋转舞台下媒体查询看到的是物理竖屏宽度，不能再用 @media width */
 .pt-fullscreen.pt-fs-narrow .pt-ylab{font-size:8px;min-width:0;flex:0 1 auto}
-.pt-fullscreen.pt-fs-narrow:not(.pt-curve):not(.pt-data) .pt-chart-hd .pt-hd-l{gap:2px;flex-wrap:nowrap}
+.pt-fullscreen.pt-fs-narrow:not(.pt-curve):not(.pt-data) .pt-chart-hd .pt-hd-l{gap:4px;flex-wrap:nowrap}
 .pt-fullscreen.pt-fs-narrow .pt-chart-hd .pt-hd-l .pt-win,.pt-fullscreen.pt-fs-narrow .pt-chart-hd .pt-hd-l .pt-dl{flex:none}
 .pt-fullscreen.pt-fs-narrow .pt-win-btn{font-size:8px;padding:0 1px;height:27px;line-height:25px;width:56px;justify-content:center;gap:1px;white-space:nowrap}
 .pt-fullscreen.pt-fs-narrow .pt-dl{font-size:10px;padding:0 4px;height:27px;line-height:25px;width:56px}
@@ -1281,6 +1281,23 @@ function buildWxXlsx(title, header, rows, cats, series){
 // 全屏工具条：绝对定位在顶行头栏右端（原「实际/预测」位置）；清屏隐藏右栏后沿用上次位置
 // 关键：旋转舞台（pt-fs-rot，把整张卡片 rotate(90deg)）下，getBoundingClientRect 给的是旋转后的视口坐标，
 // 不能直接当成卡片内 top/left；统一先换算回卡片本地坐标（未旋转时的坐标），再定位/量宽。
+// 全屏普通态顶行四键（粒度下拉/下载/清屏/退出）等宽：四键总宽（含3个间距）＝下方日期下拉框宽度
+function fsFitTopRow(ov,loc,bd,landNow){
+  const bar=ov.querySelector('.pt-fs-acts'),hdl=ov.querySelector('.pt-ls-side>.pt-chart-hd .pt-hd-l');
+  const winB=ov.querySelector('.pt-ls-side .pt-win-btn'),dlB=ov.querySelector('.pt-ls-side .pt-dl');
+  const bs=bar?[...bar.querySelectorAll('.pt-fs-act')]:[];
+  const dateF=ov.querySelector('.pt-ls-side .fs-date .dr-field')||ov.querySelector('.pt-ls-side .fs-date');
+  const reset=()=>{if(winB)winB.style.width='';if(dlB)dlB.style.width='';bs.forEach(b=>b.style.width='')};
+  const clear=ov.classList.contains('pt-curve')||ov.classList.contains('pt-data');
+  if(clear||!landNow||!bar||!hdl||!winB||!dlB||bs.length!==2||!dateF||!dateF.offsetWidth){reset();return null}
+  const dr=loc(dateF);if(!dr||!(dr.width>40)){reset();return null}
+  const gap=parseFloat(getComputedStyle(bar).columnGap)||4;
+  const gh=parseFloat(getComputedStyle(hdl).columnGap)||4;
+  const bw=Math.max(24,(dr.width-2*gap-gh)/4);
+  const px=bw.toFixed(2)+'px';
+  winB.style.width=px;dlB.style.width=px;bs.forEach(b=>b.style.width=px);
+  return {bw:bw,gap:gap,actsW:+(2*bw+gap).toFixed(2),right:dr.right};
+}
 function alignFsActs(ov){
   if(!ov)return;
   const bar=ov.querySelector('.pt-fs-acts'),hd=ov.querySelector('.pt-chart-hd'),card=ov.querySelector('.pt-fs-card');
@@ -1314,22 +1331,24 @@ function alignFsActs(ov){
     const bs=[...bar.querySelectorAll('.pt-fs-act')];
     const gap=parseFloat(getComputedStyle(bar).columnGap)||0;
     const col=getComputedStyle(bar).flexDirection==='column';
-    // 用 offsetWidth（布局宽）而不是 getBoundingClientRect().width，旋转后后者会变成布局高度
-    ov._actsW=col
-      ? Math.max.apply(null,bs.map(b=>Math.round(b.offsetWidth||0)))
-      : Math.round(bs.reduce((n,b)=>n+(b.offsetWidth||0),0)+gap*Math.max(0,bs.length-1));
     // 普通态横排：整组按钮（粒度下拉/下载/清屏/退出）右对齐到头栏右缘，间距统一 4px（头栏右侧用动态 padding 让出工具条宽度）；
     // 清屏态竖排锚定原栏右缘，顶部统一偏移 4px，保证清屏/退出与下方竖排键等距（5px）
     const clearMode=ov.classList.contains('pt-curve')||ov.classList.contains('pt-data');
     const dlBtn=ov.querySelector('#ptDownload');
     const dlR=dlBtn&&(dlBtn.offsetWidth||dlBtn.offsetHeight)?loc(dlBtn):null;
     const landNow=W>=H;  // 舞台是否横屏（本地尺寸；旋转时物理视口是竖的，不能用 innerWidth/innerHeight 判断）
+    const fit=fsFitTopRow(ov,loc,bd,landNow);  // 普通态四键等宽撑满日期下拉框宽度；清屏态自动还原
+    // 用 offsetWidth（布局宽）而不是 getBoundingClientRect().width，旋转后后者会变成布局高度
+    ov._actsW=fit?fit.actsW:(col
+      ? Math.max.apply(null,bs.map(b=>Math.round(b.offsetWidth||0)))
+      : Math.round(bs.reduce((n,b)=>n+(b.offsetWidth||0),0)+gap*Math.max(0,bs.length-1)));
     if(!clearMode && landNow && dlR && dlR.width){
       const d=dlR;
-      const bg=parseFloat(getComputedStyle(bar).columnGap)||0;
+      const bg=gap;
       ov._actsTop=Math.max(0,Math.round(d.top-bd));
-      ov._actsLeft=Math.max(0,Math.round(s.right-bd-ov._actsW));
-      hd.style.paddingRight=Math.round(ov._actsW+bg)+'px';
+      const lft=Math.max(0,(fit?fit.right:s.right)-bd-ov._actsW);
+      ov._actsLeft=fit?+lft.toFixed(2):Math.round(lft);
+      hd.style.paddingRight=(ov._actsW+bg).toFixed(2)+'px';
     }else{
       hd.style.paddingRight='';
       if(clearMode){
@@ -3330,15 +3349,16 @@ const WXDATA={"meta":{"source":"meter.zdflower.com 省级气象与电价预测�
     const bd=parseFloat(getComputedStyle(card).borderTopWidth)||0;
     const clear=ov.classList.contains('pt-curve')||ov.classList.contains('pt-data');
     const sideB=loc(ov.querySelector('.pt-ls-side')),hdB=loc(hd);
+    const fit=fsFitTopRow(ov,loc,bd,W>=H);  // 普通态四键等宽撑满日期下拉框宽度；清屏态自动还原
     if(!clear&&hdB){
       const bs=[...bar.querySelectorAll('.pt-fs-act')];
       const gap=parseFloat(getComputedStyle(bar).columnGap)||0;
-      const w=Math.round(bs.reduce((n,b)=>n+(b.offsetWidth||0),0)+gap*Math.max(0,bs.length-1));
+      const w=fit?fit.actsW:Math.round(bs.reduce((n,b)=>n+(b.offsetWidth||0),0)+gap*Math.max(0,bs.length-1));
       // 与出清电价全屏同一行口径：按钮顶线对齐粒度下拉框顶线（不是头栏外框），右缘贴右栏内容右缘，头栏右留白=按钮组宽+4px 间距
       const winB=loc(ov.querySelector('.pt-ls-side #dcWinWrap'));
       const topRef=winB||hdB;
       bar.style.width=w+'px';
-      bar.style.left=Math.max(0,Math.round(hdB.right-bd-w))+'px';
+      bar.style.left=fit?Math.max(0,(fit.right-bd-w)).toFixed(2)+'px':Math.max(0,Math.round(hdB.right-bd-w))+'px';
       bar.style.top=Math.max(0,Math.round(topRef.top-bd+(winB?0:2)))+'px';
       if(hd)hd.style.paddingRight=(w+gap)+'px';
     }else if(sideB){
