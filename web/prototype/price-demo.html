@@ -16,7 +16,8 @@ body{font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-se
 .app-head .logo{width:34px;height:34px;border-radius:10px;background:#efe3f6;display:flex;align-items:center;justify-content:center;color:#7b238c;font-weight:700;font-size:16px}
 .app-head h1{font-size:16px;color:#5d3f6b;font-weight:700}
 .app-head p{font-size:10px;color:#9a8aa4;margin-top:1px}
-.scroll{height:640px;overflow-y:auto;overflow-x:hidden;padding:14px 14px 26px;scrollbar-width:thin}
+.scroll{height:640px;overflow-y:auto;overflow-x:hidden;padding:14px 14px 26px;scrollbar-width:none}
+.scroll::-webkit-scrollbar{display:none;width:0}
 .notice{background:#fcf5e6;border:1px solid #f0e3c4;color:#927346;border-radius:10px;padding:9px 11px;font-size:10px;line-height:1.6;margin-bottom:13px}
 .subhead{display:flex;align-items:center;justify-content:space-between;margin:0 2px 8px}
 .subhead h2{font-size:13px;color:#72517f;font-weight:600}
@@ -183,14 +184,16 @@ th{color:#806a8b;font-weight:600;background:#faf6fc;position:sticky;top:0}
 .pt-chart-hd .pt-full{border:1px solid #e2d6ec;background:#fff;color:#7b238c;border-radius:6px;padding:4px 10px;font-size:10px;cursor:pointer;font-family:inherit;white-space:nowrap;flex:none}
 .pt-legend{display:flex;flex-wrap:nowrap;gap:4px 12px;justify-content:flex-start;margin:1px 0 3px;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;scrollbar-color:rgba(160,130,180,.18) transparent;padding-bottom:7px}
 .wx-legend{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:5px 8px;margin:0 0 6px;font-size:10px;color:#5f5468}
+/* 气象全屏左栏顶部图例标题（对齐出清/负荷全屏的 pt-ls-legend-title） */
+.wx-fs-legend-title{font-size:12px;color:#7b238c;font-weight:600;line-height:15px;margin:2px 0 5px;height:15px}
+.wx-fs-main .wx-legend{justify-content:flex-start}
 .wx-legend .pt-lg{display:inline-flex;align-items:center;gap:5px;font-size:10px;white-space:nowrap;cursor:pointer;user-select:none}
 .wx-legend .pt-lg.off{opacity:.35;text-decoration:line-through}
 .wx-legend .pt-lg i{width:20px;height:0;border-top:2px solid;border-radius:2px;display:inline-block;position:relative;flex:none}
 .wx-legend .pt-lg i::after{content:'';position:absolute;left:6px;top:-3px;width:6px;height:6px;border:1.5px solid currentColor;border-radius:50%;background:#fff}
-.wx-legend .pt-lg[data-key]{border:1px solid #e9e8ea;background:#fcfcfc;border-radius:7px;padding:3px 7px;gap:4px;transition:border-color .15s,background .15s;-webkit-tap-highlight-color:transparent}
-.wx-legend .pt-lg[data-key]:hover{border-color:#d7d5d9;background:#f7f6f8}
-.wx-legend .pt-lg[data-key]:active{background:#f0eff2}
-.wx-legend .pt-lg[data-key].off{border-style:dashed;border-color:#e6e4e7;background:transparent}
+.wx-legend .pt-lg[data-key]{border:0;background:transparent;border-radius:0;padding:0;gap:4px;-webkit-tap-highlight-color:transparent}
+.wx-legend .pt-lg[data-key]:hover,.wx-legend .pt-lg[data-key]:active{background:transparent}
+.wx-legend .pt-lg[data-key].off{background:transparent}
 .pt-legend::-webkit-scrollbar{height:2px}
 .pt-legend::-webkit-scrollbar-track{background:transparent}
 .pt-legend::-webkit-scrollbar-thumb{background:rgba(160,130,180,.18);border-radius:2px;margin:0 10px}
@@ -211,17 +214,18 @@ th{color:#806a8b;font-weight:600;background:#faf6fc;position:sticky;top:0}
 .pt-tab{border:1px solid #e2d6ec;background:#f4f5f7;color:#6b6f78;border-radius:5px;padding:5px 9px;font-size:9px;font-family:inherit;cursor:pointer;white-space:nowrap}
 .pt-tab.on{background:#409eff;border-color:#409eff;color:#fff;font-weight:600}
 .pt-dl{margin-left:auto;flex:none;white-space:nowrap;border:1px solid #e2d6ec;background:#fff;color:#5d4a68;border-radius:5px;padding:5px 9px;font-size:9px;cursor:pointer;font-family:inherit}
-/* 出清电价页头栏：单位标签 + 粒度下拉 + 下载 + 实际/预测/全屏 要挤进一行，仅该页收紧内边距（用户负荷页保持原尺寸） */
-#sub-price .pt-chart-hd .pt-toggle{padding:4px 5px}
-#sub-price .pt-chart-hd .pt-full{padding:4px 6px}
-#sub-price .pt-chart-hd .pt-hd-l,#sub-price .pt-chart-hd .pt-hd-r{gap:4px}
-#sub-price .pt-chart-hd .pt-hd-l{gap:3px}
-#sub-price .pt-chart-hd .pt-win-btn{padding:1px 4px}
-#sub-price .pt-chart-hd .pt-dl{padding:5px 7px}
-#sub-price .pt-chart-hd{gap:4px}
-/* 出清电价页：右侧「实际/预测/全屏」摊满整行余量，消掉下载与它们之间的空白，宽度贴近负荷页 */
-#sub-price .pt-chart-hd .pt-hd-r{flex:1 1 auto;justify-content:flex-end}
-#sub-price .pt-chart-hd .pt-hd-r>.pt-toggle,#sub-price .pt-chart-hd .pt-hd-r>.pt-full{flex:1 1 0}
+/* 出清电价 / 用户负荷页头栏同一套：单位标签 + 粒度下拉 + 下载 + 实际/预测/全屏 挤进一行，收紧内边距与间距，两页按钮尺寸一致 */
+#sub-price .pt-chart-hd .pt-toggle,#sub-userload .pt-chart-hd .pt-toggle{padding:4px 5px}
+#sub-price .pt-chart-hd .pt-full,#sub-userload .pt-chart-hd .pt-full,#sub-disclosure .pt-chart-hd .pt-full{padding:4px 6px}
+#sub-disclosure .pt-chart-hd .pt-full{flex:0 0 54.9px;width:54.9px;height:23px;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center}
+#sub-price .pt-chart-hd .pt-hd-l,#sub-price .pt-chart-hd .pt-hd-r,#sub-userload .pt-chart-hd .pt-hd-l,#sub-userload .pt-chart-hd .pt-hd-r,#sub-disclosure .pt-chart-hd .pt-hd-l,#sub-disclosure .pt-chart-hd .pt-hd-r{gap:3px}
+#sub-price .pt-chart-hd .pt-hd-l,#sub-userload .pt-chart-hd .pt-hd-l,#sub-disclosure .pt-chart-hd .pt-hd-l{gap:2px}
+#sub-price .pt-chart-hd .pt-win-btn,#sub-userload .pt-chart-hd .pt-win-btn,#sub-disclosure .pt-chart-hd .pt-win-btn{width:60px;height:23px;padding:0 2px;gap:2px;justify-content:center;line-height:1.3}
+#sub-price .pt-chart-hd .pt-dl,#sub-userload .pt-chart-hd .pt-dl,#sub-disclosure .pt-chart-hd .pt-dl{width:60px;height:23px;padding:0;display:inline-flex;align-items:center;justify-content:center}
+#sub-price .pt-chart-hd,#sub-userload .pt-chart-hd,#sub-disclosure .pt-chart-hd{gap:2px}
+/* 两页同一口径：右侧「实际/预测/全屏」摊满整行余量，消掉下载与它们之间的空白 */
+#sub-price .pt-chart-hd .pt-hd-r,#sub-userload .pt-chart-hd .pt-hd-r,#sub-disclosure .pt-chart-hd .pt-hd-r{flex:1 1 auto;justify-content:flex-end}
+#sub-price .pt-chart-hd .pt-hd-r>.pt-toggle,#sub-price .pt-chart-hd .pt-hd-r>.pt-full,#sub-userload .pt-chart-hd .pt-hd-r>.pt-toggle,#sub-userload .pt-chart-hd .pt-hd-r>.pt-full{flex:1 1 0}
 .pt-table-toggle{width:100%;border:1px solid #e2d6ec;background:#faf6fc;color:#7b238c;border-radius:6px;padding:6px;font-size:9px;font-family:inherit;cursor:pointer;margin-top:5px}
 .pt-table-toggle.on{background:#f3e8fa;font-weight:600}
 /* 普通页（非全屏）四个视图按钮：摊满整行、略放大，并收紧与「详细数据」之间的上下空隙（仅作用于 qResult/ulResult 宿主，不影响全屏） */
@@ -241,14 +245,17 @@ th{color:#806a8b;font-weight:600;background:#faf6fc;position:sticky;top:0}
 .pt-clip{text-align:center;color:#7a5f8a;font-size:9px;padding:3px 6px;margin:2px 0;background:#f7f2fa;border-radius:5px}
 /* 走势这一行：中长期/短期 + 下载 + 多天/叠加 + 全屏。两组切换等宽（按钮也跟着一样宽），按钮比原来加长 */
 .wx-srow{display:flex;align-items:center;gap:4px;margin:10px 0 8px}
-.wx-srow .sub-switch{min-width:0;margin:0}
-.wx-period{flex:1 1 0;max-width:112px}
-.wx-stack{flex:1 1 0;max-width:112px;gap:6px;padding:3px}
-.wx-period button,.wx-stack button{flex:1 1 0;min-width:0;padding:8px 2px;text-align:center}
+.wx-srow .sub-switch{min-width:0;margin:0;padding:0;gap:0;height:23px;align-items:center;box-sizing:border-box;border-radius:7px}
+.wx-period{flex:0 1 112px;max-width:112px}
+.wx-stack{flex:0 1 112px;max-width:112px;gap:0;padding:0}
+.wx-period button,.wx-stack button{flex:1 1 0;min-width:0;height:23px;display:inline-flex;align-items:center;justify-content:center;padding:0 2px;box-sizing:border-box;border-radius:6px;text-align:center}
+/* 普通页这排六键（中长期/短期/下载/多天显示/叠加显示/全屏）的短边（高）统一为出清「实际/预测」按钮高=23px，长边（横向）仍按各自内容自适应 */
 .wx-stack button{font-size:9px}
 .wx-dl,.wx-fs{flex:none;height:35px;box-sizing:border-box;white-space:nowrap;border:1px solid #e2d6ec;background:#fff;border-radius:7px;font-family:inherit;font-size:9px;cursor:pointer}
 .wx-dl{color:#5d4a68;padding:0 9px}
 .wx-fs{color:#7b238c;padding:0 10px;margin-left:auto}
+.wx-srow .wx-dl,.wx-srow .wx-fs{height:23px;display:inline-flex;align-items:center;justify-content:center}
+.wx-srow .wx-fs{flex:0 0 52.8px;width:52.8px}
 .wx-dl:active,.wx-fs:active{background:#f6f0fa}
 /* 要素切换挪到图下方，沿用出清电价预测那排按钮的样子，四个等分 */
 #wxEl{margin:8px 0 0;gap:5px}
@@ -262,6 +269,8 @@ th{color:#806a8b;font-weight:600;background:#faf6fc;position:sticky;top:0}
 /* 气象全屏恒为横屏：真机物理竖放时舞台旋转 90° 铺满 */
 .wx-fs-mask.wx-fs-rot{inset:auto;left:50%;top:50%;width:100vh;height:100vw;width:100dvh;height:100dvw;transform:translate(-50%,-50%) rotate(90deg);transform-origin:center center;padding:0;background:#fff}
 .wx-fs-mask.wx-fs-rot .wx-fs-card{width:100%;height:100%;max-height:none;border-radius:0;box-shadow:none}body.embed .wx-fs-mask.wx-fs-rot .wx-fs-card{width:100%;height:100%}
+.wx-fs-mask.wx-fs-fit{inset:auto;left:50%;top:50%;padding:0;background:#fff;overflow:hidden;transform-origin:center center}
+.wx-fs-mask.wx-fs-fit .wx-fs-card{width:100%;height:100%;max-height:none;border-radius:0;box-shadow:none}
 .wx-fs-card{width:min(100%,760px);max-height:100%;background:#fff;border-radius:14px;box-shadow:0 20px 60px rgba(0,0,0,.45);display:flex;flex-direction:column;overflow:hidden}
 .wx-fs-hd{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;border-bottom:1px solid #f1e9f5;font-size:11px;font-weight:600;color:#7b238c}
 .wx-fs-hd button{border:1px solid #e2d6ec;background:#fff;color:#5d4a68;border-radius:6px;padding:5px 11px;font-size:10px;font-family:inherit;cursor:pointer}
@@ -270,7 +279,7 @@ th{color:#806a8b;font-weight:600;background:#faf6fc;position:sticky;top:0}
 /* 全屏：四个要素按钮移到右侧竖排一列（尺寸对齐电价全屏的竖排键：76×28、11px、圆角 5） */
 .wx-fs-body #wxEl{position:absolute;right:10px;top:8px;width:76px;margin:0;display:flex;flex-direction:column;flex-wrap:nowrap;gap:5px;z-index:6}
 .wx-fs-body #wxEl .pt-tab{flex:0 0 auto;width:76px;height:28px;box-sizing:border-box;padding:0;font-size:11px;line-height:26px;text-align:center;border-radius:5px}
-.wx-fs-body #wxRange,.wx-fs-body .wx-fs-list{margin-right:86px}
+.wx-fs-body .wx-fs-list{margin-right:86px}
 .wx-fs-list{display:flex;flex-direction:column;min-height:0;margin-top:2px}
 .wx-fl-h{display:flex;justify-content:space-between;align-items:baseline;font-size:10px;color:#7b6a88;padding:2px 3px 5px}
 .wx-fl-h b{font-size:11px;color:#6b4a7a}
@@ -280,36 +289,42 @@ th{color:#806a8b;font-weight:600;background:#faf6fc;position:sticky;top:0}
 .wx-fl-body td:nth-child(2){text-align:right;font-weight:600;color:#6b4a7a;white-space:nowrap}
 .wx-fl-body td:nth-child(3){text-align:right;color:#9a8aa4;font-size:10px;white-space:nowrap}
 body.embed .wx-fl-body{max-height:none;flex:1 1 auto}
-.wx-fs-body #wxRange{margin:0 86px 0 0}
 /* 横屏全屏：参考出清电价横屏分栏——左侧曲线、右侧「当前要素明细」数据栏，最右仍是竖排要素按钮 */
 .wx-fs-body.wx-fs-land{display:grid;grid-template-columns:minmax(0,1fr) minmax(190px,34%);grid-template-rows:auto minmax(0,1fr);column-gap:10px;row-gap:6px;align-content:start;overflow:hidden}
-body.embed .wx-fs-body.wx-fs-land{padding-right:calc(96px + env(safe-area-inset-right))}
+body.embed .wx-fs-body.wx-fs-land{padding-right:calc(20px + env(safe-area-inset-right))}
 .wx-fs-body.wx-fs-land #wxChart{grid-column:1;grid-row:1;min-width:0;margin-top:0}
-.wx-fs-body.wx-fs-land #wxRange{grid-column:1;grid-row:2;margin:0;align-self:start}
 .wx-fs-body.wx-fs-land .wx-fs-list{grid-column:2;grid-row:1 / span 2;margin:0;min-height:0;height:100%;overflow:hidden}
 .wx-fs-body.wx-fs-land .wx-fl-body{max-height:none;min-height:0;flex:1 1 auto}
 /* 全屏功能对齐出清电价/用户负荷：左曲线+区间，右「口径/叠加/下载 + 选择时间 + 详细数据表」，最右竖排要素键 */
-.wx-fs-body.wx-fs-land{display:grid;grid-template-columns:minmax(0,1fr) minmax(220px,38%);grid-template-rows:minmax(0,1fr);column-gap:10px;row-gap:0;align-content:stretch;overflow:hidden}
-.wx-fs-body.wx-fs-land .wx-fs-main{grid-column:1;grid-row:1;min-width:0;min-height:0;display:flex;flex-direction:column}
+.wx-fs-body.wx-fs-land{display:flex;flex-direction:row;align-items:stretch;gap:14px;overflow:hidden;padding:14px 20px 18px;box-sizing:border-box}
+.wx-fs-body.wx-fs-land .wx-fs-main{grid-column:1;grid-row:1;min-width:0;min-height:0;display:flex;flex-direction:column;flex:5.8 1 0;padding-right:4px}
 .wx-fs-body.wx-fs-land #wxChart,body.embed .wx-fs-body.wx-fs-land #wxChart{flex:0 0 auto;margin-top:0}
-.wx-fs-body.wx-fs-land #wxRange{margin:6px 0 0;align-self:auto}
-.wx-fs-body.wx-fs-land .wx-fs-side{grid-column:2;grid-row:1;min-width:0;min-height:0;display:flex;flex-direction:column;gap:6px;overflow:hidden}
+.wx-fs-body.wx-fs-land .wx-fs-side{grid-column:2;grid-row:1;min-width:0;min-height:0;display:flex;flex-direction:column;gap:8px;overflow:hidden;flex:4.2 1 0;border-left:1px solid #eee2f5;padding-left:18px}
 .wx-fs-body:not(.wx-fs-land){overflow:hidden}
 .wx-fs-body:not(.wx-fs-land) .wx-fs-main{flex:0 0 auto;display:flex;flex-direction:column;min-width:0}
 .wx-fs-body:not(.wx-fs-land) .wx-fs-side{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;gap:6px;overflow:hidden}
 .wx-fs-side #wxDateDD{margin:0;flex:none}
-.wx-fs-side .wx-fs-ctl{display:flex;flex-direction:column;gap:6px;flex:none}
-.wx-fs-side .wx-fs-ctlrow{display:flex;align-items:center;gap:5px}
-.wx-fs-side .wx-fs-ctlrow .sub-switch{flex:1 1 0;margin:0;max-width:none;min-width:0}
-.wx-fs-side .sub-switch{padding:2px 0;border-radius:7px;gap:5px}  /* 横竖切换条去掉左右内边距：按钮左右缘与日期框/要素键对齐，同行按钮间距统一 5px */
-.wx-fs-side .sub-switch button{padding:6px 2px;font-size:10px}
+.wx-fs-side #wxDateDD .dr-field{height:32px;font-size:11px}
+.wx-fs-side .wx-fs-ctl{display:flex;flex-direction:column;gap:0;flex:none;margin-top:2px}
+.wx-fs-side .wx-fs-ctlrow{display:flex;align-items:center;gap:4px;padding-top:2px}
+.wx-fs-side .wx-fs-ctlrow .sub-switch{flex:1 1 0;margin:0;max-width:none;min-width:0;height:28px;padding:0;box-sizing:border-box}
+.wx-fs-side .sub-switch{padding:0;border-radius:7px;gap:2px}
+.wx-fs-side .sub-switch button{padding:0 2px;font-size:11px;height:28px;line-height:26px;border-radius:7px}
 .wx-fs-side .wx-stack{margin:0;flex:0 0 auto;width:100%;max-width:none;box-sizing:border-box}
-.wx-fs-side .wx-dl{height:31px;padding:0 8px;flex:none}
+/* 气象全屏：多天显示/叠加显示条挪到左图下方（对齐出清全屏左下模式条） */
+.wx-fs-body .wx-fs-main .wx-stack{margin:4px 0 2px;flex:0 0 auto;width:100%;max-width:none;box-sizing:border-box;padding:2px 0;border:0;background:transparent;border-radius:0;gap:6px;align-items:center;height:31px}
+.wx-fs-body .wx-fs-main .wx-stack button{flex:1 1 0;min-width:0;height:27px;padding:0 12px;font-size:10.5px;font-weight:600;line-height:1.3;border:1px solid #e9e8ea;background:#fcfcfc;border-radius:7px;color:#7a5f8a;letter-spacing:.3px;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center}
+.wx-fs-body .wx-fs-main .wx-stack button.on[data-s="multi"]{border-color:#c2e7b0;background:#f0f9eb;color:#3f8f2c}
+.wx-fs-body .wx-fs-main .wx-stack button.on[data-s="overlay"]{border-color:#c5dcf5;background:#f0f6fc;color:#2f6fb5}
+.wx-fs-side .wx-dl{height:28px;line-height:26px;padding:0 6px;flex:none;font-size:11px;border-radius:5px;display:inline-flex;align-items:center;white-space:nowrap}
 /* 横屏全屏普通态：顶行五键同一行并占满整行——中长期/短期自动撑满余宽、下载居中偏右、清屏/退出靠右（DOM 由 fsPlaceActs 搬入本行） */
-.wx-fs-body.wx-fs-land .wx-fs-ctlrow .wx-fs-acts{position:static;top:auto;right:auto;margin-left:auto;flex:none;align-self:center}
+.wx-fs-body.wx-fs-land .wx-fs-ctlrow .wx-fs-acts{position:static;top:auto;right:auto;margin-left:auto;flex:none;align-self:center;gap:4px}
 .wx-fs-side #wxTableWrap{margin-top:0!important;flex:1 1 auto;min-height:0;flex-direction:column;overflow:hidden}
 .wx-fs-side #wxTable{display:flex;flex-direction:column;flex:1 1 auto;min-height:0}
 .wx-fs-side #wxTable>div{max-height:none!important;min-height:0;flex:1 1 auto;overflow:auto!important}
+.wx-fs-side #wxTable table{font-size:9px!important}
+.wx-fs-side #wxTable th,.wx-fs-side #wxTable td{padding:5px 6px!important}
+.wx-fs-side #wxTable>p{display:none}  /* 全屏隐藏表前单位小字，表框与出清全屏同高：右栏 127 起、撑到底 */
 /* 清屏看曲线：隐藏右侧功能栏，曲线整幅铺开 */
 .wx-fs-mask.wx-fs-curve .wx-fs-side{display:none}
 /* 清屏看数据：隐藏曲线与左侧，只留详细数据整屏铺开（最右仍是竖排键列） */
@@ -321,14 +336,19 @@ body.embed .wx-fs-body.wx-fs-land{padding-right:calc(96px + env(safe-area-inset-
 .wx-fs-mask.wx-fs-data .wx-fs-side #wxTable th,.wx-fs-mask.wx-fs-data .wx-fs-side #wxTable td{padding:8px 10px!important}
 /* 全屏普通态（横屏双栏）：要素按钮像出清电价全屏的视图按钮那样放回右栏内，横排在「选择时间」与「详细数据表」之间；清屏看曲线/看数据才用最右竖列键（76×28，清屏+退出+四要素竖排） */
 .wx-fs-mask:not(.wx-fs-curve):not(.wx-fs-data) .wx-fs-body.wx-fs-land #wxEl{position:static;right:auto;top:auto;width:auto;margin:0;display:flex;flex-direction:row;flex-wrap:wrap;gap:4px;z-index:auto;background:#fff}
-.wx-fs-mask:not(.wx-fs-curve):not(.wx-fs-data) .wx-fs-body.wx-fs-land #wxEl .pt-tab{flex:1 1 0;min-width:0;width:auto;height:26px;line-height:24px;font-size:11px;padding:0 2px;border-radius:5px;margin:0;box-sizing:border-box}
-body.embed .wx-fs-mask:not(.wx-fs-curve):not(.wx-fs-data) .wx-fs-body.wx-fs-land{padding-right:calc(10px + env(safe-area-inset-right))}
+.wx-fs-mask:not(.wx-fs-curve):not(.wx-fs-data) .wx-fs-body.wx-fs-land #wxEl .pt-tab{flex:1 1 0;min-width:0;width:auto;height:28px;line-height:26px;font-size:11px;padding:0 2px;border-radius:5px;margin:0;box-sizing:border-box}
+body.embed .wx-fs-mask:not(.wx-fs-curve):not(.wx-fs-data) .wx-fs-body.wx-fs-land{padding-right:calc(20px + env(safe-area-inset-right))}
+.wx-fs-mask:not(.wx-fs-curve):not(.wx-fs-data) .wx-fs-body.wx-fs-land{gap:10px}
+.wx-fs-mask:not(.wx-fs-curve):not(.wx-fs-data) .wx-fs-body.wx-fs-land .wx-fs-main{flex:5.6 1 0;padding-right:2px}
+.wx-fs-mask:not(.wx-fs-curve):not(.wx-fs-data) .wx-fs-body.wx-fs-land .wx-fs-side{flex:4.4 1 0;padding-left:10px}
 /* 全屏工具条：清屏▾ / 退出（按钮样式与出清电价全屏一致） */
 .wx-fs-card{position:relative}
 .wx-fs-hd{padding-right:128px}
+/* 气象全屏对齐出清全屏：去掉顶部标题条（原「省级气象 · 省 · 短期逐时」整行），主体直接从顶部开始 */
+.wx-fs-hd{display:none}
 .wx-fs-acts{position:absolute;top:10px;right:10px;z-index:14;display:flex;flex-direction:row;gap:5px}
 .wx-fs-clear{position:relative}
-.wx-fs-act{border:1px solid #b98fd0;background:#f3e8fa;color:#7b238c;border-radius:7px;width:52px;height:25px;box-sizing:border-box;padding:0 4px;font-size:11px;line-height:23px;text-align:center;font-family:inherit;cursor:pointer;white-space:nowrap;font-weight:600}
+.wx-fs-act{border:1px solid #b98fd0;background:#f3e8fa;color:#7b238c;border-radius:7px;width:76px;height:28px;box-sizing:border-box;padding:0;font-size:11px;line-height:26px;text-align:center;font-family:inherit;cursor:pointer;white-space:nowrap;font-weight:600}
 .wx-fs-act.on{background:#7b238c;border-color:#7b238c;color:#fff}
 .wx-fs-menu{display:none;position:absolute;right:0;top:100%;margin-top:4px;min-width:110px;background:#fff;border:1px solid #d9c8e4;border-radius:8px;box-shadow:0 6px 18px rgba(80,50,100,.18);padding:4px;z-index:15}
 .wx-fs-menu.open{display:block}
@@ -337,21 +357,26 @@ body.embed .wx-fs-mask:not(.wx-fs-curve):not(.wx-fs-data) .wx-fs-body.wx-fs-land
 /* 清屏态（看曲线 / 看数据）：与电价全屏一致——顶栏隐藏，清屏+退出并入最右竖排键列（76×28），要素按钮下移让位 */
 .wx-fs-mask.wx-fs-curve .wx-fs-hd,.wx-fs-mask.wx-fs-data .wx-fs-hd{display:none}
 .wx-fs-mask.wx-fs-curve .wx-fs-body,.wx-fs-mask.wx-fs-data .wx-fs-body{flex:1 1 auto}
-.wx-fs-mask.wx-fs-curve .wx-fs-acts,.wx-fs-mask.wx-fs-data .wx-fs-acts{top:8px;right:10px;flex-direction:column;gap:5px}
+.wx-fs-mask.wx-fs-curve .wx-fs-acts,.wx-fs-mask.wx-fs-data .wx-fs-acts{top:18px;right:20px;flex-direction:column;gap:5px}
 .wx-fs-mask.wx-fs-curve .wx-fs-act,.wx-fs-mask.wx-fs-data .wx-fs-act{width:76px;height:28px;line-height:26px;padding:0;font-size:11px;border-radius:5px}
-.wx-fs-mask.wx-fs-curve .wx-fs-body #wxEl,.wx-fs-mask.wx-fs-data .wx-fs-body #wxEl{top:74px}
+.wx-fs-mask.wx-fs-curve .wx-fs-body #wxEl,.wx-fs-mask.wx-fs-data .wx-fs-body #wxEl{top:84px;right:20px}
 /* 清屏看曲线：隐藏右栏明细，曲线整幅铺开（最右仍留竖排键位） */
 .wx-fs-mask.wx-fs-curve .wx-fs-body.wx-fs-land{grid-template-columns:minmax(0,1fr)}
+.wx-fs-mask.wx-fs-curve .wx-fs-body.wx-fs-land .wx-fs-main{flex:1 1 auto;margin-right:178px;padding-right:4px}
 .wx-fs-mask.wx-fs-curve .wx-fs-body.wx-fs-land .wx-fs-list{display:none}
 /* 清屏看数据：隐藏曲线与区间提示，明细表整屏铺开可滚动 */
-.wx-fs-mask.wx-fs-data #wxChart,.wx-fs-mask.wx-fs-data #wxRange{display:none}
+.wx-fs-mask.wx-fs-data #wxChart{display:none}
 .wx-fs-mask.wx-fs-data .wx-fs-body.wx-fs-land{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+.wx-fs-mask.wx-fs-data .wx-fs-body.wx-fs-land .wx-fs-side{flex:1 1 100%;border-left:none;padding-left:0}
+.wx-fs-mask.wx-fs-data .wx-fs-side #wxTableWrap{margin-right:88px}
 .wx-fs-mask.wx-fs-data .wx-fs-body.wx-fs-land .wx-fs-list{grid-column:1;grid-row:1;height:100%}
 .wx-fs-mask.wx-fs-data .wx-fs-list .wx-fl-h{padding:4px 6px 8px}
 .wx-fs-mask.wx-fs-data .wx-fs-list .wx-fl-h b{font-size:12px}
 .wx-fs-mask.wx-fs-data .wx-fs-list .wx-fl-body table{font-size:12px}
 .wx-fs-mask.wx-fs-data .wx-fs-list .wx-fl-body td{padding:8px 12px}
 .wx-fs-mask.wx-fs-curve .wx-fs-list{display:none}
+/* 清屏看曲线：曲线无边框，对齐出清电价预测清屏曲线 */
+.wx-fs-mask.wx-fs-curve #wxChart .wx-svg{border:0!important;border-radius:0!important}
 .wx-fs-mask.wx-fs-data .wx-fs-list{display:flex;min-height:0;flex:1 1 auto}
 .wx-chart-wrap{position:relative}
 .wx-chart-wrap .wx-overlay{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;overflow:visible}
@@ -376,14 +401,23 @@ body.embed .wx-fs-mask:not(.wx-fs-curve):not(.wx-fs-data) .wx-fs-body.wx-fs-land
 .pt-fullscreen .pt-ls-main{flex:5.8 1 0;min-width:0;display:flex;flex-direction:column;overflow-y:auto;scrollbar-width:none;padding-right:4px}
 .pt-fullscreen .pt-ls-main::-webkit-scrollbar{display:none;width:0}
 .pt-fullscreen .pt-ls-side{flex:4.2 1 0;min-width:0;border-left:1px solid #eee2f5;padding-left:18px;display:flex;flex-direction:column;gap:8px;overflow-y:auto;scrollbar-width:thin}
+.pt-fullscreen:not(.pt-curve):not(.pt-data) .pt-ls-grid{gap:10px}
+.pt-fullscreen:not(.pt-curve):not(.pt-data) .pt-ls-main{flex:5.6 1 0;padding-right:2px}
+.pt-fullscreen:not(.pt-curve):not(.pt-data) .pt-ls-side{flex:4.4 1 0;padding-left:10px}
+/* 全屏普通态：四个键等宽 76 占满右栏顶行，单位标注（价格 ¥/MWh 等）移到左栏图例行右端，不再挤压裁切 */
+.pt-fullscreen:not(.pt-curve):not(.pt-data) .pt-ls-grid{position:relative}
+.pt-fullscreen:not(.pt-curve):not(.pt-data) .pt-ls-side>.pt-chart-hd .pt-hd-l>.pt-ylab{position:absolute;right:calc(44% + 11px);top:4px;height:28px;max-width:none;overflow:visible;z-index:3}
+.pt-fullscreen.pt-fs-narrow:not(.pt-curve):not(.pt-data) .pt-ls-legend-title{padding-right:64px}
 .pt-fullscreen .pt-ls-legend-title{font-size:12px;color:#7b238c;font-weight:600;margin:2px 0 5px}
 .pt-fullscreen .pt-chart-hd{padding-right:0;flex-wrap:wrap;gap:8px}
 .pt-fullscreen .pt-ls-side .pt-chart-hd{padding-top:2px}
 .pt-fullscreen .pt-hd-l,.pt-fullscreen .pt-hd-r{flex-wrap:wrap}
 .pt-fullscreen .pt-fs-ctrl-slot{display:inline-block;width:112px;height:22px;flex:none}
-.pt-fullscreen .pt-ylab{font-size:11px;color:#9a89a4}  /* 顶行整体略放大 */
+.pt-fullscreen .pt-ylab{font-size:10px;color:#9a89a4;text-overflow:ellipsis}  /* 顶行整体略放大 */
+.pt-fullscreen:not(.pt-curve):not(.pt-data) .pt-chart-hd .pt-hd-l{flex-wrap:nowrap}
+.pt-fullscreen .pt-win{flex:none}
 .pt-fullscreen .pt-hd-l{gap:2px}
-.pt-fullscreen .pt-win-btn{font-size:11px;padding:3px 6px;height:25px;box-sizing:border-box}
+.pt-fullscreen .pt-win-btn{font-size:10px;padding:0 4px;height:28px;line-height:26px;width:76px;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:2px;white-space:nowrap}
 .pt-fullscreen .pt-win-menu button{font-size:11px;padding:6px 8px}
 .pt-fullscreen .pt-toggle{font-size:11px;padding:6px 8px;border-color:#b98fd0;color:#7b238c}
 .pt-fullscreen .pt-toggle.on{background:#f3e8fa;border-color:#b98fd0;color:#7b238c;font-weight:600}
@@ -398,13 +432,13 @@ body.embed .wx-fs-mask:not(.wx-fs-curve):not(.wx-fs-data) .wx-fs-body.wx-fs-land
 .pt-fullscreen .pt-clip{font-size:10px;text-align:left}
 .pt-fullscreen .pt-tabs{margin:0;gap:4px;flex-wrap:wrap}
 .pt-fullscreen .pt-tab{font-size:11px;padding:6px 6px;border-radius:5px;white-space:nowrap}
-.pt-fullscreen .pt-dl{font-size:11px;padding:5px 3px;white-space:nowrap;height:25px;box-sizing:border-box;flex:none}
+.pt-fullscreen .pt-dl{font-size:10px;padding:0 4px;white-space:nowrap;height:28px;line-height:26px;width:76px;box-sizing:border-box;flex:none;display:inline-flex;align-items:center;justify-content:center}
 /* 全屏：清屏(下拉) / 退出 两个按钮悬浮在头栏右侧，两种清屏态下仍可点 */
 .pt-fullscreen .pt-fs-acts{position:absolute;top:32px;left:22px;z-index:9;display:flex;flex-direction:row;gap:6px}
 .pt-fullscreen.pt-curve .pt-fs-acts,.pt-fullscreen.pt-data .pt-fs-acts{flex-direction:column;gap:5px}
 .pt-fullscreen .pt-fs-clear{position:relative}  /* 菜单以「清屏」按钮自身为定位基准，右缘与清屏按钮右缘齐平 */
-.pt-fullscreen .pt-fs-act{position:relative;border:1px solid #b98fd0;background:#f3e8fa;color:#7b238c;border-radius:7px;width:52px;min-width:0;height:25px;box-sizing:border-box;padding:0 4px;font-size:11px;line-height:23px;text-align:center;font-family:inherit;cursor:pointer;white-space:nowrap;font-weight:600}
-.pt-fullscreen .pt-fs-act#ptFsExit{width:52px;min-width:0}
+.pt-fullscreen .pt-fs-act{position:relative;border:1px solid #b98fd0;background:#f3e8fa;color:#7b238c;border-radius:7px;width:76px;min-width:0;height:28px;box-sizing:border-box;padding:0;font-size:11px;line-height:26px;text-align:center;font-family:inherit;cursor:pointer;white-space:nowrap;font-weight:600}
+.pt-fullscreen .pt-fs-act#ptFsExit{width:76px;min-width:0}
 .pt-fullscreen .pt-fs-act.on{background:#7b238c;border-color:#7b238c;color:#fff}
 /* 清屏态：两个按钮等宽，与竖排键栏同宽（76×28、11px、圆角5） */
 .pt-fullscreen.pt-curve .pt-fs-act,.pt-fullscreen.pt-data .pt-fs-act{width:76px;min-width:0;height:28px;font-size:11px;text-align:center;padding:6px 3px;border-radius:5px;line-height:14px}
@@ -464,9 +498,9 @@ body.embed{display:block;padding:0;height:100dvh;max-height:100dvh;overflow:hidd
 body.embed .phone{width:100%;max-width:none;height:100%;max-height:100dvh;border:0;border-radius:0;box-shadow:none;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top);overflow:hidden}
 body.embed .statusbar{display:none}
 body.embed .app-head{flex:0 0 auto;padding-top:10px}
-body.embed .scroll{height:auto;flex:1 1 auto;min-height:0;padding-bottom:calc(26px + env(safe-area-inset-bottom))}
+body.embed .scroll{height:auto;flex:1 1 0;min-height:0;padding-bottom:calc(26px + env(safe-area-inset-bottom))}
 body.embed .wb-back{font-size:12px}
-body.embed .tabs{padding-bottom:env(safe-area-inset-bottom)}
+body.embed .tabs{flex:0 0 auto;padding-bottom:env(safe-area-inset-bottom)}
 /* 全屏（横屏看）在手机上也保留：直接铺满整个视口，不套假卡片 */
 body.embed .pt-fullscreen:not(.pt-fs-real){background:#fff;padding:0}
 body.embed .pt-fullscreen:not(.pt-fs-real) .pt-fs-card{border:0;border-radius:0;box-shadow:none;width:100vw;height:100dvh;max-height:none;aspect-ratio:auto}
@@ -475,13 +509,17 @@ body.embed .pt-fullscreen:not(.pt-fs-real) .pt-fs-status{display:none}
 body.embed .wx-fs-mask{padding:0}
 body.embed .wx-fs-card{width:100%;height:100%;max-height:none;border-radius:0;box-shadow:none}
 body.embed .wx-fs-hd{padding-top:calc(10px + env(safe-area-inset-top));padding-left:calc(14px + env(safe-area-inset-left));padding-right:calc(14px + env(safe-area-inset-right))}
-body.embed .wx-fs-body{flex:1 1 auto;padding-bottom:calc(14px + env(safe-area-inset-bottom));padding-left:calc(10px + env(safe-area-inset-left));padding-right:calc(10px + env(safe-area-inset-right))}
-body.embed .wx-fs-body #wxChart{flex:0 0 auto;margin-top:8px}
+body.embed .wx-fs-body{flex:1 1 auto;padding-top:calc(14px + env(safe-area-inset-top));padding-bottom:calc(18px + env(safe-area-inset-bottom));padding-left:calc(20px + env(safe-area-inset-left));padding-right:calc(20px + env(safe-area-inset-right))}
+body.embed .wx-fs-body #wxChart{flex:0 0 auto;margin-top:0}
 /* 全屏恒为横屏：真机物理竖放时把全屏舞台旋转 90° 铺满（安卓锁横屏成功则由视口自然变横；iOS/微信等无法锁定走此兜底） */
 .pt-fullscreen.pt-fs-rot{inset:auto;left:50%;top:50%;width:100vh;height:100vw;width:100dvh;height:100dvw;transform:translate(-50%,-50%) rotate(90deg);transform-origin:center center;padding:0;background:#fff;border-radius:0}
 .pt-fullscreen.pt-fs-rot .pt-fs-card{width:100%;height:100%;max-height:none;aspect-ratio:auto;border:0;border-radius:0;box-shadow:none}body.embed .pt-fullscreen.pt-fs-rot .pt-fs-card{width:100%;height:100%}
 .pt-fullscreen.pt-fs-rot .pt-fs-status{display:none}
 .pt-fullscreen.pt-fs-rot .pt-fs-host{padding:14px 20px 18px}
+.pt-fullscreen.pt-fs-fit{inset:auto;left:50%;top:50%;padding:0;background:#fff;border-radius:0;overflow:hidden;transform-origin:center center}
+.pt-fullscreen.pt-fs-fit .pt-fs-card{width:100%;height:100%;max-height:none;aspect-ratio:auto;border:0;border-radius:0;box-shadow:none}
+.pt-fullscreen.pt-fs-fit .pt-fs-status{display:none}
+.pt-fullscreen.pt-fs-fit .pt-fs-host{padding:14px 20px 18px}
 .pt-fullscreen .pt-fs-tip{display:none!important}
 /* 默认竖屏：真机横放但未点全屏时，整页保持竖屏（模拟原生竖屏锁定）；桌面手机框内由外壳控制方向，不受影响 */
 html.force-port body.embed .phone{position:fixed;left:50%;top:50%;width:100dvh;height:100dvw;max-width:none;max-height:none;transform:translate(-50%,-50%) rotate(90deg);transform-origin:center center;border-radius:0;box-shadow:none}
@@ -497,51 +535,90 @@ html.force-port body.embed .phone{position:fixed;left:50%;top:50%;width:100dvh;h
 .pt-fullscreen.pt-fs-narrow .pt-ylab{font-size:8px;min-width:0;flex:0 1 auto}
 .pt-fullscreen.pt-fs-narrow:not(.pt-curve):not(.pt-data) .pt-chart-hd .pt-hd-l{gap:2px;flex-wrap:nowrap}
 .pt-fullscreen.pt-fs-narrow .pt-chart-hd .pt-hd-l .pt-win,.pt-fullscreen.pt-fs-narrow .pt-chart-hd .pt-hd-l .pt-dl{flex:none}
-.pt-fullscreen.pt-fs-narrow .pt-win-btn{font-size:10px;padding:2px 3px;height:25px}
-.pt-fullscreen.pt-fs-narrow .pt-dl{font-size:10px;padding:5px 3px}
+.pt-fullscreen.pt-fs-narrow .pt-win-btn{font-size:8px;padding:0 1px;height:27px;line-height:25px;width:56px;justify-content:center;gap:1px;white-space:nowrap}
+.pt-fullscreen.pt-fs-narrow .pt-dl{font-size:10px;padding:0 4px;height:27px;line-height:25px;width:56px}
 .pt-fullscreen.pt-fs-narrow:not(.pt-curve):not(.pt-data) .pt-fs-acts .pt-fs-act,
 .pt-fullscreen.pt-fs-narrow:not(.pt-curve):not(.pt-data) .pt-fs-acts #ptFsClear,
-.pt-fullscreen.pt-fs-narrow:not(.pt-curve):not(.pt-data) .pt-fs-acts #ptFsExit{width:auto;min-width:0;padding:0 5px;font-size:10px}
+.pt-fullscreen.pt-fs-narrow:not(.pt-curve):not(.pt-data) .pt-fs-acts #ptFsExit{width:56px;min-width:0;height:27px;line-height:25px;padding:0;font-size:10px}
 .pt-fullscreen.pt-fs-narrow .pt-tabs.pt-tabs-v{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;overflow:visible}
 .pt-fullscreen.pt-fs-narrow .pt-tabs.pt-tabs-v .pt-tab,.pt-fullscreen.pt-fs-narrow .pt-tabs.pt-tabs-v .pt-toggle{width:auto;min-width:0;padding:6px 2px;text-align:center}
 /* ===== 披露数据（雏形）：仅作用于 #sub-disclosure，不影响前三个板块 ===== */
 #sub-disclosure .card em{display:none}
 #sub-disclosure .card p{margin:6px 0 0}
 #sub-disclosure>.panel:first-of-type{margin-bottom:12px}
-#sub-disclosure .dc-demo{margin:10px 0 0;padding:7px 9px;border:1px solid #f0e3c4;background:#fcf5e6;color:#927346;border-radius:8px;font-size:9px;line-height:1.55}
 #sub-disclosure .pt-legend{gap:4px 6px}
-#sub-disclosure .pt-legend .pt-lg-group[data-date]{border:1px solid #e9e8ea;background:#fcfcfc;border-radius:7px;padding:3px 6px;margin:0;gap:2px;transition:border-color .15s,background .15s;-webkit-tap-highlight-color:transparent}
-#sub-disclosure .pt-legend .pt-lg-group[data-date]:hover{border-color:#d7d5d9;background:#f7f6f8}
-#sub-disclosure .pt-legend .pt-lg-group[data-date]:active{background:#f0eff2}
-#sub-disclosure .pt-legend .pt-lg-group[data-date].off{border-style:dashed;border-color:#e6e4e7;background:transparent}
+#sub-disclosure .pt-legend .pt-lg-group[data-date]{border:0;background:transparent;border-radius:6px;padding:2px 4px;margin:0;gap:1px;align-items:center;-webkit-tap-highlight-color:transparent}
+#sub-disclosure .pt-legend .pt-lg-date{font-size:7px;padding-left:0;text-align:center;align-self:center}
+#sub-disclosure .pt-legend .pt-lg{font-size:7px;gap:2px}
+#sub-disclosure .pt-legend .pt-lg i{width:11px}
+#sub-disclosure .pt-legend .pt-lg i::after{left:4px;top:-2.5px;width:4px;height:4px}
 #sub-disclosure .pt-chart-hd{margin-top:9px}
-#sub-disclosure .pt-tabs.pt-tabs-v{gap:4px;margin:8px 0 4px}
-#sub-disclosure .pt-tabs.pt-tabs-v .pt-tab{flex:1 1 0;min-width:0;text-align:center;padding:8px 2px;font-size:9px;line-height:1.25;border-radius:6px;box-sizing:border-box}
+#sub-disclosure .pt-tabs.pt-tabs-v{gap:5px;margin:8px 0 4px}
+#sub-disclosure .pt-tabs.pt-tabs-v .pt-tab{flex:1 1 0;min-width:0;text-align:center;padding:8px 4px;font-size:10px;line-height:1.25;border-radius:6px;box-sizing:border-box}
 #sub-disclosure .pt-table-toggle{margin-top:4px;padding:7px;font-size:10px;border-radius:7px}
-/* 披露表只有「时间」一列行表头：取消公共规则里第二列表头在横向滚动时的吸顶，避免压住其它列表头 */
-#sub-disclosure .pt-table-wrap thead th:nth-child(2){left:auto}
-#sub-disclosure .pt-table-wrap tbody th:first-child{z-index:1}
-/* 披露数据全屏：复用 .pt-fullscreen 公共样式，仅补充披露表与披露专用细节（.dc-fs 限定，不影响前三块） */
-.pt-fullscreen.dc-fs .pt-table-wrap thead th:nth-child(2){left:auto}
-.pt-fullscreen.dc-fs .pt-table-wrap tbody th:first-child{z-index:1}
-.pt-fullscreen.dc-fs .pt-tabs.pt-tabs-v{gap:4px;flex-wrap:wrap}
-.pt-fullscreen.dc-fs .pt-tabs.pt-tabs-v .pt-tab{flex:1 1 22%;min-width:0;text-align:center;padding:6px 2px;font-size:11px;line-height:1.2}
-.pt-fullscreen.dc-fs.pt-fs-narrow .pt-tabs.pt-tabs-v{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+/* 披露数据全屏：复用 .pt-fullscreen 公共样式（与出清全屏同一套分栏/表格/工具条），仅补充披露专用细节（.dc-fs 限定） */
+/* 披露全屏六键（负荷/总出力/风电/光伏/水电/电价）：与出清全屏同款——宽屏一行六键均分，窄屏 .pt-fs-narrow 三个一排 3×2 网格 */
+.pt-fullscreen.dc-fs .pt-tabs.pt-tabs-v{display:flex;flex-wrap:wrap;gap:4px;overflow:visible}
+.pt-fullscreen.dc-fs .pt-tabs.pt-tabs-v .pt-tab{flex:1 1 auto;width:auto;min-width:0;text-align:center;padding:6px 6px;font-size:11px;line-height:1.2}
+.pt-fullscreen.pt-fs-narrow.dc-fs .pt-tabs.pt-tabs-v{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;flex-wrap:nowrap}
+.pt-fullscreen.pt-fs-narrow.dc-fs .pt-tabs.pt-tabs-v .pt-tab{flex:none;width:auto;padding:6px 2px}
 .pt-fullscreen.dc-fs .pt-ls-legend-title{font-size:12px;color:#7b238c;font-weight:600;margin:2px 0 5px}
 .pt-fullscreen.dc-fs .pt-legend{gap:8px 10px}
 .pt-fullscreen.dc-fs .pt-legend .pt-lg-group[data-date]{border:1px solid #e9e8ea;background:#fcfcfc;border-radius:8px;padding:4px 8px;margin:0;gap:2px;transition:border-color .15s,background .15s;-webkit-tap-highlight-color:transparent}
 .pt-fullscreen.dc-fs .pt-legend .pt-lg-group[data-date]:hover{border-color:#d7d5d9;background:#f7f6f8}
 .pt-fullscreen.dc-fs .pt-legend .pt-lg-group[data-date].off{border-style:dashed;border-color:#e6e4e7;background:transparent}
-/* 出清电价预测 / 用户负荷预测：日期图例改成淡边框按钮（普通页 + 全屏，仅这两块） */
+/* 出清电价预测 / 用户负荷预测：日期图例去除边框与底色，恢复纯日期+曲线指示样式（普通页 + 全屏，仅这两块） */
 #sub-price .pt-legend,#sub-userload .pt-legend{gap:4px 6px}
-#sub-price .pt-legend .pt-lg-group[data-date],#sub-userload .pt-legend .pt-lg-group[data-date]{border:1px solid #e9e8ea;background:#fcfcfc;border-radius:7px;padding:3px 6px;margin:0;gap:2px;transition:border-color .15s,background .15s;-webkit-tap-highlight-color:transparent}
-#sub-price .pt-legend .pt-lg-group[data-date]:hover,#sub-userload .pt-legend .pt-lg-group[data-date]:hover{border-color:#d7d5d9;background:#f7f6f8}
-#sub-price .pt-legend .pt-lg-group[data-date]:active,#sub-userload .pt-legend .pt-lg-group[data-date]:active{background:#f0eff2}
-#sub-price .pt-legend .pt-lg-group[data-date].off,#sub-userload .pt-legend .pt-lg-group[data-date].off{border-style:dashed;border-color:#e6e4e7;background:transparent}
+#sub-price .pt-legend .pt-lg-group[data-date],#sub-userload .pt-legend .pt-lg-group[data-date]{border:0;background:transparent;border-radius:6px;padding:2px 4px;margin:0;gap:1px;align-items:center;-webkit-tap-highlight-color:transparent}
+
+/* 出清电价预测 / 用户负荷预测：叠加显示下的日期图例芯片整体缩小一点（字号 8→7、内边距 3/6→2/4、行距与图标同步收窄） */
+#sub-price .pt-legend .pt-lg-group[data-date],#sub-userload .pt-legend .pt-lg-group[data-date]{padding:2px 4px;border-radius:6px;gap:1px;align-items:center}
+#sub-price .pt-legend .pt-lg-date,#sub-userload .pt-legend .pt-lg-date{font-size:7px;padding-left:0;text-align:center;align-self:center}
+#sub-price .pt-legend .pt-lg,#sub-userload .pt-legend .pt-lg{font-size:7px;gap:2px}
+#sub-price .pt-legend .pt-lg i,#sub-userload .pt-legend .pt-lg i{width:11px}
+#sub-price .pt-legend .pt-lg i::after,#sub-userload .pt-legend .pt-lg i::after{left:4px;top:-2.5px;width:4px;height:4px}
 .pt-fullscreen:not(.dc-fs) .pt-legend{gap:8px 10px}
 .pt-fullscreen:not(.dc-fs) .pt-legend .pt-lg-group[data-date]{border:1px solid #e9e8ea;background:#fcfcfc;border-radius:8px;padding:4px 8px;margin:0;gap:2px;transition:border-color .15s,background .15s;-webkit-tap-highlight-color:transparent}
 .pt-fullscreen:not(.dc-fs) .pt-legend .pt-lg-group[data-date]:hover{border-color:#d7d5d9;background:#f7f6f8}
 .pt-fullscreen:not(.dc-fs) .pt-legend .pt-lg-group[data-date].off{border-style:dashed;border-color:#e6e4e7;background:transparent}
+/* 出清电价预测 / 用户负荷预测：选多少天都按天分色叠加；时间轴可放大（1x~4x）并横向滚动看时段（pt-zd） */
+.pt-clip .pt-zctl{display:inline-flex;align-items:center;gap:3px;vertical-align:middle;margin-left:8px}
+.pt-zb{width:19px;height:19px;border:1px solid #e9e8ea;background:#fcfcfc;border-radius:5px;color:#7a5f8a;font-size:13px;line-height:1;font-family:inherit;cursor:pointer;padding:0;display:inline-flex;align-items:center;justify-content:center;-webkit-tap-highlight-color:transparent}
+.pt-zb:hover{border-color:#d7d5d9;background:#f7f6f8}
+.pt-zb:active{background:#f0eff2}
+.pt-zb:disabled{opacity:.35;cursor:default}
+.pt-zlv{min-width:22px;text-align:center;font-size:9px;color:#7a5f8a;font-variant-numeric:tabular-nums}
+.pt-zd .pt-zscroll{width:100%;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;scrollbar-width:thin;scrollbar-color:rgba(160,130,180,.22) transparent}
+.pt-zd .pt-zscroll::-webkit-scrollbar{height:3px}
+.pt-zd .pt-zscroll::-webkit-scrollbar-track{background:transparent}
+.pt-zd .pt-zscroll::-webkit-scrollbar-thumb{background:rgba(160,130,180,.28);border-radius:2px}
+.pt-zd .pt-zinner{position:relative;width:100%;height:130px}
+.pt-zd .qoverlay{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+.pt-zd .qtip{max-height:132px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.pt-zd .qtip.scroll{pointer-events:auto}
+.pt-zd .qtip::-webkit-scrollbar{width:3px}
+.pt-zd .qtip::-webkit-scrollbar-thumb{background:rgba(160,130,180,.3);border-radius:2px}
+.pt-fullscreen .pt-zd{display:flex;flex-direction:column}
+.pt-fullscreen .pt-zd .pt-zscroll{flex:1 1 auto;min-height:0}
+.pt-fullscreen .pt-zd .pt-zinner{height:100%}
+.pt-fullscreen .pt-zd .qtip{max-height:70%}
+.pt-zd .pt-yfix{display:none;position:absolute;left:0;top:0;z-index:2;pointer-events:none}
+/* 多天显示：图例按数据类型（可点击显隐）与模式切换按钮（对齐平台 多天显示 / 叠加显示） */
+.pt-legend .pt-mlg{cursor:pointer;border:0;background:transparent;border-radius:6px;padding:2px 2px;gap:3px;-webkit-tap-highlight-color:transparent}
+.pt-fullscreen:not(.dc-fs) .pt-legend .pt-mlg{padding:4px 8px;border-radius:8px}
+.pt-xmode{margin-left:6px;height:19px;padding:0 7px;border:1px solid #e9e8ea;background:#fcfcfc;border-radius:5px;font-size:9px;line-height:1;font-family:inherit;color:#7a5f8a;cursor:pointer;vertical-align:middle;-webkit-tap-highlight-color:transparent;white-space:nowrap}
+.pt-xmode:hover{border-color:#d7d5d9;background:#f7f6f8}
+.pt-xmode:active{background:#f0eff2}
+.pt-xmode.multi{border-color:#c2e7b0;background:#f0f9eb;color:#3f8f2c}
+.pt-xmode.overlay{border-color:#c5dcf5;background:#f0f6fc;color:#2f6fb5}
+/* 底部模式切换条：左侧缩放区与下方首个视图按钮（日前电价）等宽=行宽 1/4，右侧「多天显示 / 叠加显示」切换键占其余三个按钮宽（与下方后三个按钮左右对齐） */
+.pt-clip.pt-modebar{display:flex;align-items:center;justify-content:flex-start;gap:5px;padding:2px 0;margin:4px 0 2px;background:transparent;border-radius:0}
+.pt-modebar .pt-zctl{margin-left:0;flex:0 0 calc((100% - 15px)/4);justify-content:space-between;min-width:0;box-sizing:border-box}
+.pt-clip.pt-modebar .pt-xmode{flex:1 1 auto;min-width:0;margin-left:0;height:25px;padding:0 12px;border-radius:7px;font-size:10.5px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:5px;letter-spacing:.3px}
+.pt-xm-ic{font-size:12px;line-height:1;font-weight:400}
+.pt-clip.pt-modebar .pt-xmode.multi{box-shadow:inset 0 0 0 1px #c2e7b0}
+.pt-clip.pt-modebar .pt-xmode.overlay{box-shadow:inset 0 0 0 1px #c5dcf5}
+.pt-fullscreen .pt-clip.pt-modebar .pt-xmode{height:27px;font-size:11px;border-radius:8px}
 </style>
 </head>
 <body>
@@ -600,7 +677,7 @@ html.force-port body.embed .phone{position:fixed;left:50%;top:50%;width:100dvh;h
 
       <!-- 版面一：出清电价预测（原有能力和交互不变） -->
       <div id="sub-price">
-        <div class="panel" style="padding:12px 13px">
+        <div class="panel" style="padding:12px 10px">
           <h3>电价曲线</h3>
           <div class="qform">
             <div class="wide"><label>省份</label><select id="qProv"></select></div>
@@ -618,7 +695,7 @@ html.force-port body.embed .phone{position:fixed;left:50%;top:50%;width:100dvh;h
 
       <!-- 版面二：用户负荷预测（独立版面，不与出清电价混合） -->
       <div id="sub-userload" style="display:none">
-        <div class="panel" style="padding:12px 13px">
+        <div class="panel" style="padding:12px 10px">
           <h3>负荷曲线</h3>
           <div class="qform">
             <div class="wide"><label>省份</label><select id="ulProv"></select></div>
@@ -637,7 +714,7 @@ html.force-port body.embed .phone{position:fixed;left:50%;top:50%;width:100dvh;h
 
       <!-- 版面三：省级气象预测（与出清电价、用户负荷同页；功能对齐平台：中长期逐日 + 短期逐时） -->
       <div id="sub-weather" style="display:none">
-        <div class="panel" style="padding:12px 13px">
+        <div class="panel" style="padding:12px 10px">
           <h3>省级气象数据</h3>
           <div class="qform">
             <div class="wide"><label>省份</label><select id="wxProv"></select></div>
@@ -665,7 +742,6 @@ html.force-port body.embed .phone{position:fixed;left:50%;top:50%;width:100dvh;h
             <button class="pt-tab" data-e="wind">风速</button>
             <button class="pt-tab" data-e="rain">降水</button>
           </div>
-          <div class="pt-clip" id="wxRange">—</div>
           <button class="pt-table-toggle" id="wxTableToggle">详细数据 ▾</button>
           <div id="wxTableWrap" style="display:none;margin-top:6px"><div id="wxTable"></div></div>
         </div>
@@ -688,7 +764,7 @@ html.force-port body.embed .phone{position:fixed;left:50%;top:50%;width:100dvh;h
 
       <!-- 版面四：披露数据（雏形；接口文档有定义、当前无数据返回，先用示例数据演示布局） -->
       <div id="sub-disclosure" style="display:none">
-        <div class="panel" style="padding:12px 13px">
+        <div class="panel" style="padding:12px 10px">
           <h3>披露数据</h3>
           <div class="qform">
             <div class="wide"><label>省份</label><select id="dcProv"></select></div>
@@ -696,12 +772,11 @@ html.force-port body.embed .phone{position:fixed;left:50%;top:50%;width:100dvh;h
           <div class="dr-wrap" id="dcDateDD">
             <button class="dr-field" id="dcDdTrigger" type="button"></button>
           </div>
-          <div class="dc-demo">接口暂无数据返回，当前为界面雏形：以下为示例数据，仅用于演示布局，非真实业务数据。</div>
           <div id="dcBody"></div>
         </div>
         <div class="subhead"><h2>核心指标</h2></div>
         <div class="cards" id="dcCards"></div>
-        <div class="src">数据来源：接口文档字段示例（接口暂无数据返回，当前为界面雏形）</div>
+        <div class="src">数据来源：接口文档字段示例</div>
       </div>
     </div>
 
@@ -820,12 +895,13 @@ function axisNum(v,step){
 function chartTickIndices(labels,xCount,plotW,minGap){
   const out=[];if(xCount<=1)return out;
   const maxT=Math.max(2,Math.floor(plotW/(minGap||40)));
-  const lab=[],isTl=[],isTm=[];
+  const lab=[],isTl=[],isTm=[],isVm=[];
   for(let i=0;i<xCount;i++){
     const t=labels[i]||'';
     lab.push(t);
     isTl.push(/^\d{1,2}:\d{2}$/.test(t));
     isTm.push(/^\d{1,2}日\d{1,2}:\d{2}$/.test(t));
+    isVm.push(/^\d{2}-\d{2} \d{2}:\d{2}$/.test(t));
   }
   let mins=null;
   if(isTl.every(Boolean)&&isTl.some(Boolean)){
@@ -835,10 +911,16 @@ function chartTickIndices(labels,xCount,plotW,minGap){
     lab.forEach(t=>{const m=/^(\d{1,2})日(\d{1,2}):(\d{2})$/.exec(t);if(!m){mins.push(null);return}
       const d=parseInt(m[1],10),h=parseInt(m[2],10),mi=parseInt(m[3],10);
       if(prevD!==null&&d!==prevD)acc+=1440;prevD=d;mins.push(acc+h*60+mi)});
+  }else if(isVm.some(Boolean)){
+    // 多天显示：MM-DD HH:MM（日期顺排在连续时间轴上）——按累计分钟取整齐的天/半天刻度
+    mins=[];let acc=0,prevD=null;
+    lab.forEach(t=>{const m=/^(\d{2})-(\d{2}) (\d{2}):(\d{2})$/.exec(t);if(!m){mins.push(null);return}
+      const d=parseInt(m[2],10),h=parseInt(m[3],10),mi=parseInt(m[4],10);
+      if(prevD!==null&&d!==prevD)acc+=1440;prevD=d;mins.push(acc+h*60+mi)});
   }
   if(mins&&mins.every(v=>v!==null)){
     const last=mins[xCount-1];
-    for(const st of [60,120,180,240,360,480,720]){
+    for(const st of [60,120,180,240,360,480,720,1440,2880,4320,5760,10080,20160]){
       const tk=[];
       for(let i=0;i<xCount;i++)if(mins[i]%st===0&&mins[i]<=last)tk.push(i);
       if(tk.length>maxT)continue;
@@ -891,7 +973,8 @@ function lineChart(svg,series,opts){
       +'<text class="axis-label" x="'+(pad.l-6)+'" y="'+(Number(yy)+3).toFixed(1)+'" text-anchor="end">'+t.label+'</text>';
   });
   const plotW=W-pad.l-pad.r;
-  const ticks=chartTickIndices(axis,xCount,plotW,38);
+  const longAxis=axis.some(t=>/^\d{2}-\d{2} \d{2}:\d{2}$/.test(t||''));  // 多天显示：日期+时刻标签更长，刻度间距加大防重叠
+  const ticks=chartTickIndices(axis,xCount,plotW,longAxis?50:38);
   ticks.forEach(i=>{
     const t=axis[i]||'';if(!t)return;
     const tw=t.length*5.2,x0=Math.min(Math.max(x(i),tw/2+2),W-tw/2-2);
@@ -914,7 +997,7 @@ function lineChart(svg,series,opts){
 }
 if(!window.__CHART_RESIZE){
   window.__CHART_RESIZE=true;
-  window.addEventListener('resize',()=>{document.querySelectorAll('svg.qchart,svg.wx-svg').forEach(s=>{if(s._redraw){const w=s.clientWidth,h=s.clientHeight;if(w&&h&&s._geo&&(w!==s._geo.W||h!==s._geo.H))s._redraw()}})});
+  window.addEventListener('resize',()=>{document.querySelectorAll('svg.qchart,svg.wx-svg').forEach(s=>{if(s._redraw){const w=s.clientWidth,h=s.clientHeight;if(w&&h&&s._geo&&(w!==s._geo.W||h!==s._geo.H)){s._redraw();if(s._yfix)s._yfix()}}})});
 }
 // ===== 平台式电价曲线：四组视图，电价组实际+预测同图（实线实际/虚线预测，按日期分色） =====
 // 日前电价=实际日前(1)+日前预测(3)；实时电价=实际实时(2)+实时预测(4)；负荷(5)、新能源出力(6) 平台只给预测曲线（未来日期也有数据，无实际曲线）
@@ -936,6 +1019,7 @@ const TIME_MONTHS=Array.from({length:12},(_,i)=>i+1);
 const pad2=n=>String(n).padStart(2,'0');
 const ymKey=(y,m)=>y+'-'+pad2(m);
 const PT_COLORS=['#0e9aa7','#2f8fc4','#5a7fd0','#856fd0','#ac69c4','#c46ca6','#d4537e'];
+const PT_MAXD=15;  // 出清电价/用户负荷：日期区间最多同时选 15 天（超出自动取最近 15 天）
 function ptView(key){return key==='userload'?UL_VIEW:(PT_VIEWS.find(v=>v.key===key)||PT_VIEWS[0])}
 
 // ===== 纯前端导出带内嵌折线图的 Excel（xlsx），无需任何外部库 =====
@@ -1203,13 +1287,15 @@ function alignFsActs(ov){
   if(!bar||!hd||!card)return;
   const rot=ov.classList.contains('pt-fs-rot');
   const cr=card.getBoundingClientRect(),W=card.offsetWidth,H=card.offsetHeight;
+  // 固定舞台整体缩放（pt-fs-fit）时：把视口像素除以缩放比，换算回卡片逻辑坐标
+  const sc=(rot?(H?cr.width/H:1):(W?cr.width/W:1))||1;
   const loc=el=>{
     if(!el)return null;
     const r=el.getBoundingClientRect();
-    if(!rot)return {left:r.left-cr.left,top:r.top-cr.top,right:r.right-cr.left,bottom:r.bottom-cr.top,width:r.width,height:r.height};
+    if(!rot)return {left:(r.left-cr.left)/sc,top:(r.top-cr.top)/sc,right:(r.right-cr.left)/sc,bottom:(r.bottom-cr.top)/sc,width:r.width/sc,height:r.height/sc};
     // 顺时针旋转 90°：视口 x = 卡片本地 y（从上往下），视口 y = 卡片本地 x（从左往右）
-    const left=r.top-cr.top,right=r.bottom-cr.top;
-    const top=H-(r.right-cr.left),bottom=H-(r.left-cr.left);
+    const left=(r.top-cr.top)/sc,right=(r.bottom-cr.top)/sc;
+    const top=H-(r.right-cr.left)/sc,bottom=H-(r.left-cr.left)/sc;
     return {left,top,right,bottom,width:right-left,height:bottom-top};
   };
   const s=loc(hd);
@@ -1257,108 +1343,6 @@ function alignFsActs(ov){
   }
   if(ov._actsTop!=null){bar.style.top=ov._actsTop+'px';bar.style.left=ov._actsLeft+'px';bar.style.width=ov._actsW+'px'}
 }
-// ===== 超过 7 天：按日聚合视图 =====
-// 每天只保留一个日均点，X 轴由「时刻」变「日期」，实际/预测仍是两条线；
-// 表格与导出 Excel 为「数据名称 × 日期」，与明细视图的「日期 × 时刻」互为转置。
-function renderAggPlatform(host,prov,dates,curView,state){
-  if(!host)return;
-  const view=ptView(curView),isLoad=view.source==='load';
-  const allDates=[...dates].sort();
-  const axis=allDates.map(d=>d.slice(5));
-  const xCount=axis.length;
-  const C_ACT='#0e9aa7',C_FC='#c46ca6';
-  const mean=arr=>{let s=0,n=0;(arr||[]).forEach(r=>{const v=r&&r.v;if(v!==null&&v!==undefined&&isFinite(Number(v))){s+=Number(v);n++}});return n?s/n:null};
-  if(typeof renderMetrics==='function'){
-    const cardHost=state.cardHost||cards;
-    renderMetrics(curView==='userload'?userloadMetrics(prov,dates,state.company):metricsFromRecord(QDATA.records[prov+'_'+allDates[allDates.length-1]]||{}),cardHost);
-  }
-  state.vis=state.vis||{};state.show=state.show||{actual:true,forecast:true};
-  const byCompany=isLoad&&state.company;
-  const series=view.lines.map(ln=>{
-    const rows=allDates.map(d=>{
-      const rec=PFB.data[prov+'_'+d],lrec=LOADFB.data[prov+'_'+d];
-      const raw=isLoad?(byCompany?[]:((lrec&&lrec[ln.dt==='f'?'forecast':'actual'])||[])):((rec&&rec.series&&rec.series[ln.dt])||[]);
-      const m=mean(pt48(raw));
-      return m===null?null:{t:d.slice(5),v:Math.round(m*10)/10};
-    });
-    return {date:'日均',di:0,key:'agg_'+ln.dt,short:ln.short,full:ln.full||ln.short,dash:!!ln.dash,rows:rows,color:ln.dash?C_FC:C_ACT};
-  });
-  const singleSeries=!view.lines.some(l=>!l.dash);  // 负荷/新能源出力平台只给一条预测曲线（无实际）：实际键置灰，曲线由「预测」开关控制
-  const hasBoth=view.lines.some(l=>!l.dash)&&view.lines.some(l=>l.dash);  // 该视图同时有实际/预测两条线（日前/实时电价、用户负荷）
-  const noActual=hasBoth&&!series.some(s=>!s.dash&&s.rows.some(r=>r));  // 实际数据全空（如用户负荷、12-09 起的电价实际）：实际键置灰，有数据时自动恢复紫色可切换
-  const visible=x=>state.vis[x.key]!==false&&(singleSeries?state.show.forecast!==false:state.show[x.dash?'forecast':'actual']!==false);
-  const shown=series.filter(visible);
-  const hasData=shown.some(x=>x.rows.some(r=>r));
-  const ylab=(view.unit==='元/MWh')?'<span class="pt-ylab-lb">日均价格&nbsp;</span><span class="pt-ylab-u">¥/MWh</span>':(isLoad?'<span class="pt-ylab-lb">日均负荷</span><span class="pt-ylab-u">/'+view.unit+'</span>':'<span class="pt-ylab-lb">'+view.label+'日均</span><span class="pt-ylab-u">/'+view.unit+'</span>');
-  const naMsg=singleSeries?'平台仅提供预测曲线，暂无实际数据':(isLoad?'平台暂未返回实际负荷数据':'所选日期暂无实际电价数据');
-  const kindSw=((singleSeries||noActual)
-      ?'<button class="pt-toggle pt-toggle-na" type="button" data-sk="na" data-na="'+naMsg+'" title="'+naMsg+'">实际</button>'
-      :'<button class="pt-toggle'+(state.show.actual?' on':'')+'" data-sk="actual">实际</button>')
-     +'<button class="pt-toggle'+(state.show.forecast?' on':'')+'" data-sk="forecast">预测</button>';
-  const viewBtns=isLoad?'':PT_VIEWS.map(v=>'<button class="pt-tab'+(v.key===curView?' on':'')+'" data-vk="'+v.key+'">'+v.label+'</button>').join('');
-  const legend='<div class="pt-legend"><div class="pt-lg-group"><span class="pt-lg-date">'+xCount+' 天日均</span>'
-    +series.map(x=>'<span class="pt-lg'+(visible(x)?'':' off')+'" data-key="'+x.key+'"><i class="'+(x.dash?'dash':'')+'" style="border-color:'+x.color+';color:'+x.color+'"></i>'+x.short+'日均</span>').join('')
-    +'</div></div>';
-  const chartBlock='<div class="qchart-wrap" id="ptWrap"><svg class="chart qchart" id="ptChart" viewBox="0 0 340 150"></svg>'
-    +'<svg class="qoverlay" id="ptOverlay" viewBox="0 0 340 150"></svg><div class="qtip" id="ptTip"></div></div>'
-    +(hasData?'':'<div class="pt-empty">'+((isLoad&&view.lines.some(l=>!l.dash)&&view.lines.some(l=>l.dash)&&state.show.actual!==false&&state.show.forecast===false)?'平台暂未返回实际负荷数据。':(byCompany?'该公司暂无数据。':'所选日期暂无数据。'))+'</div>');
-  const clipped='<div class="pt-clip">'+xCount+' 天 · 按日聚合（日均）· 需看时刻明细请把区间收到 7 天以内</div>';
-  const dlBtn='<button class="pt-dl" id="ptDownload">↓ 下载</button>';
-  const tblOpen=!!state.tableOpen;
-  const tableToggle='<button class="pt-table-toggle'+(tblOpen?' on':'')+'" id="ptTableToggle">'+(tblOpen?'收起详细数据 ▴':'详细数据 ▾')+'</button>';
-  const tableWrap='<div class="pt-table-wrap" style="display:'+(tblOpen?'block':'none')+'"><table><thead><tr><th>数据名称</th>'
-    +axis.map(t=>'<th>'+t+'</th>').join('')+'</tr></thead><tbody>'
-    +shown.map(x=>'<tr><th>'+x.short+'日均</th>'+axis.map((t,k)=>'<td>'+(x.rows[k]?x.rows[k].v:'—')+'</td>').join('')+'</tr>').join('')
-    +'</tbody></table></div>';
-  host.innerHTML='<div class="pt-chart-hd"><span class="pt-hd-l"><span class="pt-ylab">'+ylab+'</span>'+dlBtn+'</span>'
-    +'<span class="pt-hd-r">'+kindSw+'</span></div>'+legend+chartBlock+clipped
-    +(isLoad?'':'<div class="pt-tabs pt-tabs-v">'+viewBtns+'</div>')+tableToggle+tableWrap;
-
-  const chartSeries=shown.map(x=>({key:x.key,color:x.color,dash:x.dash,data:x.rows.map((r,k)=>r?{idx:k,v:r.v}:null).filter(Boolean)}));
-  // 全部日期被点隐藏时仍用全量值画坐标轴/网格，只让曲线消失
-  const frameVals=[];series.forEach(x=>x.rows.forEach(r=>{if(r&&r.v!==null&&r.v!==undefined&&Number.isFinite(Number(r.v)))frameVals.push(Number(r.v))}));
-  lineChart(host.querySelector('#ptChart'),chartSeries,{zero:true,xCount:xCount,axisHours:axis,frameVals:frameVals});
-
-  const wrap=host.querySelector('#ptWrap'),overlay=host.querySelector('#ptOverlay'),tip=host.querySelector('#ptTip');
-  const hide=()=>{overlay.innerHTML='';tip.style.display='none'};
-  const update=e=>{
-    if(!hasData)return;
-    const chartSvg=host.querySelector('#ptChart'),geo=chartSvg&&chartSvg._geo;
-    if(!geo)return;
-    const rect=wrap.getBoundingClientRect();
-    const cx=e.clientX!==undefined?e.clientX:(e.touches&&e.touches[0]?e.touches[0].clientX:rect.left);
-    let px=(cx-rect.left)/rect.width;px=Math.max(0,Math.min(1,px));
-    const l=geo.pad.l/geo.W,r=geo.pad.r/geo.W;let frac=(px-l)/(1-l-r);frac=Math.max(0,Math.min(1,frac));
-    const idx=Math.round(frac*(xCount-1)),x=geo.x(idx);
-    if(!shown.some(s=>s.rows[idx]))return;
-    let sv='<line x1="'+x.toFixed(1)+'" y1="'+geo.pad.t+'" x2="'+x.toFixed(1)+'" y2="'+(geo.H-geo.pad.b)+'" stroke="#b9a6c4" stroke-width="1" stroke-dasharray="3 3"/>';
-    shown.forEach(s=>{const p=s.rows[idx];if(p)sv+='<circle cx="'+x.toFixed(1)+'" cy="'+geo.y(p.v).toFixed(1)+'" r="3.2" fill="'+s.color+'" stroke="#fff" stroke-width="1.2"/>'});
-    overlay.innerHTML=sv;
-    tip.innerHTML='<div class="qt">'+allDates[idx]+' 日均</div>'+shown.map(s=>{const p=s.rows[idx];
-      return '<div class="qr"><span class="qd" style="background:'+s.color+'"></span>'+s.short+' <span class="qv">'+(p?p.v:'—')+'</span></div>'}).join('');
-    tip.style.display='block';
-    let left=px*rect.width+10;if(left+140>rect.width)left=px*rect.width-150;
-    tip.style.left=Math.max(0,left)+'px';tip.style.top='6px';
-  };
-  wrap.addEventListener('mousemove',update);
-  wrap.addEventListener('mouseleave',hide);
-  wrap.addEventListener('touchmove',update,{passive:true});
-
-  host.querySelectorAll('.pt-tabs-v').forEach(b=>{if(b.scrollWidth>b.clientWidth+2)b.classList.add('has-more')});
-  host.querySelectorAll('.pt-tab').forEach(b=>b.onclick=()=>{state.view=b.dataset.vk;state.vis={};renderPlatform(host,prov,allDates,b.dataset.vk,state)});
-  host.querySelectorAll('.pt-toggle').forEach(b=>b.onclick=()=>{if(b.dataset.sk==='na'){toast(b.dataset.na||'平台仅提供预测曲线，暂无实际数据');return}state.show[b.dataset.sk]=!state.show[b.dataset.sk];renderPlatform(host,prov,allDates,curView,state)});
-  host.querySelectorAll('.pt-lg').forEach(el=>el.onclick=()=>{const k=el.dataset.key;state.vis[k]=state.vis[k]===false;renderPlatform(host,prov,allDates,curView,state)});
-  const tblBtn=host.querySelector('#ptTableToggle');
-  if(tblBtn)tblBtn.onclick=e=>{e.stopPropagation();state.tableOpen=!state.tableOpen;renderPlatform(host,prov,allDates,curView,state)};
-  const dl=host.querySelector('#ptDownload');
-  if(dl)dl.onclick=()=>{
-    const provName=(PFB.provinces&&PFB.provinces[prov])||prov;
-    const u8=buildPriceXlsx(provName,view,axis,series,visible);
-    const blob=new Blob([u8],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
-    const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=view.label+'_'+provName+'_日均对比.xlsx';a.click();URL.revokeObjectURL(a.href);
-    toast('已下载日均对比 Excel');
-  };
-}
 // 把 96 点(15 分钟)原始数据按旧口径合成 48 点(30 分钟)：相邻两点取均值保留 2 位，标签沿用前一点时刻（与旧快照逐点一致）
 function pt48(raw){
   const src=(raw||[]).filter(p=>p&&/^\d{2}:\d{2}$/.test(p.t)&&Number.isFinite(Number(p.v)));
@@ -1373,8 +1357,7 @@ function pt48(raw){
 // 渲染一张「视图 × 多日」图：电价组同图叠实际实线+预测虚线；数据表行=日期、列=时刻
 function renderPlatform(host,prov,dates,curView,state){
   if(!host)return;
-  // 超过 7 天：改走「按日聚合」视图（每天一个日均点），否则 30 条曲线会糊成一片
-  if(dates&&dates.length>7)return renderAggPlatform(host,prov,dates,curView,state);
+  const xMode=state.xMode==='overlay'?'overlay':'multi';state.xMode=xMode;  // 对齐电价预测平台：默认多天显示（日期顺排在连续时间轴，线数=数据类型数）；可切叠加显示（每天一条线叠在 24 小时轴上）
   const inFull=!!host.closest('.pt-fullscreen');  // 全屏态不再重复显示"全屏"按钮
   // 清屏态（曲线/数据）：视图/实际预测按钮竖排在右栏，与「清屏/退出」同列
   const fsClearMode=inFull&&(()=>{const o=host.closest('.pt-fullscreen');return !!(o&&(o.classList.contains('pt-data')||o.classList.contains('pt-curve')))})();
@@ -1384,7 +1367,10 @@ function renderPlatform(host,prov,dates,curView,state){
     const cardHost=state.cardHost||cards;
     renderMetrics(curView==='userload'?userloadMetrics(prov,dates,state.company):metricsFromRecord(QDATA.records[prov+'_'+dates[dates.length-1]]||{}),cardHost);
   }
-  const prevLegendScroll=(host.querySelector('.pt-legend')||{scrollTop:0}).scrollTop;  // 重绘后保留日期行滚动位置
+  const prevLegendEl=host.querySelector('.pt-legend');
+  const prevLegendLeft=prevLegendEl?prevLegendEl.scrollLeft:0;  // 重绘后保留图例横滑位置（天数多时图例单行横滑）
+  const prevLegendTop=prevLegendEl?prevLegendEl.scrollTop:0;
+  const prevZScrollLeft=(host.querySelector('#ptScroll')||{scrollLeft:0}).scrollLeft||0;  // 重绘后保留时间轴横滑位置
   const view=ptView(curView);
   // 窗口（粒度）：原始快照每 15 分钟一个点（96 点/天）。窗口 96 = 原始 15 分钟；48/24/12 = 先按相邻两点均值合成 48 点（30 分钟），再按步长抽稀，不补造更细数据。
   const WIN_OPTS=[{n:96,label:'96 点 / 15分'},{n:48,label:'48 点 / 30分'},{n:24,label:'24 点 / 1小时'},{n:12,label:'12 点 / 2小时'}];
@@ -1399,8 +1385,12 @@ function renderPlatform(host,prov,dates,curView,state){
   // 选几天画几天，不再裁剪；仅无数据日期如实标注在图例/表格。
   const allDates=[...dates].sort();
   const drawnDates=allDates;
-  // 按所选日期在渐变色带上均匀取色：选几天就铺满 7 色渐变，最新一天始终玫红。
-  const colorOf=d=>PT_COLORS[drawnDates.length>1?Math.round(drawnDates.indexOf(d)/(drawnDates.length-1)*(PT_COLORS.length-1)):PT_COLORS.length-1];
+  // 按所选日期取色：≤7 天铺满 7 色渐变（最新一天始终玫红）；超过 7 天色板不够分，按 7 色循环取色（相邻天不同色，重复不可避免）。
+  const colorOf=d=>{
+    const i=drawnDates.indexOf(d),n=drawnDates.length;
+    if(n>PT_COLORS.length)return PT_COLORS[i%PT_COLORS.length];
+    return PT_COLORS[n>1?Math.round(i/(n-1)*(PT_COLORS.length-1)):PT_COLORS.length-1];
+  };
   // 每条曲线 = 日期 × 视图内的一个类型；按窗口抽稀，无数据如实标
   const daySeries=[];
   const isLoad=view.source==='load';  // 用户负荷预测走 LOADFB（预测真实/实际空态），其余电价视图走 PFB
@@ -1415,32 +1405,70 @@ function renderPlatform(host,prov,dates,curView,state){
         ?(byCompany?[]:((lrec&&lrec[ln.dt==='f'?'forecast':'actual'])||[]))
         :((rec&&rec.series&&rec.series[ln.dt])||[]);
       const rows=resample(raw);
-      daySeries.push({date:d,di,key:d+'_'+ln.dt,short:ln.short,full:ln.full||ln.short,dash:ln.dash,rows,color:colorOf(d),drawn:true});
+      daySeries.push({date:d,di,dt:ln.dt,key:d+'_'+ln.dt,short:ln.short,full:ln.full||ln.short,dash:ln.dash,rows,color:colorOf(d),drawn:true});
     });
   });
   const drawn=daySeries;
-  const axis=((drawn.find(x=>x.rows.length)||{}).rows||[]).map(r=>r.t);  // 全部为空(如公司曲线空态)时给空轴，不抛错
-  const xCount=axis.length;
+  const baseAxis=((drawn.find(x=>x.rows.length)||{}).rows||[]).map(r=>r.t);  // 一天内时刻轴（表格/叠加显示用）；全部为空时给空轴，不抛错
+  // 平台式两种多天口径：multi=多天显示（日期顺排在连续时间轴上，线数=数据类型数，不聚合不日均）；overlay=叠加显示（每天一条线叠在 24 小时轴上，按天分色）
+  const isMulti=xMode==='multi';
+  const multiDays=drawnDates.length>1;
+  const chartAxis=isMulti&&multiDays
+    ?[].concat.apply([],drawnDates.map(d=>Array.from({length:win},(_,k)=>d.slice(5)+' '+(baseAxis[k]||''))))
+    :baseAxis;
+  const xCount=chartAxis.length;
+  const tableAxis=baseAxis;  // 表格/导出始终按平台口径：行=日期×数据名称，列=一天内时刻（96/48/24/12 列）
   const dataSeries=drawn.filter(x=>x.rows.length);
   const hasBoth=view.lines.some(l=>!l.dash)&&view.lines.some(l=>l.dash);  // 该视图同时有实际/预测两条线（日前/实时电价、用户负荷）
-  const noActual=hasBoth&&!drawn.some(x=>!x.dash&&x.rows.length);  // 所选日期的实际数据为空（如用户负荷、12-09 起的电价实际）：实际键置灰，有数据时自动恢复紫色可切换
+  const noActual=hasBoth&&!drawn.some(x=>!x.dash&&x.rows.length);  // 所选日期的实际数据为空（如用户负荷、12-09 起的电价实际）：实际键置灰，有数据时自动恢复可切换
 
-  // 图例显隐按曲线 key；实际/预测批量开关按线型（dash=预测）
+  // 图例显隐：多天显示按数据类型键（m_<dt>），叠加显示按日期曲线键（日期_dt）；实际/预测批量开关按线型（dash=预测）
   state.vis=state.vis||{};
-  state.dateOff=state.dateOff||{};  // 点日期整组隐藏/显示
+  state.dateOff=state.dateOff||{};  // 叠加显示：点日期整组隐藏/显示
   state.show=state.show||{actual:true,forecast:true};
   const singleSeries=!view.lines.some(l=>!l.dash);  // 负荷/新能源出力平台只给一条预测曲线（无实际）：实际键置灰，曲线由「预测」开关控制
+  const lineColor=ln=>ln.dash?'#c46ca6':'#0e9aa7';  // 多天显示按数据类型固定配色：实际青绿实线 / 预测玫粉虚线
+  const lineOn=ln=>state.vis['m_'+ln.dt]!==false&&(singleSeries?state.show.forecast!==false:state.show[ln.dash?'forecast':'actual']!==false);
   const visible=x=>!state.dateOff[x.date] && state.vis[x.key]!==false && (singleSeries?state.show.forecast!==false:state.show[x.dash?'forecast':'actual']!==false);
+  // 表格/导出与当前图同口径：多天显示按数据类型显隐；叠加显示按日期组显隐
+  const visibleForTable=x=>isMulti?lineOn(x):visible(x);
 
-  // 图例按日期分组竖排：日期在上，实际/预测紧贴在正下方，各组横向排列。只显示画在图上的日期。
-  const legend='<div class="pt-legend">'+drawnDates.map(d=>{
+  // 多天显示：每条线=一个数据类型，把所选日期逐日拼到同一条连续时间轴上（不聚合、不日均，缺的日期自然断开）
+  const multiSeriesAll=view.lines.map(ln=>{
+    const data=[];
+    drawnDates.forEach((d,di)=>{
+      const rows=(daySeries.find(q=>q.date===d&&q.dt===ln.dt)||{}).rows||[];
+      rows.forEach((r,k)=>{const v=r&&r.v;if(v!==null&&v!==undefined&&Number.isFinite(Number(v)))data.push({idx:di*win+k,v:Number(v)})});
+    });
+    return {key:'m_'+ln.dt,dt:ln.dt,name:ln.full||ln.short,short:ln.short,dash:!!ln.dash,color:lineColor(ln),data:data};
+  });
+  // 叠加显示：每天×每个数据类型一条线，颜色按日期渐变/循环
+  const toChartOverlay=x=>({key:x.key,date:x.date,short:x.short,dash:x.dash,color:x.color,data:x.rows.map((r,k)=>({idx:k,v:Number(r.v)}))});
+
+  // 图例：多天显示=按数据类型列出（点类型整条线显隐）；叠加显示=按日期分组（点日期整组显隐）
+  const legend=isMulti
+    ?'<div class="pt-legend pt-legend-multi">'+view.lines.map(ln=>{
+        const has=drawn.some(q=>q.dt===ln.dt&&q.rows.length);
+        return '<span class="pt-lg pt-mlg'+(has&&lineOn(ln)?'':' off')+'" data-mkey="m_'+ln.dt+'" role="button" tabindex="0">'
+          +'<i class="'+(ln.dash?'dash':'')+'" style="border-color:'+lineColor(ln)+';color:'+lineColor(ln)+'"></i>'+(ln.full||ln.short)+'</span>';
+      }).join('')+'</div>'
+    :'<div class="pt-legend">'+drawnDates.map(d=>{
       const items=daySeries.filter(x=>x.date===d).map(x=>
         '<span class="pt-lg'+(x.rows.length?(visible(x)?'':' off'):' off')+'" data-key="'+x.key+'">'
         +'<i class="'+(x.dash?'dash':'')+'" style="border-color:'+x.color+';color:'+x.color+'"></i>'+x.short+'</span>'
       ).join('');
       return '<div class="pt-lg-group'+(state.dateOff[d]?' off':'')+'" data-date="'+d+'"><span class="pt-lg-date" data-date="'+d+'">'+d.slice(5)+'日</span>'+items+'</div>';
     }).join('')+'</div>';
-  const clipped='<div class="pt-clip">'+drawnDates.length+' 天 · '+win+' 点 · '+(1440/win)+' 分钟/点</div>';
+  const xZoomInit=Math.max(1,Math.min(4,Number(state.xZoom)||1));
+  state.xZoom=xZoomInit;
+  const xmBtn=multiDays
+    ?'<button type="button" class="pt-xmode '+(isMulti?'multi':'overlay')+'" id="ptXMode" aria-pressed="'+(isMulti?'true':'false')+'" title="'+(isMulti?'当前：多天显示（日期顺排在时间轴上）· 点击切到叠加显示（每天一条线叠在 24 小时轴上）':'当前：叠加显示（每天一条线叠在 24 小时轴上）· 点击切到多天显示（日期顺排在时间轴上）')+'"><span class="pt-xm-ic" aria-hidden="true">⇄</span>'+(isMulti?'多天显示':'叠加显示')+'</button>'
+    :'';
+  // 底部条改为「多天显示 / 叠加显示」切换键（不再显示 N 天·N 点文案）；缩放控件保留在左侧
+  const clipped='<div class="pt-clip pt-modebar">'
+    +'<span class="pt-zctl"><button type="button" class="pt-zb" data-xz="-1" aria-label="缩小时间轴" title="缩小时间轴"'+(xZoomInit<=1?' disabled':'')+'>−</button>'
+    +'<span class="pt-zlv">'+xZoomInit+'×</span>'
+    +'<button type="button" class="pt-zb" data-xz="1" aria-label="放大时间轴" title="放大时间轴（放大后可左右滑动看时段）"'+(xZoomInit>=4?' disabled':'')+'>＋</button></span>'+xmBtn+'</div>';
   // 独立用户负荷版面不显示电价视图标签栏；下载按钮全屏时移到头栏窗口下拉框右侧，竖屏仍在标签栏。
   const dlBtn='<button class="pt-dl" id="ptDownload">↓ 下载</button>';
   const viewBtns=isLoad?'':PT_VIEWS.map(v=>
@@ -1470,18 +1498,20 @@ function renderPlatform(host,prov,dates,curView,state){
     :(isLoad?(state.company?'该公司暂无数据。':'所选日期暂无数据。'):'所选日期暂无数据。');
   const hasAnyRows=drawn.some(x=>x.rows.length);
   const showEmpty=!hasAnyRows||(onlyActual&&!drawn.some(x=>!x.dash&&x.rows.length));  // 手动关掉曲线开关只是隐藏，不算“暂无数据”
-  const chartBlock='<div class="qchart-wrap" id="ptWrap"><svg class="chart qchart" id="ptChart" viewBox="0 0 340 150"></svg>'
-    +'<svg class="qoverlay" id="ptOverlay" viewBox="0 0 340 150"></svg><div class="qtip" id="ptTip"></div></div>'
+  const chartBlock='<div class="qchart-wrap pt-zd" id="ptWrap"><div class="pt-zscroll" id="ptScroll"><div class="pt-zinner" id="ptInner">'
+    +'<svg class="chart qchart" id="ptChart" viewBox="0 0 340 150"></svg>'
+    +'<svg class="qoverlay" id="ptOverlay" viewBox="0 0 340 150"></svg>'
+    +'</div></div><svg class="pt-yfix" id="ptYFix" aria-hidden="true"></svg><div class="qtip" id="ptTip"></div></div>'
     +(showEmpty?'<div class="pt-empty">'+emptyMsg+'</div>':'');
   // 详细数据表：普通页可展开/收起；全屏页常显，原按钮位置改放三个大按钮
   const tblOpen=inFull?true:!!state.tableOpen;
   const tableToggle=inFull?''
     :'<button class="pt-table-toggle'+(tblOpen?' on':'')+'" id="ptTableToggle">'+(tblOpen?'收起详细数据 ▴':'详细数据 ▾')+'</button>';
   const tableWrap='<div class="pt-table-wrap" style="display:'+(tblOpen?'block':'none')+'"><table style="zoom:'+(state.tableZoom||1)+'"><thead><tr><th>日期</th><th>数据名称</th>'
-      +axis.map(t=>'<th>'+t+'</th>').join('')+'</tr></thead><tbody>'
+      +tableAxis.map(t=>'<th>'+t+'</th>').join('')+'</tr></thead><tbody>'
       // 表格与曲线/Excel 同口径：实际/预测开关、图例显隐、日期组显隐都过滤掉
-      +daySeries.filter(visible).map(x=>'<tr><th>'+x.date.slice(5)+'</th><th>'+x.short+'</th>'
-        +Array.from({length:xCount},(_,k)=>'<td>'+(x.rows[k]?x.rows[k].v:'—')+'</td>').join('')+'</tr>').join('')
+      +daySeries.filter(visibleForTable).map(x=>'<tr><th>'+x.date.slice(5)+'</th><th>'+x.short+'</th>'
+        +Array.from({length:tableAxis.length},(_,k)=>'<td>'+(x.rows[k]?x.rows[k].v:'—')+'</td>').join('')+'</tr>').join('')
       +'</tbody></table></div>';
   const tableBlock=tableToggle+tableWrap;
   // 横屏日期控件：与主页面共用日期选择状态（window.__QCTL），控件与三个板块同一套
@@ -1493,7 +1523,7 @@ function renderPlatform(host,prov,dates,curView,state){
   // 横屏=左右分栏：左侧图表(图例放大)，右侧选择框+数据表；竖屏维持原纵向排布
   host.innerHTML=inFull
     ?'<div class="pt-ls-grid"><div class="pt-ls-main">'
-       +'<div class="pt-ls-legend-title">图例 · 按日期分色（实线实际 / 虚线预测）</div>'
+       +'<div class="pt-ls-legend-title">'+(isMulti?'图例 · 多天显示（按数据类型分色'+(hasBoth?'，实线实际 / 虚线预测':'')+'）':'图例 · 按日期分色（实线实际 / 虚线预测）')+'</div>'
        +legend+chartBlock+clipped
      +'</div><div class="pt-ls-side">'
        +'<div class="pt-chart-hd">'+headInner+'</div>'
@@ -1501,21 +1531,66 @@ function renderPlatform(host,prov,dates,curView,state){
      +'</div></div>'
     :'<div class="pt-chart-hd">'+headInner+'</div>'+legend+chartBlock+clipped+tabs+tableBlock;
   const legendEl0=host.querySelector('.pt-legend');
-  if(legendEl0&&prevLegendScroll)legendEl0.scrollTop=prevLegendScroll;  // 隐藏日期后仍在原滚动位置
+  if(legendEl0){if(prevLegendLeft)legendEl0.scrollLeft=prevLegendLeft;if(prevLegendTop)legendEl0.scrollTop=prevLegendTop;}  // 隐藏日期后仍在原滚动位置
 
-  // 折线图：真实 Y 轴，同视图实际/预测叠加，按日期分色、按线型区分实际/预测
-  const toChart=x=>({key:x.key,color:x.color,dash:x.dash,data:x.rows.map((r,k)=>({idx:k,v:r.v}))});
-  const series=dataSeries.filter(x=>visible(x)).map(toChart);
-  // 全部日期被点隐藏时仍用全量值画坐标轴/网格，只让曲线消失
+  // 折线图：真实 Y 轴；多天显示=按数据类型分色跨日期连续，叠加显示=按日期分色、实线实际/虚线预测
+  const series=isMulti
+    ?multiSeriesAll.filter(lineOn).map(s=>({key:s.key,short:s.short,name:s.name,dash:s.dash,color:s.color,data:s.data}))
+    :dataSeries.filter(visible).map(toChartOverlay);
+  // 全部曲线被隐藏时仍用全量值画坐标轴/网格，只让曲线消失
   const frameVals=[];dataSeries.forEach(x=>x.rows.forEach(r=>{if(r&&r.v!==null&&r.v!==undefined&&Number.isFinite(Number(r.v)))frameVals.push(Number(r.v))}));
-  const drawChart=()=>lineChart(host.querySelector('#ptChart'),series,{zero:true,xCount:xCount,axisHours:axis,frameVals:frameVals});
-  drawChart();
+  const drawChart=()=>lineChart(host.querySelector('#ptChart'),series,{zero:true,xCount:xCount,axisHours:chartAxis,frameVals:frameVals});
+  // 取某条曲线在图表索引 idx 处的点（多天显示的数据是稀疏数组，用 idx 映射；叠加显示的数据按时刻下标一一对应）
+  const ptAt=(se,idx)=>{if(!isMulti)return se.data[idx];if(!se._m){se._m={};se.data.forEach(p=>{se._m[p.idx]=p})}return se._m[idx]};
+  // X 轴（时间）缩放：内容宽度=容器宽×倍数（1×~4×，步进 0.5×），超宽时横向滚动；选再多天也能放大看某时段
+  const zScroll=host.querySelector('#ptScroll'),zInner=host.querySelector('#ptInner'),zYFix=host.querySelector('#ptYFix');
+  let zLevel=xZoomInit;
+  // 放大后纵轴刻度会被滚出视口：左侧叠一层固定纵轴（只画刻度，随 y 轴范围/高度同步）
+  const drawYFix=()=>{
+    const chartSvg=host.querySelector('#ptChart'),geo=chartSvg&&chartSvg._geo;
+    if(!zYFix||!geo||zLevel<=1){if(zYFix){zYFix.style.display='none';zYFix.innerHTML=''};return}
+    const YW=geo.pad.l,Hh=geo.H;
+    zYFix.setAttribute('viewBox','0 0 '+YW+' '+Hh);zYFix.style.width=YW+'px';zYFix.style.height=Hh+'px';
+    let out='<rect x="0" y="0" width="'+YW+'" height="'+Hh+'" fill="#fff"/>';
+    for(let v=geo.min;v<=geo.max+geo.step*1e-6;v+=geo.step){
+      const yy=geo.y(v).toFixed(1);
+      out+='<line x1="'+(geo.pad.l-5)+'" y1="'+yy+'" x2="'+geo.pad.l+'" y2="'+yy+'" stroke="#eee9f2" stroke-width="1"/>';
+      out+='<text class="axis-label" x="'+(geo.pad.l-6)+'" y="'+(Number(yy)+3).toFixed(1)+'" text-anchor="end">'+axisNum(v,geo.step)+'</text>';
+    }
+    zYFix.innerHTML=out;zYFix.style.display='block';
+  };
+  if(zInner)zInner.style.width=(zLevel*100)+'%';
+  drawChart();drawYFix();
+  const cs0=host.querySelector('#ptChart');if(cs0)cs0._yfix=drawYFix;
+  if(zScroll&&prevZScrollLeft)zScroll.scrollLeft=prevZScrollLeft;
+  const syncZoomUI=()=>{
+    const lv=host.querySelector('.pt-zlv');if(lv)lv.textContent=zLevel+'×';
+    host.querySelectorAll('.pt-zb').forEach(b=>{const d=Number(b.dataset.xz);b.disabled=d<0?zLevel<=1:zLevel>=4;});
+  };
+  const applyZoom=(z,opts)=>{
+    opts=opts||{};
+    z=Math.max(1,Math.min(4,Math.round(z*2)/2));
+    if(!zScroll||!zInner||z===zLevel&&opts.force!==true)return;
+    const oldMax=zScroll.scrollWidth-zScroll.clientWidth;
+    const frac=opts.anchor!=null?opts.anchor:(oldMax>0?zScroll.scrollLeft/oldMax:0);  // 默认保持当前视口比例位置；双指缩放时用两指中点为锚
+    zLevel=z;state.xZoom=z;
+    zInner.style.width=(z*100)+'%';
+    const max=zScroll.scrollWidth-zScroll.clientWidth;
+    if(max<=0)zScroll.scrollLeft=0;
+    else if(opts.anchor!=null)zScroll.scrollLeft=Math.max(0,Math.min(max,Math.round(frac*zScroll.scrollWidth-(opts.pad||0))));
+    else zScroll.scrollLeft=Math.max(0,Math.min(max,Math.round(frac*max)));
+    drawChart();drawYFix();hide();syncZoomUI();
+  };
+  host.querySelectorAll('.pt-zb').forEach(b=>{b.onclick=e=>{e.stopPropagation();applyZoom(zLevel+Number(b.dataset.xz));}});
+  // 多天显示 / 叠加显示 切换（与平台一致：多天默认，叠加可选）；切换后重置单条线/单日的隐藏状态
+  const xmEl=host.querySelector('#ptXMode');
+  if(xmEl)xmEl.onclick=e=>{e.stopPropagation();state.xMode=(state.xMode==='overlay')?'multi':'overlay';state.vis={};state.dateOff={};renderPlatform(host,prov,dates,curView,state);};
 
   const fsTrig=host.querySelector('#fsDateTrigger');
-  if(fsTrig&&qctl)DR.mount({field:fsTrig,dates:()=>qctl.allDates(),sel:()=>qctl.selectedDates(),max:31,
+  if(fsTrig&&qctl)DR.mount({field:fsTrig,dates:()=>qctl.allDates(),sel:()=>qctl.selectedDates(),max:PT_MAXD,
     onChange:arr=>{qctl.setRange(arr);renderPlatform(host,prov,qctl.selectedDates(),curView,state)}});
 
-  // 图例显隐：只保留「点日期整组切换」，实际/预测小项仅作线型说明、不再可点
+  // 图例显隐：多天显示点数据类型切整条线；叠加显示点日期整组切一天
   function syncLegend(){
     host.querySelectorAll('.pt-lg-group').forEach(g=>{
       const d=g.dataset.date;
@@ -1525,13 +1600,25 @@ function renderPlatform(host,prov,dates,curView,state){
         li.classList.toggle('off',it?!visible(it):true);
       });
     });
-    const ss=dataSeries.filter(item=>visible(item)).map(toChart);
-    series.length=0;ss.forEach(s=>series.push(s));drawChart();hide();
+    host.querySelectorAll('.pt-mlg').forEach(li=>{
+      const it=view.lines.find(q=>'m_'+q.dt===li.dataset.mkey);
+      const has=it&&drawn.some(q=>q.dt===it.dt&&q.rows.length);
+      li.classList.toggle('off',!(has&&lineOn(it)));
+    });
+    const ss=isMulti
+      ?multiSeriesAll.filter(lineOn).map(s=>({key:s.key,short:s.short,name:s.name,dash:s.dash,color:s.color,data:s.data}))
+      :dataSeries.filter(visible).map(toChartOverlay);
+    series.length=0;ss.forEach(s=>series.push(s));drawChart();drawYFix();hide();
   }
-  // 点整个日期组（日期文字 / 实际 / 预测 任意位置）都切换这一天的显隐
+  // 点整个日期组（日期文字 / 实际 / 预测 任意位置）都切换这一天的显隐（叠加显示）
   host.querySelectorAll('.pt-lg-group').forEach(el=>{
     const d=el.dataset.date;
     el.onclick=()=>{state.dateOff[d]=!state.dateOff[d];syncLegend()};
+  });
+  // 点数据类型图例切换整条线显隐（多天显示）
+  host.querySelectorAll('.pt-mlg').forEach(el=>{
+    el.onclick=()=>{const k=el.dataset.mkey;state.vis[k]=state.vis[k]===false?true:false;syncLegend()};
+    el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();el.click()}};
   });
 
   // 悬停十字线：各日同一时刻真实值
@@ -1539,35 +1626,77 @@ function renderPlatform(host,prov,dates,curView,state){
   function hide(){overlay.innerHTML='';tip.style.display='none'}
   function update(e){
     if(!series.length)return;
+    if(e.touches&&e.touches.length>1)return;  // 双指缩放时间轴时不显示读数
+    if(e.target&&tip&&tip.contains(e.target))return;  // 在读数浮层内滚动时不刷新读数
     const chartSvg=host.querySelector('#ptChart'),geo=chartSvg&&chartSvg._geo;
     if(!geo)return;  // 图未画成（空数据）时不显示十字线
-    const rect=wrap.getBoundingClientRect();
+    // 时间轴放大后 svg 比容器宽、可能已横滑：按 svg 自身位置换算时刻；读数浮层按外层容器定位
+    const rect=chartSvg.getBoundingClientRect(),wrect=wrap.getBoundingClientRect();
     const src=(e.touches&&e.touches[0])||e;
     const cx=src.clientX!==undefined?src.clientX:rect.left;
     let px=(cx-rect.left)/rect.width;px=Math.max(0,Math.min(1,px));
     const l=geo.pad.l/geo.W,r=geo.pad.r/geo.W;let frac=(px-l)/(1-l-r);frac=Math.max(0,Math.min(1,frac));
     const idx=Math.round(frac*(xCount-1)),x=geo.x(idx);
     let sv='<line x1="'+x.toFixed(1)+'" y1="'+geo.pad.t+'" x2="'+x.toFixed(1)+'" y2="'+(geo.H-geo.pad.b)+'" stroke="#b9a6c4" stroke-width="1" stroke-dasharray="3 3"/>';
-    series.forEach(se=>{if(se.data[idx])sv+='<circle cx="'+x.toFixed(1)+'" cy="'+geo.y(se.data[idx].v).toFixed(1)+'" r="3.2" fill="'+se.color+'" stroke="#fff" stroke-width="1.2"/>'});
+    series.forEach(se=>{const pt=ptAt(se,idx);if(pt)sv+='<circle cx="'+x.toFixed(1)+'" cy="'+geo.y(pt.v).toFixed(1)+'" r="3.2" fill="'+se.color+'" stroke="#fff" stroke-width="1.2"/>'});
     overlay.innerHTML=sv;
-    // 读数列出当前所选的全部日期：每个日期一条（同一天实际/预测各占一行）
-    const rows=dataSeries.filter(visible).map(se=>{
-      const p=se.rows[idx];if(!p||p.v==null)return '';
-      const it=daySeries.find(q=>q.key===se.key)||{date:se.date||''};
-      const dot=se.dash
-        ?'<span class="qd hollow" style="border-color:'+se.color+'"></span>'
-        :'<span class="qd" style="background:'+se.color+'"></span>';
-      return '<div class="qr">'+dot+it.date.slice(5)+' '+se.short+'<span class="qv">'+p.v+'</span></div>';
-    }).join('');
+    // 读数：多天显示=当前时刻各数据类型的值；叠加显示=列出当前所选全部日期（同一天实际/预测各占一行）
+    const rows=isMulti
+      ?series.map(se=>{
+          const p=ptAt(se,idx);if(!p||p.v==null)return '';
+          const dot=se.dash
+            ?'<span class="qd hollow" style="border-color:'+se.color+'"></span>'
+            :'<span class="qd" style="background:'+se.color+'"></span>';
+          return '<div class="qr">'+dot+se.name+'<span class="qv">'+p.v+'</span></div>';
+        }).join('')
+      :dataSeries.filter(visible).map(se=>{
+          const p=se.rows[idx];if(!p||p.v==null)return '';
+          const it=daySeries.find(q=>q.key===se.key)||{date:se.date||''};
+          const dot=se.dash
+            ?'<span class="qd hollow" style="border-color:'+se.color+'"></span>'
+            :'<span class="qd" style="background:'+se.color+'"></span>';
+          return '<div class="qr">'+dot+it.date.slice(5)+' '+se.short+'<span class="qv">'+p.v+'</span></div>';
+        }).join('');
     if(!rows){tip.style.display='none';return}
-    tip.innerHTML='<div class="qt">'+(axis[idx]||'')+' · '+view.label+'</div>'+rows;
+    const tipHtml='<div class="qt">'+(chartAxis[idx]||'')+' · '+view.label+'</div>'+rows;
+    if(tip._tipHtml!==tipHtml){tip._tipHtml=tipHtml;tip.innerHTML=tipHtml;}  // 同一时刻不重建，保留浮层内滚动位置
     tip.style.display='block';
-    let left=px*rect.width+10;if(left+140>rect.width)left=px*rect.width-150;
-    tip.style.left=Math.max(0,left)+'px';tip.style.top='6px';
+    const wx=Math.max(0,Math.min(wrect.width,cx-wrect.left));
+    let left=wx+10;if(left+140>wrect.width)left=wx-150;
+    tip.style.left=Math.max(0,Math.min(Math.max(0,wrect.width-140),left))+'px';tip.style.top='6px';
+    tip.classList.toggle('scroll',tip.scrollHeight>tip.clientHeight+2);  // 多天叠加读数超长时才允许在浮层内滚动
   }
   wrap.addEventListener('mousemove',e=>update(e));
   wrap.addEventListener('mouseleave',hide);
   wrap.addEventListener('touchmove',e=>update(e),{passive:true});
+  if(zScroll){
+    // 双指捏合缩放时间轴（1×~4×）：以两指中点为锚；单指左右滑动走原生横向滚动
+    let pinch=null;
+    const pinchDist=ts=>Math.hypot(ts[0].clientX-ts[1].clientX,ts[0].clientY-ts[1].clientY);
+    zScroll.addEventListener('touchstart',e=>{
+      if(e.touches.length===2){
+        const r=zScroll.getBoundingClientRect();
+        const midX=(e.touches[0].clientX+e.touches[1].clientX)/2;
+        pinch={d:pinchDist(e.touches)||1,z:zLevel,anchor:(midX-r.left+zScroll.scrollLeft)/Math.max(1,zScroll.scrollWidth),pad:midX-r.left};
+      }
+    },{passive:true});
+    zScroll.addEventListener('touchmove',e=>{
+      if(pinch&&e.touches.length===2){
+        e.preventDefault();
+        const z=Math.max(1,Math.min(4,Math.round(pinch.z*pinchDist(e.touches)/pinch.d*2)/2));
+        if(z!==zLevel)applyZoom(z,{anchor:pinch.anchor,pad:pinch.pad});
+      }
+    },{passive:false});
+    const endPinch=e=>{if(!e.touches||e.touches.length<2)pinch=null};
+    zScroll.addEventListener('touchend',endPinch);zScroll.addEventListener('touchcancel',endPinch);
+    // 桌面：放大后滚轮横向滚动看时段（滚到两端后不拦截，页面仍可上下滚）
+    zScroll.addEventListener('wheel',e=>{
+      if(zLevel<=1)return;
+      const d=Math.abs(e.deltaY)>Math.abs(e.deltaX)?e.deltaY:e.deltaX;if(!d)return;
+      const before=zScroll.scrollLeft;zScroll.scrollLeft+=d;
+      if(zScroll.scrollLeft!==before)e.preventDefault();
+    },{passive:false});
+  }
 
   // 视图标签切换
   host.querySelectorAll('.pt-tab').forEach(b=>{b.onclick=()=>{
@@ -1644,6 +1773,7 @@ function renderPlatform(host,prov,dates,curView,state){
       const r=qctl.setRecentDays(7);if(r&&r.length)fsDates=r;
       state.vis={};state.dateOff={};
     }
+    state.xZoom=1;
     const ov=document.createElement('div');ov.className='pt-fullscreen';
     ov.innerHTML='<div class="pt-fs-card"><div class="pt-fs-status"><span>9:41</span><span>●●● ▰</span></div>'
       +'<div class="pt-fs-acts">'
@@ -1665,16 +1795,27 @@ function renderPlatform(host,prov,dates,curView,state){
     let lastOrient='';
     const syncOrient=()=>{
       const topMob=!!window.__ORI_TOP_MOB;
-      const rot=topMob&&window.innerHeight>window.innerWidth;  // 物理竖屏 + 全屏 → 旋转舞台呈横屏
+      // 真机顶层全屏且无法原生全屏/锁横屏（微信内置浏览器等）：页面固定为设备横屏逻辑尺寸，旋转手机只整体等比缩放，不重排
+      const useFit=topMob&&window.self===window.top&&!!window.__FS_GEO;
+      const geo=useFit?window.__FS_GEO():null;
+      const rot=useFit?geo.rot:(topMob&&window.innerHeight>window.innerWidth);  // 物理竖屏 + 全屏 → 旋转舞台呈横屏
       ov.classList.add('pt-fs-real');
       ov.classList.toggle('pt-fs-rot',rot);
-      // 旋转舞台按视口实际像素写死宽高：微信/旧版 WebKit 不认 dvh/dvw 时，舞台也不会塌成半屏
-      if(rot){ov.style.width=window.innerHeight+'px';ov.style.height=window.innerWidth+'px'}
-      else{ov.style.width='';ov.style.height=''}
-      const stageW=rot?window.innerHeight:window.innerWidth;
+      ov.classList.toggle('pt-fs-fit',useFit);
+      if(useFit){
+        ov.style.width=geo.W+'px';ov.style.height=geo.H+'px';
+        ov.style.left='50%';ov.style.top='50%';ov.style.right='auto';ov.style.bottom='auto';
+        ov.style.transform=geo.tf;
+      }else{
+        // 旋转舞台按视口实际像素写死宽高：微信/旧版 WebKit 不认 dvh/dvw 时，舞台也不会塌成半屏
+        if(rot){ov.style.width=window.innerHeight+'px';ov.style.height=window.innerWidth+'px'}
+        else{ov.style.width='';ov.style.height=''}
+        ov.style.left='';ov.style.top='';ov.style.right='';ov.style.bottom='';ov.style.transform='';
+      }
+      const stageW=useFit?geo.W:(rot?window.innerHeight:window.innerWidth);
       ov.classList.toggle('pt-fs-narrow',stageW<=839);
       if(window.__ORI_SYNC)window.__ORI_SYNC();
-      const key=rot+'|'+(stageW<=839);
+      const key=(useFit?'fit':rot)+'|'+(stageW<=839);
       if(key!==lastOrient){lastOrient=key;requestAnimationFrame(()=>{if(ov._renderFs)ov._renderFs();else alignFsActs(ov)})}
     };
     const onResize=()=>syncOrient();
@@ -1695,7 +1836,7 @@ function renderPlatform(host,prov,dates,curView,state){
     const closeFs=()=>{
       DR.close();  // 收起日期弹层，避免退出后残留在页面上
       if(snap&&qctl&&qctl.restore)qctl.restore(snap);  // 恢复主页面进入前的日期选择
-      state.vis={};state.dateOff={};state.fsTableOpen=false;
+      state.vis={};state.dateOff={};state.xZoom=1;state.fsTableOpen=false;
       // 退出真横屏：解锁方向 + 退出原生全屏 + 移除监听/提示，回到竖屏
       window.removeEventListener('resize',onResize);
       window.removeEventListener('orientationchange',onResize);
@@ -1763,7 +1904,7 @@ function renderPlatform(host,prov,dates,curView,state){
   // 下载带内嵌折线图的 Excel（数据表 + 图表两个 sheet）
   host.querySelector('#ptDownload').onclick=()=>{
     const provName=(PFB.provinces&&PFB.provinces[prov])||prov;
-    const u8=buildPriceXlsx(provName,view,axis,daySeries,visible);
+    const u8=buildPriceXlsx(provName,view,tableAxis,daySeries,visibleForTable);
     const blob=new Blob([u8],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
     const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=view.label+'_'+provName+'_数据表与图表.xlsx';a.click();URL.revokeObjectURL(a.href);
     toast('已下载带图表的 Excel');
@@ -1827,17 +1968,19 @@ window.DR=(function(){
       const SW=stage.offsetWidth||stage.clientWidth,SH=stage.offsetHeight||stage.clientHeight;
       const fr=cur.field.getBoundingClientRect();
       const rot=stage.classList.contains('pt-fs-rot')||stage.classList.contains('wx-fs-rot');
+      // 固定舞台整体缩放（pt-fs-fit）时，视口像素需除以缩放比换算回舞台逻辑坐标
+      const sc=(rot?(SH?sr.width/SH:1):(SW?sr.width/SW:1))||1;
       let fl,ft,fh;
       if(rot){
         // 顺时针旋转 90°：视口坐标反算回舞台本地坐标（未旋转坐标系）
-        fl=fr.top-sr.top;
-        ft=SH-(fr.right-sr.left);
-        fh=fr.right-fr.left;
+        fl=(fr.top-sr.top)/sc;
+        ft=SH-(fr.right-sr.left)/sc;
+        fh=(fr.right-fr.left)/sc;
       }else{
         // 未旋转的全屏舞台（桌面横屏 / 安卓原生全屏+锁横屏）：舞台即视口，直接取相对舞台的坐标
-        fl=fr.left-sr.left;
-        ft=fr.top-sr.top;
-        fh=fr.bottom-fr.top;
+        fl=(fr.left-sr.left)/sc;
+        ft=(fr.top-sr.top)/sc;
+        fh=(fr.bottom-fr.top)/sc;
       }
       const W=Math.round(Math.min(248,SW-16));
       pop.style.width=W+'px';
@@ -2019,8 +2162,7 @@ const trigger=document.getElementById('ddTrigger');
  let focusDate=LATEST_DATE;
  // 色点与图上一致：按选中日期在渐变色带上取色，未选中的灰点。
  const colOf=d=>{const sel=QDATA.dates.filter(x=>selected.has(x));return selected.has(d)?PT_COLORS[sel.length>1?Math.round(sel.indexOf(d)/(sel.length-1)*(PT_COLORS.length-1)):PT_COLORS.length-1]:'#d8d0de'};
- const state={view:'day',vis:{},dateOff:{},win:48,show:{actual:true,forecast:true},tableOpen:false,fsTableOpen:false};
- const MAXD=31;  // 最多选 31 天：≤7 天按明细时点对比，>7 天自动切成「按日聚合」视图
+ const state={view:'day',vis:{},dateOff:{},xMode:'multi',win:48,xZoom:1,show:{actual:true,forecast:true},tableOpen:false,fsTableOpen:false};
 
  const selDates=()=>QDATA.dates.filter(d=>selected.has(d));
  function placeholderMetrics(){
@@ -2044,7 +2186,8 @@ const trigger=document.getElementById('ddTrigger');
    renderPlatform(document.getElementById('ptHost'),pid,datesSel,state.view,state);
  }
  function setRange(arr){
-   const ds=(arr||[]).filter(d=>QDATA.dates.indexOf(d)>=0).sort();
+   let ds=(arr||[]).filter(d=>QDATA.dates.indexOf(d)>=0).sort();
+   if(ds.length>PT_MAXD){ds=ds.slice(-PT_MAXD);toast('最多同时对比 '+PT_MAXD+' 天，已取最近 '+PT_MAXD+' 天');}
    selected=new Set(ds);
    focusDate=ds.length?ds[ds.length-1]:null;
    if(trigger._drConf)DR.refresh(trigger);
@@ -2052,7 +2195,7 @@ const trigger=document.getElementById('ddTrigger');
  }
 
  provSel.onchange=()=>{state.vis={};state.dateOff={};render()};
- DR.mount({field:trigger,dates:()=>QDATA.dates,sel:()=>selDates(),max:MAXD,onChange:setRange});
+ DR.mount({field:trigger,dates:()=>QDATA.dates,sel:()=>selDates(),max:PT_MAXD,onChange:setRange});
  render();
  // 暴露给横屏全屏的日期控件：与主页面共用同一份日期选择状态
  window.__QCTL={
@@ -2060,7 +2203,7 @@ const trigger=document.getElementById('ddTrigger');
      selected=new Set([LATEST_DATE]);
      focusDate=LATEST_DATE;
      provSel.value=QDATA.provinces[0].code;
-     state.view='day';state.vis={};state.dateOff={};state.win=48;state.show={actual:true,forecast:true};state.tableOpen=false;state.fsTableOpen=false;
+     state.view='day';state.vis={};state.dateOff={};state.xMode='multi';state.win=48;state.xZoom=1;state.show={actual:true,forecast:true};state.tableOpen=false;state.fsTableOpen=false;
      DR.close();
      if(trigger._drConf)DR.refresh(trigger);
      render();
@@ -2072,6 +2215,7 @@ const trigger=document.getElementById('ddTrigger');
    snapshot:()=>({selected:new Set(selected)}),
    setRecentDays:n=>{
      const all=QDATA.dates;if(!all.length)return[];
+     n=Math.max(1,Math.min(PT_MAXD,Number(n)||1));
      selected=new Set(all.slice(-n));focusDate=all[all.length-1];
      if(trigger._drConf)DR.refresh(trigger);
      render();
@@ -2120,10 +2264,9 @@ const trigger=document.getElementById('ddTrigger');
 
   let selected=new Set([UL_LATEST]);
   let focusDate=UL_LATEST;
-  const ulState={view:'userload',vis:{},dateOff:{},win:48,show:{actual:true,forecast:true},tableOpen:false,fsTableOpen:false,company:'',
+  const ulState={view:'userload',vis:{},dateOff:{},xMode:'multi',win:48,xZoom:1,show:{actual:true,forecast:true},tableOpen:false,fsTableOpen:false,company:'',
                  cardHost:document.getElementById('ulCards')};
   const colOf=d=>{const sel=ULDATES.filter(x=>selected.has(x));return selected.has(d)?PT_COLORS[sel.length>1?Math.round(sel.indexOf(d)/(sel.length-1)*(PT_COLORS.length-1)):PT_COLORS.length-1]:'#d8d0de'};
-  const MAXD=31;  // 最多选 31 天：≤7 天按明细时点对比，>7 天自动切成「按日聚合」视图
 
   const selDates=()=>ULDATES.filter(d=>selected.has(d));
   ulState.dctl={allDates:()=>ULDATES.slice(),selectedDates:()=>selDates(),setRange:arr=>setRange(arr)};  // 全屏日期控件用负荷自己的日期状态
@@ -2142,7 +2285,8 @@ const trigger=document.getElementById('ddTrigger');
     renderPlatform(document.getElementById('ulPtHost'),prov,dates,'userload',ulState);
   }
   function setRange(arr){
-    const ds=(arr||[]).filter(d=>ULDATES.indexOf(d)>=0).sort();
+    let ds=(arr||[]).filter(d=>ULDATES.indexOf(d)>=0).sort();
+    if(ds.length>PT_MAXD){ds=ds.slice(-PT_MAXD);toast('最多同时对比 '+PT_MAXD+' 天，已取最近 '+PT_MAXD+' 天');}
     selected=new Set(ds);
     focusDate=ds.length?ds[ds.length-1]:null;
     if(trigger._drConf)DR.refresh(trigger);
@@ -2151,14 +2295,14 @@ const trigger=document.getElementById('ddTrigger');
 
   provSel.onchange=()=>{ulState.vis={};ulState.dateOff={};syncCompany();render()};
   companySel.onchange=()=>{ulState.company=companySel.value;ulState.vis={};ulState.dateOff={};render()};
-  DR.mount({field:trigger,dates:()=>ULDATES,sel:()=>selDates(),max:MAXD,onChange:setRange});
+  DR.mount({field:trigger,dates:()=>ULDATES,sel:()=>selDates(),max:PT_MAXD,onChange:setRange});
 
   syncCompany();render();
   window.__ULCTL={
     reset:()=>{
       selected=new Set([UL_LATEST]);focusDate=UL_LATEST;
       provSel.value=UL_FIRST||QDATA.provinces[0].code;
-      ulState.view='userload';ulState.vis={};ulState.dateOff={};ulState.win=48;ulState.show={actual:true,forecast:true};
+      ulState.view='userload';ulState.vis={};ulState.dateOff={};ulState.xMode='multi';ulState.win=48;ulState.xZoom=1;ulState.show={actual:true,forecast:true};
       ulState.tableOpen=false;ulState.fsTableOpen=false;ulState.company='';
       DR.close();
       if(trigger._drConf)DR.refresh(trigger);
@@ -2176,7 +2320,7 @@ const WXDATA={"meta":{"source":"meter.zdflower.com 省级气象与电价预测�
   const cards=document.getElementById('wxCards');
   const chartBox=document.getElementById('wxChart'),tableBox=document.getElementById('wxTable');
   const tableWrap=document.getElementById('wxTableWrap'),tableToggle=document.getElementById('wxTableToggle');
-  const periodBox=document.getElementById('wxPeriod'),elBox=document.getElementById('wxEl'),rangeChip=document.getElementById('wxRange'),stackBox=document.getElementById('wxStack');
+  const periodBox=document.getElementById('wxPeriod'),elBox=document.getElementById('wxEl'),stackBox=document.getElementById('wxStack');
   if(!provSel||!cards||!chartBox||!tableBox||!periodBox||!elBox)return;
   const DATA=WXDATA;
   const PROVS=Object.keys(DATA.provinces).map(code=>({code,name:DATA.provinces[code].name}));
@@ -2429,18 +2573,18 @@ const WXDATA={"meta":{"source":"meter.zdflower.com 省级气象与电价预测�
         if(fsLand){
           // 横屏：宽度交给 CSS 网格（左曲线 + 右明细栏），vh 按左栏实际宽度反算，让曲线铺满可用高度
           if(chartBox){chartBox.style.width='';chartBox.style.marginLeft='';chartBox.style.marginRight=''}
-          const legendH=(state.period==='short'&&state.stack==='overlay')?28:0;
-          const usedL=10+14+(rangeChip?rangeChip.offsetHeight:0)+6+legendH;
-          // 横屏全屏的真实高度 = 视口短边（竖持旋转舞台与物理横屏都成立）；同时不超出容器实测高度，
-          // 防止个别内核横屏后 dvh/布局视口仍返回竖屏高度、把卡片撑高导致曲线超高被裁
-          const shortSide=Math.min(window.innerWidth||9999,window.innerHeight||9999);
-          const hdrH=(fsCurve||fsData)?0:35;
-          const availL=Math.max(130,Math.min(fbody.clientHeight,shortSide-hdrH)-usedL);
+          // 与出清全屏同口径：左栏可用高度 = 容器高 - 上下内边距 - 图例标题(22) - 叠加热力图例(27) - 底部模式条(37)
+          const cs=getComputedStyle(fbody);
+          const padT=parseFloat(cs.paddingTop)||0,padB=parseFloat(cs.paddingBottom)||0;
+          const titleH=fsData?0:22;
+          const legendH=(state.period==='short'&&state.stack==='overlay')?19:0;  // 图例 13 + 下边距 6
+          const stackH=(stackBox&&stackBox.style.display!=='none'&&!fsData)?37:0;
+          const availL=Math.max(130,fbody.clientHeight-padT-padB-titleH-legendH-stackH);
           // 横屏（含手机旋转舞台）：宽度由网格按列宽给足，高度直接占满左栏剩余可用高度；
           // 清屏看曲线时左栏即整幅画面，不再按宽度反算导致只占上半截、下方留一片空白
           vh=Math.max(120,Math.min(760,Math.round(availL)));
         }else{
-          const used=10+14+(rangeChip?rangeChip.offsetHeight:0)+16+8+6;  // 要素按钮已绝对定位到右侧，不再占高度
+          const used=10+14+16+8+6;  // 要素按钮已绝对定位到右侧，不再占高度
           const avail=Math.max(150,fbody.clientHeight-used);
           // 内容区右留出竖列键位；竖屏宽度封顶避免把 viewBox 放得过大
           const cw=fsCurve?Math.max(180,availW-RESERVE):Math.min(Math.max(180,availW-RESERVE),544);
@@ -2473,7 +2617,6 @@ const WXDATA={"meta":{"source":"meter.zdflower.com 省级气象与电价预测�
     ].map(c=>'<div class="card"><div class="card-top"><small>'+c.label+'</small><span class="card-ic" aria-hidden="true">'+(METRIC_ICONS[c.label]||FALLBACK_ICON)+'</span></div><p><b>'+fmtNum(c.value,c.unit)+'</b><span>'+c.unit+'</span></p><em>'+c.hint+'</em></div>').join('');
     const el=EL[state.el];
     if(state.period==='long'){
-      if(rangeChip)rangeChip.textContent=daily.length?(daily[0].d+' 至 '+daily[daily.length-1].d+' · '+daily.length+' 天'):'未选日期';
       const series=[{label:el.label+'（'+el.longUnit+'）',color:el.color,data:daily.map(r=>r[state.el])}];
       const tips=daily.map(r=>({t:r.d+(r.cond?' · '+r.cond:''),color:el.color,items:[
         [el.label,fmtNum(r[state.el],''),el.longUnit,el.color]
@@ -2486,13 +2629,11 @@ const WXDATA={"meta":{"source":"meter.zdflower.com 省级气象与电价预测�
         daily.map(r=>[r.d,fmtNum(r.sw,''),fmtNum(r.temp,''),fmtNum(r.wind,''),fmtNum(r.rain,'')]));
     }else{
       if(!hourly.length){
-        if(rangeChip)rangeChip.textContent=applied.size?'无逐时数据':'未选日期';
         chartBox.innerHTML=notice(applied.size
           ?('短期逐时仅覆盖 '+(DATA.meta.shortStart||'')+' 至 '+(DATA.meta.shortEnd||'')+'，请选该区间日期。')
           :'未选日期，请点日期下拉选择。');
         tableBox.innerHTML='';return;
       }
-      if(rangeChip)rangeChip.textContent=hourly[0].t+' 至 '+hourly[hourly.length-1].t+' · '+hourly.length+' 小时';
       const dayIdx={};hourly.forEach((r,i)=>{const d=r.t.slice(0,5);(dayIdx[d]=dayIdx[d]||[]).push(i)});
       const days=Object.keys(dayIdx);
       const fin=v=>v!==null&&v!==undefined&&Number.isFinite(Number(v));
@@ -2520,6 +2661,14 @@ const WXDATA={"meta":{"source":"meter.zdflower.com 省级气象与电价预测�
       }
       tableBox.innerHTML=table('单位：W/m² · °C · m/s · mm/h',['时间','总辐照','气温','风速','降水'],
         hourly.map(r=>[r.t,fmtNum(r.sw,''),fmtNum(r.temp,''),fmtNum(r.wind,''),fmtNum(r.rain,'')]));
+    }
+    // 气象全屏左栏顶部「图例 · …」标题（与出清/负荷全屏同款；普通页不显示）
+    if(fsOpen&&chartBox&&!fsData){
+      const tt=document.createElement('div');tt.className='wx-fs-legend-title';
+      tt.textContent=state.period==='short'
+        ?(state.stack==='overlay'?'图例 · 多天显示（按日期分色，实线逐时预测）':'图例 · 多天显示（按要素分色，实线逐时预测）')
+        :'图例 · 逐日预测（按要素分色，实线预测）';
+      chartBox.insertBefore(tt,chartBox.firstChild);
     }
   }
   provSel.onchange=()=>{state.prov=provSel.value;state.dateOff={};DR.close();initDate();render()};
@@ -2622,7 +2771,7 @@ const WXDATA={"meta":{"source":"meter.zdflower.com 省级气象与电价预测�
     render();
   }
   let fsPh=null,fsEntered=false,rzT=0;
-  const fsNodes=()=>[elBox,chartBox,rangeChip].filter(Boolean);
+  const fsNodes=()=>[elBox,chartBox].filter(Boolean);
   const fsUA=navigator.userAgent;
   const fsInFrame=window.self!==window.top;
   const fsIsMobile=/Android|iPhone|iPad|iPod|Mobile/i.test(fsUA)||fsInFrame;
@@ -2641,15 +2790,26 @@ const WXDATA={"meta":{"source":"meter.zdflower.com 省级气象与电价预测�
     if(!fsMask)return;
     const on=fsMask.classList.contains('on');
     const realFs=!!(document.fullscreenElement===fsMask||document.webkitFullscreenElement===fsMask);
-    // 原生全屏接管时 :fullscreen 会强制 width/height:100%!important、transform:none!important，旋转舞台无效
-    const rot=on&&fsTopMob&&!realFs&&window.innerHeight>window.innerWidth;
+    // 原生全屏接管时 :fullscreen 会强制 width/height:100%!important、transform:none:important，旋转舞台无效
+    // 真机顶层且无法原生全屏/锁横屏（微信内置浏览器等）：固定为设备横屏逻辑尺寸，旋转手机只整体等比缩放，不重排
+    const useFit=on&&fsTopMob&&!realFs&&!fsInFrame&&!!window.__FS_GEO;
+    const geo=useFit?window.__FS_GEO():null;
+    const rot=on&&fsTopMob&&!realFs&&(useFit?geo.rot:window.innerHeight>window.innerWidth);
     fsMask.classList.toggle('wx-fs-rot',rot);
-    // 舞台/全屏层按视口短边写死像素尺寸：不依赖 100dvh（部分内核横屏后 dvh 仍按竖屏高度返回，会把卡片撑高一倍）
-    if(on&&fsTopMob&&!realFs&&!fsInFrame){
-      if(rot){fsMask.style.width=window.innerHeight+'px';fsMask.style.height=window.innerWidth+'px'}
-      else{fsMask.style.width=Math.max(window.innerWidth,window.innerHeight)+'px';fsMask.style.height=Math.min(window.innerWidth,window.innerHeight)+'px'}
-    }else if(rot){fsMask.style.width=window.innerHeight+'px';fsMask.style.height=window.innerWidth+'px'}
-    else{fsMask.style.width='';fsMask.style.height=''}
+    fsMask.classList.toggle('wx-fs-fit',useFit);
+    if(useFit){
+      fsMask.style.width=geo.W+'px';fsMask.style.height=geo.H+'px';
+      fsMask.style.left='50%';fsMask.style.top='50%';fsMask.style.right='auto';fsMask.style.bottom='auto';
+      fsMask.style.transform=geo.tf;
+    }else{
+      fsMask.style.left='';fsMask.style.top='';fsMask.style.right='';fsMask.style.bottom='';fsMask.style.transform='';
+      // 舞台/全屏层按视口短边写死像素尺寸：不依赖 100dvh（部分内核横屏后 dvh 仍按竖屏高度返回，会把卡片撑高一倍）
+      if(on&&fsTopMob&&!realFs&&!fsInFrame){
+        if(rot){fsMask.style.width=window.innerHeight+'px';fsMask.style.height=window.innerWidth+'px'}
+        else{fsMask.style.width=Math.max(window.innerWidth,window.innerHeight)+'px';fsMask.style.height=Math.min(window.innerWidth,window.innerHeight)+'px'}
+      }else if(rot){fsMask.style.width=window.innerHeight+'px';fsMask.style.height=window.innerWidth+'px'}
+      else{fsMask.style.width='';fsMask.style.height=''}
+    }
     // 竖排单栏兜底：桌面窄窗；或原生全屏已接管但设备没旋转（锁横屏失败）时按竖屏单栏显示，避免横屏双栏被挤进竖屏
     const nar=on&&!rot&&((realFs&&window.innerHeight>window.innerWidth)||(!fsInFrame&&!fsTopMob&&!realFs&&window.innerHeight>window.innerWidth&&window.innerWidth<520));
     fsMask.classList.toggle('wx-fs-narrow',nar);
@@ -2664,7 +2824,7 @@ const WXDATA={"meta":{"source":"meter.zdflower.com 省级气象与电价预测�
   function openFs(){
     if(!fsMask||!fsBody||fsPh)return;
     const dateDD=document.getElementById('wxDateDD'),dlBtn=document.getElementById('wxDownload');
-    const nodes=[elBox,chartBox,rangeChip,dateDD,periodBox,stackBox,dlBtn,tableWrap].filter(Boolean);
+    const nodes=[elBox,chartBox,dateDD,periodBox,stackBox,dlBtn,tableWrap].filter(Boolean);
     fsPh=nodes.map(n=>{const ph=document.createComment('wx-fs');n.parentNode.insertBefore(ph,n);return ph});
     fsMoved=nodes.slice();
     // 重建全屏结构：左=曲线+区间；右=口径/叠加/下载 + 选择时间 + 详细数据表；最右竖排要素键（绝对定位）
@@ -2676,12 +2836,11 @@ const WXDATA={"meta":{"source":"meter.zdflower.com 省级气象与电价预测�
     if(periodBox)row.appendChild(periodBox);
     if(dlBtn)row.appendChild(dlBtn);
     ctl.appendChild(row);
-    if(stackBox)ctl.appendChild(stackBox);
     side.appendChild(ctl);
     if(dateDD)side.appendChild(dateDD);
     if(tableWrap)side.appendChild(tableWrap);
     if(chartBox)main.appendChild(chartBox);
-    if(rangeChip)main.appendChild(rangeChip);
+    if(stackBox)main.appendChild(stackBox);  // 与出清全屏一致：多天显示/叠加显示放在左图下方（模式条位），右栏只留 顶行→日期→要素按钮→表格
     fsBody.appendChild(main);fsBody.appendChild(side);
     if(trigger&&trigger._drConf&&window.DR)DR.refresh(trigger);  // 输入框同步当前已选日期
     const pv=DATA.provinces[state.prov];
@@ -2709,7 +2868,7 @@ const WXDATA={"meta":{"source":"meter.zdflower.com 省级气象与电价预测�
     if(fsBody)fsBody.innerHTML='';
     fsPh=null;
     clearTimeout(rzT);
-    if(fsMask){fsMask.classList.remove('on','wx-fs-curve','wx-fs-data','wx-fs-rot','wx-fs-narrow');fsMask.style.width='';fsMask.style.height='';fsResetActs()}
+    if(fsMask){fsMask.classList.remove('on','wx-fs-curve','wx-fs-data','wx-fs-rot','wx-fs-fit','wx-fs-narrow');fsMask.style.width='';fsMask.style.height='';fsMask.style.left='';fsMask.style.top='';fsMask.style.right='';fsMask.style.bottom='';fsMask.style.transform='';fsResetActs()}
     if(window.__ORI_SYNC)window.__ORI_SYNC();
     document.body.style.overflow='';
     if(fsTip)fsTip.style.display='none';
@@ -2792,7 +2951,7 @@ const WXDATA={"meta":{"source":"meter.zdflower.com 省级气象与电价预测�
     {key:'powerExport',name:'外来受电/外送相关',short:'外送相关',unit:'MW'}
   ];
   const TAB_FIELDS=DC_FIELDS.filter(f=>f.tab);
-  const state={el:'load',selected:new Set([DC_LATEST]),tableOpen:false,dateOff:{}};
+  const state={el:'load',selected:new Set([DC_LATEST]),tableOpen:false,dateOff:{},xMode:'multi',vis:{},win:48,xZoom:1};  // xMode：multi=多天显示（默认，日期顺排连续时间轴）/ overlay=叠加显示（按日期分色叠在 24h 轴）
   let fsCtx=null;  // 披露数据全屏上下文（仅本板块使用）
   const pad2=n=>String(n).padStart(2,'0');
   function hashSeed(str){let h=2166136261;for(let i=0;i<str.length;i++){h^=str.charCodeAt(i);h=Math.imul(h,16777619)}return (h>>>0)/4294967295}
@@ -2828,43 +2987,91 @@ const WXDATA={"meta":{"source":"meter.zdflower.com 省级气象与电价预测�
     return rows;
   }
   const selDates=()=>DC_DATES.filter(d=>state.selected.has(d));
+  // 粒度（窗口）：与出清电价/用户负荷同一套口径——原始示例明细 96 点/天（15 分钟）；96=原样，48/24/12=相邻两点取均值合成 48 点后按步长抽稀，不补造更细数据
+  const DC_WIN_OPTS=[{n:96,label:'96 点 / 15分'},{n:48,label:'48 点 / 30分'},{n:24,label:'24 点 / 1小时'},{n:12,label:'12 点 / 2小时'}];
+  const dcWin=()=>{const w=DC_WIN_OPTS.some(o=>o.n===state.win)?state.win:48;state.win=w;return w};
+  function dcRows(prov,d){
+    const raw=sampleDay(prov,d);
+    const win=dcWin();
+    if(win===96)return raw;
+    const step=48/win;
+    const base=[];
+    for(let i=0;i<raw.length;i+=2){
+      const a=raw[i],b=raw[i+1],o={t:a.t};
+      DC_FIELDS.forEach(f=>{o[f.key]=b?Math.round((a[f.key]+b[f.key])/2*100)/100:a[f.key]});
+      base.push(o);
+    }
+    return base.filter((_,i)=>i%step===0).slice(0,win);
+  }
   function cellVal(v,u){
     if(typeof v!=='number')return v;
     return u==='元/MWh'?v.toFixed(2):v.toLocaleString('zh-CN',{maximumFractionDigits:1});
   }
-  function tblHtml(rows){
-    let s='<table><thead><tr><th>时间</th>'+DC_FIELDS.map(f=>'<th title="'+f.name+'">'+f.short+'</th>').join('')+'</tr></thead><tbody>';
-    rows.forEach(r=>{
-      s+='<tr><th>'+r.t+'</th>'+DC_FIELDS.map(f=>'<td>'+cellVal(r[f.key],f.unit)+'</td>').join('')+'</tr>';
+  function tblHtml(list){
+    let s='<table><thead><tr><th>日期</th><th>时间</th>'+DC_FIELDS.map(f=>'<th title="'+f.name+'">'+f.short+'</th>').join('')+'</tr></thead><tbody>';
+    list.forEach(({date,rows})=>{
+      rows.forEach(r=>{
+        s+='<tr><th>'+date.slice(5)+'</th><th>'+r.t+'</th>'+DC_FIELDS.map(f=>'<td>'+cellVal(r[f.key],f.unit)+'</td>').join('')+'</tr>';
+      });
     });
     return s+'</tbody></table>';
+  }
+  function dcCsvText(){
+    const prov=provSel.value,dates=selDates(),list=(dates.length?dates:[DC_LATEST]);
+    const head=['日期','时间'].concat(DC_FIELDS.map(f=>f.name+(f.unit&&f.unit!=='—'?'('+f.unit+')':'')));
+    const esc=v=>{const t=String(v==null?'':v);return /[",\n]/.test(t)?'"'+t.replace(/"/g,'""')+'"':t};
+    const out=[head.join(',')];
+    list.forEach(d=>{dcRows(prov,d).forEach(r=>{out.push([d,r.t].concat(DC_FIELDS.map(f=>r[f.key])).map(esc).join(','))})});
+    return '\uFEFF'+out.join('\r\n');
   }
   function dcHtml(inFull,ov){
     const prov=provSel.value;
     const dates=selDates();
     const dLast=dates[dates.length-1]||DC_LATEST;
-    const rows=sampleDay(prov,dLast);
     const cur=TAB_FIELDS.find(f=>f.key===state.el)||TAB_FIELDS[0];
+    const xMode=state.xMode==='overlay'?'overlay':'multi';  // 与出清电价/用户负荷同一套：multi=多天显示（日期顺排在连续时间轴，一条指标线）；overlay=叠加显示（每天一条线叠在 24 小时轴，按日分色）
+    const isMulti=xMode==='multi',multiDays=dates.length>1;
+    const xZoomInit=Math.max(1,Math.min(4,Number(state.xZoom)||1));state.xZoom=xZoomInit;
     const colorOf=d=>PT_COLORS[dates.length>1?Math.round(dates.indexOf(d)/(dates.length-1)*(PT_COLORS.length-1)):PT_COLORS.length-1];
     const ylab=cur.unit==='元/MWh'
       ?'<span class="pt-ylab-lb">价格&nbsp;</span><span class="pt-ylab-u">¥/MWh</span>'
       :'<span class="pt-ylab-lb">'+cur.short+'&nbsp;</span><span class="pt-ylab-u">/MW</span>';
-    const legend='<div class="pt-legend">'+dates.map(d=>'<div class="pt-lg-group'+(state.dateOff[d]?' off':'')+'" data-date="'+d+'"><span class="pt-lg-date">'+d.slice(5)+'日</span><span class="pt-lg'+(state.dateOff[d]?' off':'')+'"><i style="border-color:'+colorOf(d)+';color:'+colorOf(d)+'"></i>'+cur.short+'</span></div>').join('')+'</div>';
+    const legend=isMulti
+      ?'<div class="pt-legend pt-legend-multi"><span class="pt-lg pt-mlg'+(state.vis[cur.key]===false?' off':'')+'" data-mkey="'+cur.key+'" role="button" tabindex="0" title="点击隐藏/显示'+cur.name+'曲线"><i style="border-color:#0e9aa7;color:#0e9aa7"></i>'+cur.name+'</span></div>'
+      :'<div class="pt-legend">'+dates.map(d=>'<div class="pt-lg-group'+(state.dateOff[d]?' off':'')+'" data-date="'+d+'"><span class="pt-lg-date">'+d.slice(5)+'日</span><span class="pt-lg'+(state.dateOff[d]?' off':'')+'"><i style="border-color:'+colorOf(d)+';color:'+colorOf(d)+'"></i>'+cur.short+'</span></div>').join('')+'</div>';
+    const win=dcWin();
+    const winSel='<span class="pt-win" id="dcWinWrap"><button class="pt-win-btn" id="dcWinBtn" type="button" aria-haspopup="listbox" aria-expanded="false">'+((DC_WIN_OPTS.find(o=>o.n===win)||DC_WIN_OPTS[0]).label)+'<i>▾</i></button>'
+      +'<div class="pt-win-menu" id="dcWinMenu" role="listbox">'+DC_WIN_OPTS.map(o=>'<button type="button" role="option" data-n="'+o.n+'"'+(o.n===win?' class="on" aria-selected="true"':'')+'>'+o.label+'</button>').join('')+'</div></span>';
+    const dlBtn='<button class="pt-dl" id="dcDownload">↓ 下载</button>';
     const tabs=TAB_FIELDS.map(f=>'<button class="pt-tab'+(f.key===state.el?' on':'')+'" data-ek="'+f.key+'">'+f.short+'</button>').join('');
-    const chartBlock='<div class="qchart-wrap"><svg class="chart qchart" viewBox="0 0 340 150"></svg></div>';
-    const clip='<div class="pt-clip">'+dates.length+' 天 · 96 点 · 15 分钟/点</div>';
-    const tableBlock='<div class="pt-table-wrap"'+(inFull?'':' style="display:'+(state.tableOpen?'block':'none')+'"')+'>'+tblHtml(rows)+'</div>';
+    // 图表容器与出清/负荷一致：pt-zd（时间轴缩放+横滑、左侧固定纵轴、十字线读数）
+    const chartBlock='<div class="qchart-wrap pt-zd" id="dcWrap"><div class="pt-zscroll" id="dcScroll"><div class="pt-zinner" id="dcInner">'
+      +'<svg class="chart qchart" id="dcChart" viewBox="0 0 340 150"></svg>'
+      +'<svg class="qoverlay" id="dcOverlay" viewBox="0 0 340 150"></svg>'
+      +'</div></div><svg class="pt-yfix" id="dcYFix" aria-hidden="true"></svg><div class="qtip" id="dcTip"></div></div>';
+    // 底部模式条与出清/负荷同一套：左侧缩放区（− 1× ＋），右侧「多天显示 / 叠加显示」切换键；单天只留缩放区
+    const zctl='<span class="pt-zctl"><button type="button" class="pt-zb" data-xz="-1" aria-label="缩小时间轴" title="缩小时间轴"'+(xZoomInit<=1?' disabled':'')+'>−</button>'
+      +'<span class="pt-zlv">'+xZoomInit+'×</span>'
+      +'<button type="button" class="pt-zb" data-xz="1" aria-label="放大时间轴" title="放大时间轴（放大后可左右滑动看时段）"'+(xZoomInit>=4?' disabled':'')+'>＋</button></span>';
+    const xmBtn=multiDays
+      ?'<button type="button" class="pt-xmode '+(isMulti?'multi':'overlay')+'" id="dcXMode" aria-pressed="'+(isMulti?'true':'false')+'" title="'+(isMulti?'当前：多天显示（所选日期顺排在连续时间轴上）· 点击切到叠加显示（每天一条线叠在 24 小时轴上）':'当前：叠加显示（每天一条线叠在 24 小时轴上）· 点击切到多天显示（所选日期顺排在连续时间轴上）')+'"><span class="pt-xm-ic" aria-hidden="true">⇄</span>'+(isMulti?'多天显示':'叠加显示')+'</button>'
+      :'';
+    const modeBar='<div class="pt-clip pt-modebar">'+zctl+xmBtn+'</div>';
+    // 明细表与出清同口径：列出所选各天（叠加显示下被隐藏的日期不进表）
+    const tDates=isMulti?dates.slice():dates.filter(d=>!state.dateOff[d]);
+    const tList=(tDates.length?tDates:[dLast]).map(d=>({date:d,rows:dcRows(prov,d)}));
+    const tableBlock='<div class="pt-table-wrap"'+(inFull?'':' style="display:'+(state.tableOpen?'block':'none')+'"')+'>'+tblHtml(tList)+'</div>';
     if(inFull){
       const clear=ov&&(ov.classList.contains('pt-curve')||ov.classList.contains('pt-data'));
       const vbtns=clear?'<div class="pt-fs-vbtns">'+tabs+'</div>':'';
       const fsDate=clear?'':'<div class="fs-date"><button class="dr-field" id="dcFsDateTrigger" type="button"></button></div>';
       const sideTabs=clear?'':'<div class="pt-tabs pt-tabs-v" id="dcFsEl">'+tabs+'</div>';
-      return '<div class="pt-ls-grid"><div class="pt-ls-main"><div class="pt-ls-legend-title">图例 · 按日期分色（示例数据）</div>'+legend+chartBlock+clip+'</div>'
-        +'<div class="pt-ls-side"><div class="pt-chart-hd"><span class="pt-hd-l"><span class="pt-ylab">'+ylab+'</span></span></div>'
+      return '<div class="pt-ls-grid"><div class="pt-ls-main"><div class="pt-ls-legend-title">图例 · '+(isMulti?'多天显示（按数据类型分色，实线）':'按日期分色（实线）')+'</div>'+legend+chartBlock+modeBar+'</div>'
+        +'<div class="pt-ls-side"><div class="pt-chart-hd"><span class="pt-hd-l"><span class="pt-ylab">'+ylab+'</span>'+winSel+dlBtn+'</span></div>'
         +vbtns+fsDate+sideTabs+tableBlock+'</div></div>';
     }
-    return '<div class="pt-chart-hd"><span class="pt-hd-l"><span class="pt-ylab">'+ylab+'</span></span><span class="pt-hd-r"><button class="pt-full" id="dcFull">全屏</button></span></div>'
-      +legend+chartBlock+clip
+    return '<div class="pt-chart-hd"><span class="pt-hd-l"><span class="pt-ylab">'+ylab+'</span>'+winSel+dlBtn+'</span><span class="pt-hd-r"><button class="pt-full" id="dcFull">全屏</button></span></div>'
+      +legend+chartBlock+modeBar
       +'<div class="pt-tabs pt-tabs-v" id="dcEl">'+tabs+'</div>'
       +'<button class="pt-table-toggle'+(state.tableOpen?' on':'')+'" id="dcTableToggle">'+(state.tableOpen?'收起详细数据 ▴':'详细数据 ▾')+'</button>'
       +tableBlock;
@@ -2876,35 +3083,187 @@ const WXDATA={"meta":{"source":"meter.zdflower.com 省级气象与电价预测�
     const prov=provSel.value;
     const dates=selDates();
     const dLast=dates[dates.length-1]||DC_LATEST;
-    const rows=sampleDay(prov,dLast);
+    const rows=dcRows(prov,dLast);
     const cur=TAB_FIELDS.find(f=>f.key===state.el)||TAB_FIELDS[0];
     const colorOf=d=>PT_COLORS[dates.length>1?Math.round(dates.indexOf(d)/(dates.length-1)*(PT_COLORS.length-1)):PT_COLORS.length-1];
-    const svg=target.querySelector('svg.qchart');
+    const xMode=state.xMode==='overlay'?'overlay':'multi';state.xMode=xMode;
+    const isMulti=xMode==='multi',multiDays=dates.length>1;
+    const baseAxis=rows.map(r=>r.t);
+    // 多天显示：X 轴=所选日期顺排的连续时间（MM-DD HH:MM），一条指标线；叠加显示：X 轴=00:00~23:45，每天一条线
+    const chartAxis=isMulti&&multiDays?[].concat.apply([],dates.map(d=>baseAxis.map(t=>d.slice(5)+' '+t))):baseAxis;
+    const xCount=chartAxis.length;
+    const svg=target.querySelector('#dcChart');
+    const zScroll=target.querySelector('#dcScroll'),zInner=target.querySelector('#dcInner'),zYFix=target.querySelector('#dcYFix');
+    const overlay=target.querySelector('#dcOverlay'),tip=target.querySelector('#dcTip'),wrap=target.querySelector('#dcWrap');
+    let zLevel=Math.max(1,Math.min(4,Number(state.xZoom)||1));state.xZoom=zLevel;
+    let curSeries=[];
+    const ptAt=(se,idx)=>{if(!isMulti)return se.data[idx];if(!se._m){se._m={};se.data.forEach(p=>{se._m[p.idx]=p})}return se._m[idx]};
+    function hideTip(){if(overlay)overlay.innerHTML='';if(tip)tip.style.display='none'}
     const drawDcChart=()=>{
       if(!svg)return;
       const allVals=[];
       dates.forEach(d=>{
-        const ra=d===dLast?rows:sampleDay(prov,d);
+        const ra=d===dLast?rows:dcRows(prov,d);
         ra.forEach(r=>allVals.push(r[cur.key]));
       });
-      const series=dates.filter(d=>!state.dateOff[d]).map(d=>{
-        const rr=d===dLast?rows:sampleDay(prov,d);
-        return {key:d,color:colorOf(d),data:rr.map((r,i)=>({idx:i,v:r[cur.key]}))};
-      });
-      // 全部日期被点隐藏时用 frameVals 保留坐标轴/网格，曲线本身消失
-      lineChart(svg,series,{zero:true,xCount:96,axisHours:rows.map(r=>r.t),frameVals:allVals});
+      let series;
+      if(isMulti){
+        // 多天显示：当前指标跨所选日期连成一条线；点指标图例可整条隐藏（坐标轴/网格保留）
+        const data=[];
+        if(state.vis[cur.key]!==false)dates.forEach((d,di)=>{
+          const ra=d===dLast?rows:dcRows(prov,d);
+          ra.forEach((r,k)=>{data.push({idx:di*rows.length+k,v:r[cur.key]})});
+        });
+        series=data.length?[{key:cur.key,name:cur.name,color:'#0e9aa7',data:data}]:[];
+      }else{
+        series=dates.filter(d=>!state.dateOff[d]).map(d=>{
+          const rr=d===dLast?rows:dcRows(prov,d);
+          return {key:d,date:d,color:colorOf(d),data:rr.map((r,i)=>({idx:i,v:r[cur.key]}))};
+        });
+      }
+      curSeries=series;
+      // 全部曲线被隐藏时用 frameVals 保留坐标轴/网格，曲线本身消失
+      lineChart(svg,series,{zero:true,xCount:xCount,axisHours:chartAxis,frameVals:allVals});
     };
-    drawDcChart();
-    // 点日期图例整组切换当天曲线显隐（与出清电价/用户负荷一致；普通页与全屏共用）
+    // 时间轴放大后纵轴刻度会被滚出视口：左侧叠一层固定纵轴（与出清/负荷一致）
+    const drawYFix=()=>{
+      const geo=svg&&svg._geo;
+      if(!zYFix||!geo||zLevel<=1){if(zYFix){zYFix.style.display='none';zYFix.innerHTML=''};return}
+      const YW=geo.pad.l,Hh=geo.H;
+      zYFix.setAttribute('viewBox','0 0 '+YW+' '+Hh);zYFix.style.width=YW+'px';zYFix.style.height=Hh+'px';
+      let out='<rect x="0" y="0" width="'+YW+'" height="'+Hh+'" fill="#fff"/>';
+      for(let v=geo.min;v<=geo.max+geo.step*1e-6;v+=geo.step){
+        const yy=geo.y(v).toFixed(1);
+        out+='<line x1="'+(geo.pad.l-5)+'" y1="'+yy+'" x2="'+geo.pad.l+'" y2="'+yy+'" stroke="#eee9f2" stroke-width="1"/>';
+        out+='<text class="axis-label" x="'+(geo.pad.l-6)+'" y="'+(Number(yy)+3).toFixed(1)+'" text-anchor="end">'+axisNum(v,geo.step)+'</text>';
+      }
+      zYFix.innerHTML=out;zYFix.style.display='block';
+    };
+    if(zInner)zInner.style.width=(zLevel*100)+'%';
+    const redraw=()=>{hideTip();drawDcChart();drawYFix();};
+    redraw();
+    // 点日期图例整组切换当天曲线显隐（叠加显示；与出清电价/用户负荷一致；普通页与全屏共用）
     target.querySelectorAll('.pt-lg-group[data-date]').forEach(el=>{
       el.onclick=()=>{
         const d=el.dataset.date;
         state.dateOff[d]=!state.dateOff[d];
         el.classList.toggle('off',!!state.dateOff[d]);
         el.querySelectorAll('.pt-lg').forEach(li=>li.classList.toggle('off',!!state.dateOff[d]));
-        drawDcChart();
+        redraw();
       };
     });
+    // 多天显示：点指标图例整条线隐藏/显示
+    target.querySelectorAll('.pt-mlg[data-mkey]').forEach(el=>{
+      el.onclick=()=>{const k=el.dataset.mkey;state.vis[k]=state.vis[k]===false?true:false;el.classList.toggle('off',state.vis[k]===false);redraw();};
+      el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();el.click()}};
+    });
+    // 多天显示 / 叠加显示 切换（与价格页同一套切换键；普通页与全屏共用）
+    const dxm=target.querySelector('#dcXMode');
+    if(dxm)dxm.onclick=e=>{e.stopPropagation();state.xMode=xMode==='multi'?'overlay':'multi';state.vis={};state.dateOff={};renderAll();};
+    // 时间轴缩放（1×~4×，步进 0.5×）：与出清/负荷同一套按钮 + 双指捏合 + 横向滑动
+    const syncZoomUI=()=>{
+      const lv=target.querySelector('.pt-zlv');if(lv)lv.textContent=zLevel+'×';
+      target.querySelectorAll('.pt-zb').forEach(b=>{const d=Number(b.dataset.xz);b.disabled=d<0?zLevel<=1:zLevel>=4;});
+    };
+    const applyZoom=(z,opts)=>{
+      opts=opts||{};
+      z=Math.max(1,Math.min(4,Math.round(z*2)/2));
+      if(!zScroll||!zInner||z===zLevel&&opts.force!==true)return;
+      const oldMax=zScroll.scrollWidth-zScroll.clientWidth;
+      const frac=opts.anchor!=null?opts.anchor:(oldMax>0?zScroll.scrollLeft/oldMax:0);
+      zLevel=z;state.xZoom=z;
+      zInner.style.width=(z*100)+'%';
+      const max=zScroll.scrollWidth-zScroll.clientWidth;
+      if(max<=0)zScroll.scrollLeft=0;
+      else if(opts.anchor!=null)zScroll.scrollLeft=Math.max(0,Math.min(max,Math.round(frac*zScroll.scrollWidth-(opts.pad||0))));
+      else zScroll.scrollLeft=Math.max(0,Math.min(max,Math.round(frac*max)));
+      hideTip();drawDcChart();drawYFix();syncZoomUI();
+    };
+    target.querySelectorAll('.pt-zb').forEach(b=>{b.onclick=e=>{e.stopPropagation();applyZoom(zLevel+Number(b.dataset.xz));}});
+    if(zScroll){
+      let pinch=null;
+      const pinchDist=ts=>Math.hypot(ts[0].clientX-ts[1].clientX,ts[0].clientY-ts[1].clientY);
+      zScroll.addEventListener('touchstart',e=>{
+        if(e.touches.length===2){
+          const r=zScroll.getBoundingClientRect();
+          const midX=(e.touches[0].clientX+e.touches[1].clientX)/2;
+          pinch={d:pinchDist(e.touches)||1,z:zLevel,anchor:(midX-r.left+zScroll.scrollLeft)/Math.max(1,zScroll.scrollWidth),pad:midX-r.left};
+        }
+      },{passive:true});
+      zScroll.addEventListener('touchmove',e=>{
+        if(pinch&&e.touches.length===2){
+          e.preventDefault();
+          const z=Math.max(1,Math.min(4,Math.round(pinch.z*pinchDist(e.touches)/pinch.d*2)/2));
+          if(z!==zLevel)applyZoom(z,{anchor:pinch.anchor,pad:pinch.pad});
+        }
+      },{passive:false});
+      const endPinch=e=>{if(!e.touches||e.touches.length<2)pinch=null};
+      zScroll.addEventListener('touchend',endPinch);zScroll.addEventListener('touchcancel',endPinch);
+      zScroll.addEventListener('wheel',e=>{
+        if(zLevel<=1)return;
+        const d=Math.abs(e.deltaY)>Math.abs(e.deltaX)?e.deltaY:e.deltaX;if(!d)return;
+        const before=zScroll.scrollLeft;zScroll.scrollLeft+=d;
+        if(zScroll.scrollLeft!==before)e.preventDefault();
+      },{passive:false});
+    }
+    // 悬停/滑动十字线读数（与出清/负荷同款）
+    const tipVal=v=>cur.unit==='元/MWh'?Number(v).toFixed(2):Number(v).toLocaleString('zh-CN',{maximumFractionDigits:2});
+    function updateTip(e){
+      if(!curSeries.length)return;
+      if(e.touches&&e.touches.length>1)return;
+      if(e.target&&tip&&tip.contains(e.target))return;
+      const geo=svg&&svg._geo;if(!geo)return;
+      const rect=svg.getBoundingClientRect(),wrect=wrap.getBoundingClientRect();
+      const src=(e.touches&&e.touches[0])||e;
+      const cx=src.clientX!==undefined?src.clientX:rect.left;
+      let px=(cx-rect.left)/rect.width;px=Math.max(0,Math.min(1,px));
+      const l=geo.pad.l/geo.W,r=geo.pad.r/geo.W;let frac=(px-l)/(1-l-r);frac=Math.max(0,Math.min(1,frac));
+      const idx=Math.round(frac*(xCount-1)),x=geo.x(idx);
+      let sv='<line x1="'+x.toFixed(1)+'" y1="'+geo.pad.t+'" x2="'+x.toFixed(1)+'" y2="'+(geo.H-geo.pad.b)+'" stroke="#b9a6c4" stroke-width="1" stroke-dasharray="3 3"/>';
+      curSeries.forEach(se=>{const pt=ptAt(se,idx);if(pt)sv+='<circle cx="'+x.toFixed(1)+'" cy="'+geo.y(pt.v).toFixed(1)+'" r="3.2" fill="'+se.color+'" stroke="#fff" stroke-width="1.2"/>'});
+      overlay.innerHTML=sv;
+      const rowsHtml=isMulti
+        ?curSeries.map(se=>{const p=ptAt(se,idx);if(!p||p.v==null)return '';return '<div class="qr"><span class="qd" style="background:'+se.color+'"></span>'+cur.name+'<span class="qv">'+tipVal(p.v)+'</span></div>'}).join('')
+        :curSeries.map(se=>{const p=se.data[idx];if(!p||p.v==null)return '';return '<div class="qr"><span class="qd" style="background:'+se.color+'"></span>'+(se.date||'').slice(5)+' '+cur.short+'<span class="qv">'+tipVal(p.v)+'</span></div>'}).join('');
+      if(!rowsHtml){tip.style.display='none';return}
+      const tipHtml='<div class="qt">'+(chartAxis[idx]||'')+' · '+cur.name+'</div>'+rowsHtml;
+      if(tip._tipHtml!==tipHtml){tip._tipHtml=tipHtml;tip.innerHTML=tipHtml;}
+      tip.style.display='block';
+      const wx=Math.max(0,Math.min(wrect.width,cx-wrect.left));
+      let left=wx+10;if(left+140>wrect.width)left=wx-150;
+      tip.style.left=Math.max(0,Math.min(Math.max(0,wrect.width-140),left))+'px';tip.style.top='6px';
+      tip.classList.toggle('scroll',tip.scrollHeight>tip.clientHeight+2);
+    }
+    if(wrap){wrap.addEventListener('mousemove',e=>updateTip(e));wrap.addEventListener('mouseleave',hideTip);wrap.addEventListener('touchmove',e=>updateTip(e),{passive:true});}
+    // 下载 CSV（所选各天 × 全部披露字段；与出清页下载键同一位置、同一尺寸）
+    const dl=target.querySelector('#dcDownload');
+    if(dl)dl.onclick=()=>{
+      const provName=(QDATA.provinces.find(p=>p.code===prov)||{}).name||prov;
+      const ds=selDates();
+      const blob=new Blob([dcCsvText()],{type:'text/csv;charset=utf-8'});
+      const a=document.createElement('a');a.href=URL.createObjectURL(blob);
+      a.download='披露数据_'+cur.short+'_'+provName+'_'+(ds[0]||DC_LATEST)+(ds.length>1?'_等'+ds.length+'天':'')+'.csv';
+      a.click();URL.revokeObjectURL(a.href);
+      toast('已下载数据表（CSV）');
+    };
+    // 粒度下拉：与出清电价/用户负荷同一套（普通页与全屏共用；切换后曲线点数/表格列数同步变化）
+    const dw=target.querySelector('#dcWinWrap');
+    if(dw){
+      const db=dw.querySelector('#dcWinBtn');
+      db.onclick=e=>{
+        e.stopPropagation();
+        const open=!dw.classList.contains('open');
+        dw.classList.toggle('open',open);
+        db.setAttribute('aria-expanded',open?'true':'false');
+      };
+      dw.querySelectorAll('.pt-win-menu button').forEach(b=>b.onclick=e=>{
+        e.stopPropagation();
+        dw.classList.remove('open');db.setAttribute('aria-expanded','false');
+        const n=Number(b.dataset.n);
+        if(n===dcWin())return;
+        state.win=n;state.vis={};renderAll();
+      });
+    }
     target.querySelectorAll('.pt-tab').forEach(b=>{b.onclick=()=>{state.el=b.dataset.ek;renderAll()}});
     const tg=target.querySelector('#dcTableToggle');
     if(tg)tg.onclick=()=>{state.tableOpen=!state.tableOpen;renderMain()};
@@ -2955,14 +3314,17 @@ const WXDATA={"meta":{"source":"meter.zdflower.com 省级气象与电价预测�
   function alignDcActs(ov){
     const bar=ov.querySelector('.pt-fs-acts'),card=ov.querySelector('.pt-fs-card'),hd=ov.querySelector('.pt-ls-side .pt-chart-hd');
     if(!bar||!card)return;
+    bar.style.width='auto';  // 先取消旧宽度：避免从窄屏/清屏态切回时按钮被旧宽度压缩，导致测得的宽度越测越小
     const rot=ov.classList.contains('pt-fs-rot');
-    const cr=card.getBoundingClientRect(),H=card.offsetHeight;
+    const cr=card.getBoundingClientRect(),W=card.offsetWidth,H=card.offsetHeight;
+    // 固定舞台整体缩放（pt-fs-fit）时：视口像素除以缩放比，换算回卡片逻辑坐标
+    const sc=(rot?(H?cr.width/H:1):(W?cr.width/W:1))||1;
     const loc=el=>{
       if(!el)return null;
       const r=el.getBoundingClientRect();
-      if(!rot)return {left:r.left-cr.left,top:r.top-cr.top,right:r.right-cr.left,bottom:r.bottom-cr.top,width:r.width,height:r.height};
-      const left=r.top-cr.top,right=r.bottom-cr.top;
-      const top=H-(r.right-cr.left),bottom=H-(r.left-cr.left);
+      if(!rot)return {left:(r.left-cr.left)/sc,top:(r.top-cr.top)/sc,right:(r.right-cr.left)/sc,bottom:(r.bottom-cr.top)/sc,width:r.width/sc,height:r.height/sc};
+      const left=(r.top-cr.top)/sc,right=(r.bottom-cr.top)/sc;
+      const top=H-(r.right-cr.left)/sc,bottom=H-(r.left-cr.left)/sc;
       return {left,top,right,bottom,width:right-left,height:bottom-top};
     };
     const bd=parseFloat(getComputedStyle(card).borderTopWidth)||0;
@@ -2972,10 +3334,13 @@ const WXDATA={"meta":{"source":"meter.zdflower.com 省级气象与电价预测�
       const bs=[...bar.querySelectorAll('.pt-fs-act')];
       const gap=parseFloat(getComputedStyle(bar).columnGap)||0;
       const w=Math.round(bs.reduce((n,b)=>n+(b.offsetWidth||0),0)+gap*Math.max(0,bs.length-1));
+      // 与出清电价全屏同一行口径：按钮顶线对齐粒度下拉框顶线（不是头栏外框），右缘贴右栏内容右缘，头栏右留白=按钮组宽+4px 间距
+      const winB=loc(ov.querySelector('.pt-ls-side #dcWinWrap'));
+      const topRef=winB||hdB;
       bar.style.width=w+'px';
       bar.style.left=Math.max(0,Math.round(hdB.right-bd-w))+'px';
-      bar.style.top=Math.max(0,Math.round(hdB.top-bd-2))+'px';
-      if(hd)hd.style.paddingRight=(w+8)+'px';
+      bar.style.top=Math.max(0,Math.round(topRef.top-bd+(winB?0:2)))+'px';
+      if(hd)hd.style.paddingRight=(w+gap)+'px';
     }else if(sideB){
       if(hd)hd.style.paddingRight='';
       const bs=[...bar.querySelectorAll('.pt-fs-act')];
@@ -2996,12 +3361,23 @@ const WXDATA={"meta":{"source":"meter.zdflower.com 省级气象与电价预测�
     if(!fsCtx)return;
     const ov=fsCtx.ov;
     const topMob=!!window.__ORI_TOP_MOB;
-    const rot=topMob&&window.innerHeight>window.innerWidth;
+    // 真机顶层全屏且无法原生全屏/锁横屏（微信内置浏览器等）：固定为设备横屏逻辑尺寸，旋转手机只整体等比缩放，不重排
+    const useFit=topMob&&window.self===window.top&&!!window.__FS_GEO;
+    const geo=useFit?window.__FS_GEO():null;
+    const rot=useFit?geo.rot:(topMob&&window.innerHeight>window.innerWidth);
     ov.classList.add('pt-fs-real');
     ov.classList.toggle('pt-fs-rot',rot);
-    if(rot){ov.style.width=window.innerHeight+'px';ov.style.height=window.innerWidth+'px'}
-    else{ov.style.width='';ov.style.height=''}
-    const stageW=rot?window.innerHeight:window.innerWidth;
+    ov.classList.toggle('pt-fs-fit',useFit);
+    if(useFit){
+      ov.style.width=geo.W+'px';ov.style.height=geo.H+'px';
+      ov.style.left='50%';ov.style.top='50%';ov.style.right='auto';ov.style.bottom='auto';
+      ov.style.transform=geo.tf;
+    }else{
+      if(rot){ov.style.width=window.innerHeight+'px';ov.style.height=window.innerWidth+'px'}
+      else{ov.style.width='';ov.style.height=''}
+      ov.style.left='';ov.style.top='';ov.style.right='';ov.style.bottom='';ov.style.transform='';
+    }
+    const stageW=useFit?geo.W:(rot?window.innerHeight:window.innerWidth);
     ov.classList.toggle('pt-fs-narrow',stageW<=839);
     if(window.__ORI_SYNC)window.__ORI_SYNC();
     requestAnimationFrame(()=>{if(fsCtx)alignDcActs(fsCtx.ov)});
@@ -3108,6 +3484,23 @@ const WXDATA={"meta":{"source":"meter.zdflower.com 省级气象与电价预测�
     &&Math.min((window.screen&&screen.width)||9999,(window.screen&&screen.height)||9999)<=900;
   var topMob=window.self===window.top&&(/Android|iPhone|iPad|iPod|Mobile|HarmonyOS|OpenHarmony|ArkWeb/i.test(ua)||touchMob);
   window.__ORI_TOP_MOB=topMob;
+  // 真机顶层全屏固定舞台：按设备屏幕的横屏逻辑尺寸（长边×短边）定版面；手机旋转时只做整体等比缩放+旋转，不改版面尺寸
+  window.__FS_GEO=function(){
+    var vw=window.innerWidth||0,vh=window.innerHeight||0;
+    var sw=(window.screen&&+window.screen.width)||0,sh=(window.screen&&+window.screen.height)||0;
+    var W=0,H=0;
+    if(window.__FS_DIM){W=window.__FS_DIM.W;H=window.__FS_DIM.H}
+    else{
+      if(sw&&sh&&Math.max(sw,sh)<=2000&&Math.min(sw,sh)>=200){W=Math.max(sw,sh);H=Math.min(sw,sh)}
+      if(!W){W=Math.max(vw,vh);H=Math.min(vw,vh)}
+      window.__FS_DIM={W:W,H:H};  // 首次全屏时定死设备横屏逻辑尺寸，之后旋转/工具栏伸缩都不改版面
+    }
+    var rot=vh>vw;
+    var sc=rot?Math.min(vw/H,vh/W):Math.min(vw/W,vh/H);
+    if(!isFinite(sc)||sc<=0)sc=1;
+    if(sc>1)sc=1;
+    return {W:W,H:H,rot:rot,scale:sc,tf:'translate(-50%,-50%) rotate('+(rot?90:0)+'deg) scale('+(Math.round(sc*10000)/10000)+')'};
+  };
   window.__ORI_SYNC=function(){
     var fsOpen=!!document.querySelector('.pt-fullscreen,.wx-fs-mask.on');
     document.documentElement.classList.toggle('force-port',!!(topMob&&!fsOpen&&window.innerWidth>window.innerHeight));
