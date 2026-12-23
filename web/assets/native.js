@@ -38,5 +38,6 @@ export async function downloadMedia({base,token,id,filename}){
 }
 export const startNotifications=options=>nativeRequest('startNotifications',options);
 export const messageAlert=options=>nativeRequest('messageAlert',options,5000);
+export async function unregisterPush(){if(isNative)return nativeRequest('unregisterPush',{},20000);return {unregistered:true};}
 export async function stopNotifications(){if(isNative)return nativeRequest('stopNotifications',{},10000);return {stopped:true};}
 export async function setCallActive(active){if(isNative)return nativeRequest('setCallActive',{active:!!active},10000);return {active:!!active};}

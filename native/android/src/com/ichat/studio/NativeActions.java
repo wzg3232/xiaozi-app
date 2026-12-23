@@ -137,6 +137,7 @@ public final class NativeActions {
                 else if("downloadMedia".equals(action))downloadMedia(payload,reply);
                 else if("startNotifications".equals(action))startNotifications(payload,reply);
                 else if("messageAlert".equals(action))messageAlert(payload,reply);
+                else if("unregisterPush".equals(action))unregisterPush(reply);
                 else reply.finish(null,"此原生操作暂不支持");
             }catch(Exception error){if(reply!=null)reply.finish(null,"系统操作暂时无法完成，请重试");}
         });
@@ -159,6 +160,13 @@ public final class NativeActions {
             }
         }catch(Exception ignored){}
         reply.finish(object("soundRequested",sound,"vibrationRequested",vibration),null);
+    }
+    private void unregisterPush(Reply reply){
+        io.execute(()->{
+            boolean ok=false;
+            try{ok=PushRegistrar.unregister(activity);}catch(Exception error){Log.w("iChatPush","push unregister failed",error);}
+            reply.finish(object("unregistered",ok),ok?null:"推送注销未完成");
+        });
     }
     private boolean granted(String permission){return activity.checkSelfPermission(permission)==PackageManager.PERMISSION_GRANTED;}
     private String status(String permission){if(granted(permission))return "granted";boolean asked=activity.getPreferences(0).getBoolean("asked:"+permission,false);return !asked?"prompt":activity.shouldShowRequestPermissionRationale(permission)?"denied":"blocked";}

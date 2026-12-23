@@ -7,11 +7,15 @@ export function migratePush(db,transaction){transaction(()=>{
     brand TEXT NOT NULL,
     token TEXT NOT NULL,
     device_name TEXT NOT NULL DEFAULT '',
+    device_id TEXT,
     created_at TEXT NOT NULL,
     last_seen_at TEXT NOT NULL,
     UNIQUE(brand, token)
   );
-  CREATE INDEX IF NOT EXISTS push_tokens_user ON push_tokens(user_id);
+  CREATE INDEX IF NOT EXISTS push_tokens_user ON push_tokens(user_id);`);
+  const columns=db.prepare('PRAGMA table_info(push_tokens)').all();
+  if(!columns.some(column=>column.name==='device_id'))db.exec('ALTER TABLE push_tokens ADD COLUMN device_id TEXT');
+  db.exec(`CREATE INDEX IF NOT EXISTS push_tokens_device ON push_tokens(brand,device_id);
   CREATE TABLE IF NOT EXISTS push_deliveries(
     seq INTEGER PRIMARY KEY AUTOINCREMENT,
     id TEXT NOT NULL UNIQUE,
@@ -29,6 +33,16 @@ export function migratePush(db,transaction){transaction(()=>{
 });}
 
 const BRANDS=['huawei'];
+const PUSH_RETRY_LIMIT=3;
+const PUSH_RETRY_DELAY_MS=500;
+export async function sendWithRetries(send,{attempts=PUSH_RETRY_LIMIT,delayMs=PUSH_RETRY_DELAY_MS}={}){
+  let lastError;
+  for(let attempt=1;attempt<=attempts;attempt++){
+    try{await send();return {ok:true,attempt};}
+    catch(error){lastError=error;if(attempt<attempts)await new Promise(resolve=>setTimeout(resolve,delayMs));}
+  }
+  return {ok:false,attempts,error:lastError};
+}
 
 export function createHuaweiProvider({appId,appSecret,oauthUrl='https://oauth-login.cloud.huawei.com/oauth2/v3/token',pushBase='https://push-api.cloud.huawei.com',fetchImpl=fetch}){
   const configured=!!(appId&&appSecret);
@@ -45,7 +59,13 @@ export function createHuaweiProvider({appId,appSecret,oauthUrl='https://oauth-lo
   }
   async function send(tokens,payload){
     const access=await accessToken();
-    const body={validate_only:false,message:{token:tokens,android:{notification:{title:payload.title,body:payload.body,click_action:{type:3}},data:JSON.stringify(payload.data||{})}}};
+    // Chat uses the approved IM self-classification. Callers can set a scenario
+    // category (schedule reminders use WORK) instead of inheriting the default.
+    const clickAction=payload.clickAction&&typeof payload.clickAction==='object'?payload.clickAction:{type:3};
+    const notification={title:payload.title,body:payload.body,click_action:clickAction};
+    if(Number.isInteger(payload.notifyId)&&payload.notifyId>=0&&payload.notifyId<=2147483647)notification.notify_id=payload.notifyId;
+    const category=typeof payload.category==='string'&&payload.category.trim()?payload.category.trim():'IM';
+    const body={validate_only:false,message:{token:tokens,android:{category,notification,data:JSON.stringify(payload.data||{})}}};
     const response=await fetchImpl(String(pushBase).replace(/\/$/,'')+'/v1/'+encodeURIComponent(appId)+'/messages:send',{method:'POST',headers:{Authorization:'Bearer '+access,'Content-Type':'application/json'},body:JSON.stringify(body)});
     const text=await response.text();
     if(!response.ok)throw Error('Huawei Push HTTP '+response.status+' '+text.slice(0,200));
@@ -82,30 +102,34 @@ export function createPush(c){
       .run(randomUUID(),userId,'huawei',token,payload.title,payload.body,JSON.stringify(payload.data||{}),status,error,nowISO());
   }
 
+  async function notifyUser(userId,payload){
+    const tokens=db.prepare('SELECT token FROM push_tokens WHERE user_id=? AND brand=?').all(userId,'huawei').map(r=>r.token);
+    for(const token of tokens){
+      if(!huawei.configured){recordDelivery({userId,token,payload,status:'unconfigured'});continue;}
+      const result=await sendWithRetries(()=>huawei.send([token],payload));
+      if(result.ok)recordDelivery({userId,token,payload,status:'sent'});
+      else{
+        const message=String(result.error?.message||result.error);
+        recordDelivery({userId,token,payload,status:'failed',error:message.slice(0,300)});
+        console.error('[push] Huawei send failed after',result.attempts,'attempts:',message);
+      }
+    }
+  }
+
   async function notifyMessage(row){
     for(const userId of conversationMembers(row.conversation_id)){
       if(userId===row.sender_id)continue;
       const member=membership(row.conversation_id,userId);
       if(!member||member.muted||row.seq<member.history_from_seq)continue;
       if(isOnline(userId))continue;
-      const tokens=db.prepare('SELECT token FROM push_tokens WHERE user_id=? AND brand=?').all(userId,'huawei').map(r=>r.token);
-      if(!tokens.length)continue;
       const conversation=conversationView(row.conversation_id,userId);
       const payload={
         title:String(conversation?.title||'小紫在').slice(0,80),
         body:previewBody(row),
         data:{type:'message',conversationId:row.conversation_id,messageId:row.id,kind:row.kind||'text'}
       };
-      for(const token of tokens){
-        if(!huawei.configured){recordDelivery({userId,token,payload,status:'unconfigured'});continue;}
-        try{
-          await huawei.send([token],payload);
-          recordDelivery({userId,token,payload,status:'sent'});
-        }catch(error){
-          recordDelivery({userId,token,payload,status:'failed',error:String(error?.message||error).slice(0,300)});
-          console.error('[push] Huawei send failed:',error?.message||error);
-        }
-      }
+      if(Number.isSafeInteger(row.seq)&&row.seq>=0&&row.seq<=2147483647)payload.notifyId=row.seq;
+      await notifyUser(userId,payload);
     }
   }
 
@@ -119,11 +143,14 @@ export function createPush(c){
       if(!BRANDS.includes(brand))throw fail(400,'不支持的推送品牌');
       const value=string(data.token).trim();
       if(value.length<8||value.length>512||/[\u0000-\u001f\u007f]/.test(value))throw fail(400,'设备推送标识不正确');
+      const deviceId=string(data.deviceId).trim();
+      if(deviceId&&(deviceId.length<8||deviceId.length>128||!/^[A-Za-z0-9._:-]+$/.test(deviceId)))throw fail(400,'设备标识不正确');
       const deviceName=string(data.deviceName).replace(/[\u0000-\u001f\u007f]/g,'').trim().slice(0,80);
       const now=nowISO();
       transaction(()=>{
         db.prepare('DELETE FROM push_tokens WHERE brand=? AND token=?').run(brand,value);
-        db.prepare('INSERT INTO push_tokens(id,user_id,brand,token,device_name,created_at,last_seen_at) VALUES(?,?,?,?,?,?,?)').run(randomUUID(),user.id,brand,value,deviceName,now,now);
+        db.prepare('INSERT INTO push_tokens(id,user_id,brand,token,device_name,device_id,created_at,last_seen_at) VALUES(?,?,?,?,?,?,?,?)').run(randomUUID(),user.id,brand,value,deviceName,deviceId||null,now,now);
+        if(deviceId)db.prepare('DELETE FROM push_tokens WHERE brand=? AND device_id=? AND NOT (user_id=? AND token=?)').run(brand,deviceId,user.id,value);
       });
       json(res,200,{ok:true});return true;
     }
@@ -139,5 +166,5 @@ export function createPush(c){
     return false;
   }
 
-  return {handle,notifyMessage};
+  return {handle,notifyMessage,notifyUser};
 }

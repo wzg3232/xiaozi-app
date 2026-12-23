@@ -30,19 +30,34 @@
   'use strict';
 
   // ===== 数据源地址 =====
-  // 默认走同源相对路径：由 4200 dev server 代理到本机 4210 数据服务。
-  // 这样代码进仓库后任何人拉下来都能用，不依赖某台机器的 IP。
-  // 如需连接外部数据服务，可在 config.js 里配置 dataServer 覆盖。
-  function resolveDataBase() {
+  // 浏览器端默认走同源相对路径：由站点本身提供 /NewEnergy*。
+  // 原生 App 的页面 origin 是 http://localhost，相对路径会被当作本地资源而 404，
+  // 因此必须改用 App 配置的服务器地址（config.js 的 serverUrl，或登录时保存的
+  // localStorage['ichat.server']）。
+  // 如需连接外部数据服务，仍可在 config.js 里配置 dataServer 覆盖。
+  function serverOrigin() {
     var cfg = window.ICHAT_CONFIG || {};
-    if (cfg.dataServer) return String(cfg.dataServer).replace(/\/$/, '') + '/NewEnergyData';
-    return '/NewEnergyData';
+    if (cfg.serverUrl) return String(cfg.serverUrl).replace(/\/+$/, '');
+    try {
+      var saved = window.localStorage.getItem('ichat.server');
+      if (saved) return String(saved).replace(/\/+$/, '');
+    } catch (e) {}
+    return '';
   }
-  function resolveAlarmBase() {
+  function isNativeApp() {
+    return !!(window.iChatNative && window.iChatNative.postMessage);
+  }
+  function energyBase(path) {
     var cfg = window.ICHAT_CONFIG || {};
-    if (cfg.dataServer) return String(cfg.dataServer).replace(/\/$/, '') + '/NewEnergyAlarms';
-    return '/NewEnergyAlarms';
+    if (cfg.dataServer) return String(cfg.dataServer).replace(/\/+$/, '') + path;
+    if (isNativeApp()) {
+      var origin = serverOrigin();
+      if (origin) return origin + path;
+    }
+    return path;
   }
+  function resolveDataBase() { return energyBase('/NewEnergyData'); }
+  function resolveAlarmBase() { return energyBase('/NewEnergyAlarms'); }
 
   var REFRESH_MS = 5 * 60 * 1000; // 保留常量（不再用于定时器）
 

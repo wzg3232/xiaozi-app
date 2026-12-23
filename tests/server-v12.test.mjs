@@ -84,8 +84,20 @@ test('call hub wiring authenticates packets, exposes current calls and persists 
 });
 
 test('devices expose opaque session IDs and revocation stops held requests; v1.2 data persists across restart',async()=>{
-  const second=(await post('/api/login',null,{identifier:c.user.username,password,deviceName:'测试手机\nInjected'})).data;const list=(await call('/api/sessions',second)).data.sessions;assert.equal(list.length,2);assert.ok(list.every(s=>s.id&&s.createdAt&&s.lastSeenAt&&s.token===undefined&&s.token_hash===undefined));assert.equal(list.filter(s=>s.current).length,1);assert.equal(list.find(s=>s.current).label,'测试手机Injected');const first=list.find(s=>!s.current);assert.equal((await post('/api/sessions/'+first.id+'/revoke',a)).status,404);
-  let request;const bytes=Buffer.from(JSON.stringify({displayName:'must not persist'}));const response=new Promise((accept,reject)=>{request=http.request(base+'/api/me',{method:'POST',headers:{Authorization:'Bearer '+c.token,'Content-Type':'application/json','Content-Length':bytes.length,Expect:'100-continue'}},res=>{res.resume();res.on('end',()=>accept(res.statusCode));});request.on('error',reject);});await new Promise(accept=>{request.once('continue',()=>{request.write(bytes.subarray(0,1));accept();});request.flushHeaders();});assert.equal((await post('/api/sessions/'+first.id+'/revoke',second)).status,200);request.end(bytes.subarray(1));assert.equal(await response,401);assert.equal((await call('/api/me',c)).status,401);c=second;
+  const second=(await post('/api/login',null,{identifier:c.user.username,password,deviceName:'测试手机\nInjected'})).data;
+  const list=(await call('/api/sessions',second)).data.sessions;
+  assert.equal(list.length,1);
+  assert.ok(list.every(s=>s.id&&s.createdAt&&s.lastSeenAt&&s.token===undefined&&s.token_hash===undefined));
+  assert.equal(list.filter(s=>s.current).length,1);
+  assert.equal(list.find(s=>s.current).label,'测试手机Injected');
+  const current=list[0];
+  assert.equal((await post('/api/sessions/'+current.id+'/revoke',a)).status,404);
+  assert.equal((await call('/api/me',c)).data.code,'SESSION_REPLACED');
+  const held=await heldPost('/api/me',second,{displayName:'must not persist'});
+  assert.equal((await post('/api/sessions/'+current.id+'/revoke',second)).status,200);
+  assert.equal((await held.finish()).status,401);
+  assert.equal((await call('/api/me',second)).status,401);
+  c=(await post('/api/login',null,{identifier:c.user.username,password,deviceName:'restart'})).data;
   await stop();await start();assert.equal((await call('/api/me',c)).data.user.displayName,'v12_carol');assert.equal((await call('/api/conversations',a)).data.conversations.find(row=>row.id===ac).pinned,true);assert.equal((await call('/api/media/'+fileId,d)).status,200);assert.equal((await call('/api/contacts/'+b.user.id,a)).data.remark,'工作搭档');assert.equal((await call('/api/calls/current',a)).data.call,null);assert.equal((await call('/api/health')).data.version,'1.2.0');
 });
 

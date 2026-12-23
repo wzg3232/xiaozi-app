@@ -17,7 +17,8 @@ Object.assign(paths,{
   workspace:'M3 21h18M5 21V3h10v18M15 8h4v13M8 7h4M8 11h4M8 15h4'
 });
 const root=document.querySelector('#app');
-let chatViewport=null,enterprisePage=null;
+let chatViewport=null,enterprisePage=null,pendingImportantItemId=null,sessionReady=false;
+function localDateTimeValue(value){const date=new Date(value);if(!Number.isFinite(date.getTime()))return '';const pad=number=>String(number).padStart(2,'0');return `${date.getFullYear()}-${pad(date.getMonth()+1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;}
 function disposeEnterprise(){enterprisePage?.destroy();enterprisePage=null;document.querySelector('.app-shell')?.classList.remove('enterprise-mode');}
 function renderEnterprise(tab){
   const shell=document.querySelector('.app-shell');shell?.classList.add('enterprise-mode');
@@ -36,10 +37,14 @@ let apiBase=(!native&&location.protocol==='https:')?location.origin:configuredSe
 if(fixedServer)document.documentElement.classList.add('fixed-server');
 const state={token:null,user:null,tab:'chats',conversations:[],contacts:[],requests:{incoming:[],outgoing:[]},messages:[],activeId:null,hasMore:false,query:'',authMode:'login',online:new Set(),socket:null,connected:false,demo:false,sending:false,pendingDraft:null,pendingPhoto:null,uploading:false,drafts:new Map(),replyTo:null,pendingRich:null,page:null,historyJump:false,favorites:[],moments:[],hasMoreMoments:false,momentDraft:null,notificationsEnabled:false};
 const mediaCache=new Map();
-const reminderSeen=new Set();let reminderTimer;
+const reminderSeen=new Set(),scheduleReminderSeen=new Set(),importantReminderSeen=new Set(),deliveredMessageIds=new Set();let reminderTimer,scheduleNoticeTimer,importantNoticeTimer;
 const messageNotice=document.createElement('div');messageNotice.id='message-notice';messageNotice.className='message-notice';messageNotice.hidden=true;messageNotice.setAttribute('role','status');messageNotice.setAttribute('aria-live','polite');document.body.append(messageNotice);
+const scheduleNotice=document.createElement('div');scheduleNotice.id='schedule-notice';scheduleNotice.className='message-notice schedule-notice';scheduleNotice.hidden=true;scheduleNotice.setAttribute('role','status');scheduleNotice.setAttribute('aria-live','polite');document.body.append(scheduleNotice);
+const importantNotice=document.createElement('div');importantNotice.id='important-notice';importantNotice.className='message-notice important-notice';importantNotice.hidden=true;importantNotice.setAttribute('role','status');importantNotice.setAttribute('aria-live','polite');document.body.append(importantNotice);
 function clearMessageNotice(){clearTimeout(reminderTimer);messageNotice.hidden=true;messageNotice.replaceChildren();}
-function clearReminders(){clearMessageNotice();reminderSeen.clear();}
+function clearScheduleNotice(){clearTimeout(scheduleNoticeTimer);scheduleNotice.hidden=true;scheduleNotice.replaceChildren();}
+function clearImportantNotice(){clearTimeout(importantNoticeTimer);importantNotice.hidden=true;importantNotice.replaceChildren();}
+function clearReminders(){clearMessageNotice();clearScheduleNotice();clearImportantNotice();reminderSeen.clear();scheduleReminderSeen.clear();importantReminderSeen.clear();}
 function showMessageReminder(data){
   const pane=document.querySelector('#chat-pane');
   if(!reminderTools.shouldAlert(data,{userId:state.user?.id,visible:document.visibilityState==='visible',activeId:state.activeId,page:state.page,chatVisible:!!pane?.getClientRects().length})||reminderSeen.has(data.message.id))return;
@@ -51,6 +56,48 @@ function showMessageReminder(data){
   open.addEventListener('click',async()=>{if(!sameSession(ticket)||!closeFeature())return;clearMessageNotice();try{await openConversation(data.message.conversationId);}catch(error){notify(error.message);}});
   const close=document.createElement('button');close.type='button';close.className='message-notice-close';close.setAttribute('aria-label','关闭新消息提醒');close.textContent='×';close.onclick=clearMessageNotice;
   messageNotice.append(open,close);messageNotice.hidden=false;reminderTimer=setTimeout(clearMessageNotice,6000);
+}
+function showScheduleReminder(reminder){
+  if(!reminder?.id||!state.user||scheduleReminderSeen.has(reminder.id))return;
+  scheduleReminderSeen.add(reminder.id);if(scheduleReminderSeen.size>200)scheduleReminderSeen.delete(scheduleReminderSeen.values().next().value);
+  const ticket=sessionTicket();clearScheduleNotice();
+  const open=document.createElement('button');open.type='button';open.className='message-notice-open';open.setAttribute('aria-label','打开日程提醒中心');
+  const title=document.createElement('b'),preview=document.createElement('span');title.textContent='日程提醒';preview.textContent=`${reminder.title||'日程'} · ${reminder.body||'到时间了'}`;open.append(title,preview);
+  open.addEventListener('click',()=>{if(!sameSession(ticket))return;clearScheduleNotice();openScheduleFromReminder();});
+  const close=document.createElement('button');close.type='button';close.className='message-notice-close';close.setAttribute('aria-label','关闭日程提醒');close.textContent='×';close.onclick=clearScheduleNotice;
+  scheduleNotice.append(open,close);scheduleNotice.hidden=false;scheduleNoticeTimer=setTimeout(clearScheduleNotice,10000);
+}
+function openScheduleFromReminder(){
+  if(!state.token||!closeFeature())return;
+  clearScheduleNotice();
+  dialogEpoch++;pageEpoch++;saveComposerDraft();
+  state.tab='manage';state.query='';state.page=null;state.activeId=null;state.messages=[];state.replyTo=null;
+  document.querySelector('.app-shell')?.classList.remove('chat-open');
+  renderSidebar();
+  enterprisePage?.openSchedule?.('reminders');
+}
+function showImportantReminder(data){
+  const reminder=data?.reminder;
+  if(!reminder?.id||!reminder?.itemId||!state.user||importantReminderSeen.has(reminder.id))return;
+  importantReminderSeen.add(reminder.id);if(importantReminderSeen.size>200)importantReminderSeen.delete(importantReminderSeen.values().next().value);
+  const ticket=sessionTicket();clearImportantNotice();
+  const open=document.createElement('button');open.type='button';open.className='message-notice-open';open.setAttribute('aria-label','打开重要事项提醒');
+  const title=document.createElement('b'),preview=document.createElement('span');title.textContent='重要事项提醒';preview.textContent=reminder.title||reminder.body||'到时间了';open.append(title,preview);
+  open.addEventListener('click',()=>{if(!sameSession(ticket))return;clearImportantNotice();openImportantItemFromAnywhere(reminder.itemId).catch(error=>notify(error.message||'暂时无法打开重要事项'));});
+  const close=document.createElement('button');close.type='button';close.className='message-notice-close';close.setAttribute('aria-label','关闭重要事项提醒');close.textContent='×';close.onclick=clearImportantNotice;
+  importantNotice.append(open,close);importantNotice.hidden=false;importantNoticeTimer=setTimeout(clearImportantNotice,10000);
+}
+async function openImportantItemFromAnywhere(itemId){
+  if(!itemId)return;
+  if(!state.token||!sessionReady){pendingImportantItemId=itemId;return;}
+  if(voiceSession?.recording){notify('请先完成当前录音');return;}
+  if(!closeFeature())return;
+  if(imageDialog.open)imageDialog.close();
+  dialogEpoch++;pageEpoch++;saveComposerDraft();
+  state.tab='manage';state.query='';state.page=null;state.activeId=null;state.messages=[];state.replyTo=null;
+  document.querySelector('.app-shell')?.classList.remove('chat-open');
+  renderSidebar();
+  enterprisePage?.openImportantItem?.(itemId);
 }
 document.addEventListener('pointerdown',()=>{if(state.user&&reminderTools.readSettings(state.user.id).sound)reminderTools.unlockAudio();},{capture:true});
 document.addEventListener('keydown',()=>{if(state.user&&reminderTools.readSettings(state.user.id).sound)reminderTools.unlockAudio();},{capture:true});
@@ -89,12 +136,13 @@ async function api(path,options={}){
   if(!apiBase)throw Error('请先填写服务器地址');let response;const ticket=sessionTicket();
   try{response=await fetchWithin(apiBase+path,{...options,headers:{'Content-Type':'application/json',...(ticket.token?{Authorization:'Bearer '+ticket.token}:{}),...options.headers}},path.startsWith('/api/media?')?120000:15000);}catch{assertSession(ticket);throw Error('暂时连不上服务器，请检查网络后重试');}
   let data;try{data=await response.json();}catch{throw Error('服务器返回格式不正确，请稍后重试');}
-  assertSession(ticket);if(!response.ok){const error=Error(data.error||'操作失败，请重试');error.status=response.status;if(response.status===401&&ticket.token){logoutLocally();}throw error;}return data;
+  assertSession(ticket);if(!response.ok){const error=Error(data.error||'操作失败，请重试');error.status=response.status;error.code=data.code;if(response.status===401&&ticket.token){if(data.code==='SESSION_REPLACED')handleSessionReplaced();else logoutLocally();}throw error;}return data;
 }
 const post=(path,data={})=>api(path,{method:'POST',body:JSON.stringify(data)});
 function saveSession(session){
   if(state.token!==session.token||state.user?.id!==session.user.id){
     clearReminders();
+    sessionReady=false;
     const priorToken=state.token;closeQr();calls.reset();disposeVoice();if(priorToken)nativeTools.stopNotifications().catch(()=>{});sessionEpoch++;dialogEpoch++;
     const socket=state.socket;state.socket=null;socket?.close();state.drafts.clear();searchMessages.clear();photoTarget=fileTarget=momentTarget=null;momentUpload=false;dialogSubmitting=false;
     Object.assign(state,{activeId:null,messages:[],conversations:[],contacts:[],requests:{incoming:[],outgoing:[]},connected:false,online:new Set(),pendingDraft:null,pendingPhoto:null,pendingRich:null,sending:false,uploading:false,replyTo:null,page:null,favorites:[],moments:[],momentDraft:null,notificationsEnabled:false});
@@ -105,9 +153,21 @@ function saveSession(session){
 function clearMedia(){mediaEpoch++;for(const value of mediaCache.values())value.then(url=>{if(url)URL.revokeObjectURL(url)}).catch(()=>{});mediaCache.clear();for(const item of document.querySelectorAll('img[data-media],audio[data-media]')){item.dataset.loading='';if(item.tagName==='AUDIO'){item.pause();item.removeAttribute('src');item.load();}else{item.removeAttribute('src');item.hidden=true;}}}
 function logoutLocally(){
   clearReminders();
+  sessionReady=false;
   closeQr();calls.reset();disposeVoice();dialogSubmitting=false;nativeTools.stopNotifications().catch(()=>{});sessionEpoch++;dialogEpoch++;
   Object.assign(state,{token:null,user:null,activeId:null,messages:[],conversations:[],contacts:[],requests:{incoming:[],outgoing:[]},connected:false,online:new Set(),pendingDraft:null,pendingPhoto:null,pendingRich:null,sending:false,uploading:false,replyTo:null,page:null,favorites:[],moments:[],momentDraft:null,notificationsEnabled:false});
   state.drafts.clear();searchMessages.clear();photoTarget=null;fileTarget=null;momentTarget=null;momentUpload=false;const socket=state.socket;state.socket=null;socket?.close();localStorage.removeItem(sessionKey);clearMedia();document.querySelectorAll('dialog[open]').forEach(d=>d.close());renderLogin();
+}
+function showSessionWarning(){
+  if(!state.sessionWarningPending)return;
+  state.sessionWarningPending=false;
+  openDialog('账号安全提醒',`<p>您的账号已在其他设备登录。</p><p class="hint">请注意，如果不是本人登录，很可能账户已被盗用，请立即登录并修改密码。</p><button type="button" class="button full-width" data-action="close-modal">我知道了</button>`);
+}
+function handleSessionReplaced(){
+  if(!state.token)return;
+  logoutLocally();
+  state.sessionWarningPending=true;
+  if(document.visibilityState==='visible')showSessionWarning();
 }
 async function mediaUrl(id){
   if(!id)return null;
@@ -287,13 +347,20 @@ async function viewPhoto(id){try{const url=await mediaUrl(id);if(!url)return;ima
 
 function updateConnection(){for(const label of document.querySelectorAll('.connection-status')){label.classList.toggle('connected',state.connected);label.classList.toggle('connecting',!state.connected);label.textContent=state.connected?'已连接':'重连中';}const c=active(),status=document.querySelector('.partner-state');if(c&&status)status.textContent=isGroup(c)?`${c.memberCount||''} 位成员`:(state.online.has(c.partner?.id)?'在线，聊一聊吧':'消息会在对方上线后送达');}
 async function syncSession(){const ticket=sessionTicket();await Promise.all([refreshConversations(),relationships()]);assertSession(ticket);if(state.activeId&&!state.historyJump){const id=state.activeId;const result=await api('/api/conversations/'+id+'/messages');if(id===state.activeId&&!state.page){state.messages=result.messages;state.hasMore=result.hasMore;renderMessages(false);}}}
+// Android calls these from MainActivity.onPause/onResume. Closing the socket makes
+// the server treat this device as offline so Huawei Push delivers notifications.
+let appSuspended=false;
+function acknowledgeMessageDelivery(socket,messageId){try{if(state.socket===socket&&socket.readyState===WebSocket.OPEN)socket.send(JSON.stringify({type:'message-ack',messageId}));}catch{}}
 function connectSocket(attempt=0){
-  if(!state.token)return;const token=state.token,ticket=sessionTicket(),url=new URL(apiBase);url.protocol=url.protocol==='https:'?'wss:':'ws:';url.pathname='/ws';url.search='';const socket=new WebSocket(url,['ichat.v1',token]);state.socket=socket;
+  if(!state.token||appSuspended)return;const token=state.token,ticket=sessionTicket(),url=new URL(apiBase);url.protocol=url.protocol==='https:'?'wss:':'ws:';url.pathname='/ws';url.search='?ack=1';const socket=new WebSocket(url,['ichat.v1',token]);state.socket=socket;
   socket.addEventListener('open',()=>{if(state.socket!==socket||!sameSession(ticket))return;state.connected=true;updateConnection();syncSession().catch(()=>{});api('/api/calls/current').then(({call})=>{if(state.socket===socket&&sameSession(ticket)&&call)calls.restore(call);}).catch(()=>{});});
   socket.addEventListener('message',event=>{if(state.socket!==socket||!sameSession(ticket))return;try{const data=JSON.parse(event.data);
+    if(data.type==='session-replaced'){handleSessionReplaced();return;}
+    if(data.type==='schedule-reminder'){window.dispatchEvent(new CustomEvent('ichat-schedule-reminder',{detail:data.reminder}));showScheduleReminder(data.reminder);return;}
+    if(data.type==='important-item-reminder'){window.dispatchEvent(new CustomEvent('ichat-important-item-reminder',{detail:data}));showImportantReminder(data);return;}
     if(data.type?.startsWith('call-')){if(data.type==='call-state'&&data.call?.state!=='ended'&&voiceSession?.recording)stopVoiceRecording();calls.handleEvent(data);}
     else if(data.type==='presence'){state.online=new Set(data.userIds);updateConnection();}
-    else if(data.type==='message'){const index=state.conversations.findIndex(c=>c.id===data.conversation.id);if(index>=0)state.conversations.splice(index,1);state.conversations.unshift(data.conversation);if(state.activeId===data.message.conversationId&&!state.page){const container=document.querySelector('#messages'),nearBottom=!container||container.scrollHeight-container.scrollTop-container.clientHeight<140;mergeMessages([data.message]);renderMessages(!state.historyJump&&(nearBottom||data.message.senderId===state.user.id));if(document.visibilityState==='visible')markRead(state.activeId);}if(state.tab==='chats')renderList();showMessageReminder(data);showBrowserNotification(data);updateConnection();}
+    else if(data.type==='message'){const deliveredId=data.message.id;if(deliveredMessageIds.has(deliveredId)){acknowledgeMessageDelivery(socket,deliveredId);return;}const index=state.conversations.findIndex(c=>c.id===data.conversation.id);if(index>=0)state.conversations.splice(index,1);state.conversations.unshift(data.conversation);if(state.activeId===data.message.conversationId&&!state.page){const container=document.querySelector('#messages'),nearBottom=!container||container.scrollHeight-container.scrollTop-container.clientHeight<140;mergeMessages([data.message]);renderMessages(!state.historyJump&&(nearBottom||data.message.senderId===state.user.id));if(document.visibilityState==='visible')markRead(state.activeId);}if(state.tab==='chats')renderList();showMessageReminder(data);showBrowserNotification(data);updateConnection();deliveredMessageIds.add(deliveredId);if(deliveredMessageIds.size>500)deliveredMessageIds.delete(deliveredMessageIds.values().next().value);acknowledgeMessageDelivery(socket,deliveredId);}
     else if(data.type==='message-updated'){if(state.messages.some(m=>m.id===data.message.id)){mergeMessages([data.message]);renderMessages(false);}if(state.replyTo?.id===data.message.id){state.replyTo=null;renderReplyComposer();saveComposerDraft();}clearMedia();hydrateMedia();refreshConversations().catch(()=>{});}
     else if(data.type==='message-hidden'){state.messages=state.messages.filter(m=>m.id!==data.messageId);renderMessages(false);refreshConversations().catch(()=>{});}
     else if(data.type==='read'){const c=state.conversations.find(row=>row.id===data.conversationId);if(c){c.unread=0;c.markedUnread=false;}if(state.tab==='chats')renderList();}
@@ -303,9 +370,29 @@ function connectSocket(attempt=0){
     else if(data.type==='moments'){if(state.page==='moments'){state.momentsDirty=true;renderMoments();}}
     else if(data.type==='profile'){for(const c of state.conversations)if(c.partner?.id===data.user.id){c.partner=data.user;if(!isGroup(c))c.title=data.user.displayName;}state.contacts=state.contacts.map(u=>u.id===data.user.id?{...u,...data.user}:u);state.messages=state.messages.map(m=>m.senderId===data.user.id?{...m,sender:data.user}:m);if(data.user.id===state.user.id){api('/api/me').then(({user})=>{assertSession(ticket);state.user=user;saveSession({token:state.token,user});renderList();}).catch(()=>{});}else{renderList();refreshChatUI();}}
   }catch{}});
-  socket.addEventListener('close',()=>{if(state.socket!==socket)return;state.connected=false;calls.connectionClosed();updateConnection();setTimeout(()=>{if(state.token===token&&state.socket===socket)connectSocket(Math.min(attempt+1,5));},Math.min(1000*2**attempt,15000));});socket.addEventListener('error',()=>{});
+  socket.addEventListener('close',event=>{if(state.socket!==socket)return;if(event.code===4001){handleSessionReplaced();return;}state.connected=false;calls.connectionClosed();updateConnection();setTimeout(()=>{if(state.token===token&&state.socket===socket)connectSocket(Math.min(attempt+1,5));},Math.min(1000*2**attempt,15000));});socket.addEventListener('error',()=>{});
 }
-async function startSession(){const ticket=sessionTicket();state.tab='chats';state.query='';state.page=null;renderShell();await Promise.all([refreshConversations(),relationships()]);assertSession(ticket);connectSocket();state.notificationsEnabled=localStorage.getItem('ichat.notifications.'+state.user.id)==='1';if(nativeTools.isNative)syncNotificationState().catch(()=>{});if(demoIdentity&&state.conversations.length&&query.get('goto')!=='energy')await openConversation(state.conversations[0].id);if(query.get('add'))addFriendDialog(query.get('add'));if(state.pendingOpenId){const id=state.pendingOpenId;state.pendingOpenId=null;if(state.conversations.some(c=>c.id===id))await openConversation(id);}}
+function suspendAppConnection(){
+  if(appSuspended)return;
+  appSuspended=true;
+  const socket=state.socket;
+  state.socket=null;
+  if(socket){try{socket.close();}catch{}calls.connectionClosed();}
+  state.connected=false;
+  updateConnection();
+}
+function resumeAppConnection(){
+  if(!appSuspended)return;
+  appSuspended=false;
+  if(state.sessionWarningPending)showSessionWarning();
+  if(state.token){
+    api('/api/me').then(({user})=>{if(state.token)state.user=user;}).catch(()=>{});
+    if(!state.socket)connectSocket();else syncSession().catch(()=>{});
+  }
+}
+window.iChatAppBackground=suspendAppConnection;
+window.iChatAppForeground=resumeAppConnection;
+async function startSession(){sessionReady=false;const ticket=sessionTicket();state.tab='chats';state.query='';state.page=null;renderShell();await Promise.all([refreshConversations(),relationships()]);assertSession(ticket);connectSocket();state.notificationsEnabled=localStorage.getItem('ichat.notifications.'+state.user.id)==='1';if(nativeTools.isNative)syncNotificationState().catch(()=>{});if(demoIdentity&&state.conversations.length&&query.get('goto')!=='energy')await openConversation(state.conversations[0].id);if(query.get('add'))addFriendDialog(query.get('add'));if(state.pendingOpenId){const id=state.pendingOpenId;state.pendingOpenId=null;if(state.conversations.some(c=>c.id===id))await openConversation(id);}sessionReady=true;if(pendingImportantItemId){const id=pendingImportantItemId;pendingImportantItemId=null;await openImportantItemFromAnywhere(id);}}
 function showConnection(){if(fixedServer)return;document.querySelector('#server-url').value=apiBase;document.querySelector('#connection-error').textContent='';document.querySelector('#connection-dialog').showModal();}
 /* FEATURE_IMPLEMENTATION_V12 */
 Object.assign(paths,{
@@ -357,12 +444,69 @@ function backToList(){if(state.tab==='manage'&&['moments','favorites'].includes(
 function handleBack(){if(imageDialog.open){imageDialog.close();return true;}if(featureDialog.open){closeFeature();return true;}if(state.activeId||state.page){backToList();return true;}return false;}
 window.addEventListener('ichat-back',event=>{if(event.defaultPrevented)return;if(handleBack())event.preventDefault();});
 try{history.pushState({ichatUI:true},'',location.href);window.addEventListener('popstate',()=>{if(handleBack())history.pushState({ichatUI:true},'',location.href);});}catch{}
-window.addEventListener('ichat-open-conversation',async event=>{const id=event.detail?.conversationId;if(!id)return;if(!state.token){state.pendingOpenId=id;return;}if(voiceSession?.recording){notify('请先完成当前录音');return;}const ticket=sessionTicket();try{await refreshConversations();assertSession(ticket);if(!state.conversations.some(c=>c.id===id)){notify('这段对话当前无法访问');return;}if(!closeFeature())return;await openConversation(id);}catch(error){if(sameSession(ticket))notify(error.message);}});
+async function openConversationAtMessage(conversationId,messageId=null,messageSeq=null){
+  await openConversation(conversationId);
+  let element=messageId?document.querySelector(`#messages [data-message-id="${CSS.escape(messageId)}"]`):null;
+  if(!element&&messageId&&Number.isInteger(Number(messageSeq))&&Number(messageSeq)>0){
+    const ticket=sessionTicket(),result=await api(`/api/conversations/${conversationId}/messages?before=${Number(messageSeq)+1}`);
+    assertSession(ticket);if(state.activeId!==conversationId)return;
+    state.messages=result.messages;state.hasMore=result.hasMore;state.historyJump=true;renderMessages(false);
+    element=document.querySelector(`#messages [data-message-id="${CSS.escape(messageId)}"]`);
+  }
+  if(element){element.scrollIntoView({block:'center',behavior:'smooth'});element.classList.add('message-highlight');setTimeout(()=>element.classList.remove('message-highlight'),2200);}
+  else if(messageId)notify('这条消息当前无法访问或已被隐藏');
+}
+window.addEventListener('ichat-open-conversation',async event=>{const id=event.detail?.conversationId;if(!id)return;if(!state.token){state.pendingOpenId=id;return;}if(voiceSession?.recording){notify('请先完成当前录音');return;}const ticket=sessionTicket();try{await refreshConversations();assertSession(ticket);if(!state.conversations.some(c=>c.id===id)){notify('这段对话当前无法访问');return;}if(!closeFeature())return;await openConversationAtMessage(id,event.detail?.messageId||null,event.detail?.messageSeq??event.detail?.seq??null);}catch(error){if(sameSession(ticket))notify(error.message);}});
+window.addEventListener('ichat-open-important-item',event=>{const id=event.detail?.itemId;if(id&&typeof window.iChatOpenImportantItem==='function')window.iChatOpenImportantItem(id);});
+window.iChatOpenImportantItem=id=>{if(typeof id!=='string'||!id)return false;openImportantItemFromAnywhere(id).catch(error=>notify(error.message||'暂时无法打开重要事项'));return true;};
 
 function chatMenu(){const c=active();if(!c)return;openDialog('聊天',`<div class="action-menu"><button data-action="${isGroup(c)?'group-info':'contact-info'}">${icon(isGroup(c)?'users':'user')}${isGroup(c)?'群聊资料':'好友资料'}<span>${esc(chatTitle(c))}</span></button><button data-action="chat-search" data-id="${esc(c.id)}">${icon('search')}搜索聊天记录<span>查找这段对话中的内容</span></button><button data-action="chat-settings" data-id="${esc(c.id)}">${icon('settings')}会话设置<span>置顶、免打扰与清空记录</span></button></div>`);}
 async function chatSettings(id){const c=state.conversations.find(c=>c.id===id);if(!c)return;openDialog('会话设置',`<p class="setting-title">${esc(chatTitle(c))}</p><form><label class="toggle-row"><span>置顶聊天</span><input type="checkbox" name="pinned" ${c.pinned?'checked':''}></label><label class="toggle-row"><span>消息免打扰</span><input type="checkbox" name="muted" ${c.muted?'checked':''}></label><label class="toggle-row"><span>标记为未读</span><input type="checkbox" name="markedUnread" ${c.markedUnread?'checked':''}></label>${dialogActions('保存设置')}</form><button class="text-button danger-text full-width" data-action="clear-history" data-id="${esc(id)}">清空我的聊天记录</button>`);formHandler(async data=>{const markedUnread=data.has('markedUnread');await post('/api/conversations/'+id+'/settings',{pinned:data.has('pinned'),muted:data.has('muted'),markedUnread});await refreshConversations();featureDialog.close();if(markedUnread&&state.activeId===id)backToList();notify('会话设置已保存');});}
 function sourceMessage(id){return state.messages.find(m=>m.id===id)||searchMessages.get(id);}
-function messageActions(id){const m=sourceMessage(id);if(!m)return;const canRecall=m.senderId===state.user.id&&Date.now()-Date.parse(m.createdAt)<120000&&m.kind!=='call',normal=!['system','withdrawn'].includes(m.kind)&&!m.withdrawn;openDialog('消息操作',`<div class="message-action-preview">${esc(messageSummary(m))}</div><div class="message-action-grid">${normal?`<button data-action="reply-message" data-id="${esc(id)}">${icon('reply')}回复</button>${m.kind!=='call'?`<button data-action="forward-message" data-id="${esc(id)}">${icon('forward')}转发</button>`:''}<button data-action="favorite-message" data-id="${esc(id)}">${icon('star')}收藏</button>`:''}${canRecall&&normal?`<button data-action="recall-message" data-id="${esc(id)}">${icon('back')}撤回</button>`:''}<button data-action="hide-message" data-id="${esc(id)}">${icon('close')}从我的记录隐藏</button></div>`);}
+function messageActions(id){const m=sourceMessage(id);if(!m)return;const canRecall=m.senderId===state.user.id&&Date.now()-Date.parse(m.createdAt)<120000&&m.kind!=='call',normal=!['system','withdrawn'].includes(m.kind)&&!m.withdrawn,remindable=normal&&m.kind!=='call';openDialog('消息操作',`<div class="message-action-preview">${esc(messageSummary(m))}</div><div class="message-action-grid">${remindable?`<button data-action="remind-message" data-id="${esc(id)}">${icon('bell')}提醒我</button>`:''}${normal?`<button data-action="reply-message" data-id="${esc(id)}">${icon('reply')}回复</button>${m.kind!=='call'?`<button data-action="forward-message" data-id="${esc(id)}">${icon('forward')}转发</button>`:''}<button data-action="favorite-message" data-id="${esc(id)}">${icon('star')}收藏</button>`:''}${canRecall&&normal?`<button data-action="recall-message" data-id="${esc(id)}">${icon('back')}撤回</button>`:''}<button data-action="hide-message" data-id="${esc(id)}">${icon('close')}从我的记录隐藏</button></div>`);}
+function reminderTitleForMessage(m){
+  if(m.kind==='file')return String(m.media?.filename||m.body||'文件').replace(/^\[文件\]\s*/,'').trim().slice(0,80)||'文件';
+  if(m.kind==='image')return '查看图片';
+  if(m.kind==='voice')return '查看语音';
+  return String(m.body||'消息提醒').replace(/\s+/g,' ').trim().slice(0,80)||'消息提醒';
+}
+function remindMessage(id){
+  const m=sourceMessage(id);if(!m)return;
+  const remindAt=new Date(Date.now()+3600000);remindAt.setSeconds(0,0);
+  openDialog('设为重要事项',`<div class="message-action-preview">${esc(messageSummary(m))}</div><form>
+    <label>事项标题<input name="title" maxlength="80" required value="${esc(reminderTitleForMessage(m))}" autocomplete="off"></label>
+    <label>提醒时间<input name="remindAt" type="datetime-local" required value="${esc(localDateTimeValue(remindAt))}"></label>
+    <label>备注 <small>选填</small><textarea name="notes" maxlength="2000" rows="3" placeholder="补充需要记住的内容"></textarea></label>
+    <p class="hint">提醒只发送给你自己，不会通知聊天对方。到点后可在“管理 → 个人事务 → 重要事项”查看，并可回到这条消息。</p>
+    ${dialogActions('设置提醒')}
+  </form>`);
+  formHandler(async data=>{
+    const title=String(data.get('title')||'').trim(),remindText=String(data.get('remindAt')||'');
+    if(!title)throw Error('请填写事项标题');
+    if(!remindText)throw Error('请选择提醒时间');
+    const parsed=new Date(remindText);if(!Number.isFinite(parsed.getTime()))throw Error('提醒时间不正确');
+    await post('/api/important-items',{title,notes:String(data.get('notes')||'').trim(),remindAt:parsed.toISOString(),sourceConversationId:m.conversationId,sourceMessageId:m.id});
+    closeFeature(true);notify('已设为重要事项');
+  });
+}
+let messagePressTimer=null,messagePressPointer=null,messagePressStartX=0,messagePressStartY=0,messagePressId=null,suppressMessageClickUntil=0;
+function cancelMessagePress(){if(messagePressTimer){clearTimeout(messagePressTimer);messagePressTimer=null;}messagePressPointer=null;messagePressId=null;}
+document.addEventListener('pointerdown',event=>{
+  if(featureDialog.open||event.isPrimary===false||event.target.closest?.('audio, input, textarea, [contenteditable="true"]'))return;
+  if(event.pointerType==='mouse'&&event.button!==0)return;
+  const article=event.target.closest?.('.message[data-message-id]');if(!article||!article.closest('#messages'))return;
+  const id=article.dataset.messageId;if(!sourceMessage(id))return;
+  cancelMessagePress();messagePressPointer=event.pointerId;messagePressStartX=event.clientX;messagePressStartY=event.clientY;messagePressId=id;
+  messagePressTimer=setTimeout(()=>{
+    messagePressTimer=null;const target=messagePressId;if(!target||featureDialog.open)return;
+    suppressMessageClickUntil=Date.now()+900;cancelMessagePress();messageActions(target);
+  },500);
+});
+document.addEventListener('pointermove',event=>{if(messagePressPointer!==null&&event.pointerId===messagePressPointer&&Math.hypot(event.clientX-messagePressStartX,event.clientY-messagePressStartY)>12)cancelMessagePress();});
+document.addEventListener('pointerup',event=>{if(event.pointerId===messagePressPointer)cancelMessagePress();});
+document.addEventListener('pointercancel',event=>{if(event.pointerId===messagePressPointer)cancelMessagePress();});
+document.addEventListener('contextmenu',event=>{const article=event.target.closest?.('.message[data-message-id]');if(!article)return;event.preventDefault();if(featureDialog.open)return;cancelMessagePress();suppressMessageClickUntil=Date.now()+900;messageActions(article.dataset.messageId);});
+document.addEventListener('click',event=>{if(Date.now()>=suppressMessageClickUntil||!event.target.closest?.('.message[data-message-id]'))return;suppressMessageClickUntil=0;event.preventDefault();event.stopPropagation();},true);
 function forwardDialog(id){const m=sourceMessage(id);if(!m)return;const clientId=uid();openDialog('转发给',`<form><p class="hint">${esc(messageSummary(m))}</p><p class="hint">最多选择 9 个会话。</p><div class="friend-choices">${state.conversations.map(c=>`<label class="friend-choice"><input type="checkbox" name="conversationIds" value="${esc(c.id)}">${chatAvatar(c)}<span><b>${esc(chatTitle(c))}</b><small>${isGroup(c)?'群聊':'好友'}</small></span></label>`).join('')||'<p class="hint">先和好友开始一段对话吧。</p>'}</div>${dialogActions('转发')}</form>`,true);formHandler(async data=>{const conversationIds=data.getAll('conversationIds');if(!conversationIds.length||conversationIds.length>9)throw Error('请选择 1 到 9 个会话');await post('/api/messages/'+id+'/forward',{conversationIds,clientId});await refreshConversations();featureDialog.close();notify('已转发');});}
 function chatSearch(id){openDialog('搜索聊天记录',`<form data-transient="true"><label>查找内容<input name="q" aria-label="搜索聊天记录" type="search" maxlength="100" required placeholder="输入文字或文件名"></label><p class="form-error" role="alert"></p><button class="button full-width" type="submit">搜索</button></form><div id="chat-search-results"></div>`,true);formHandler(async data=>{const stamp=dialogEpoch,{messages}=await api('/api/conversations/'+id+'/search?q='+encodeURIComponent(String(data.get('q')).trim()));if(stamp!==dialogEpoch)return;const box=featureDialog.querySelector('#chat-search-results');if(!box)return;searchMessages.clear();for(const m of messages)searchMessages.set(m.id,m);box.innerHTML=messages.map(m=>`<button class="search-result" data-action="search-result" data-id="${esc(m.id)}" data-conversation="${esc(id)}"><b>${esc(m.sender?.displayName||'朋友')}<small>${time(m.createdAt)}</small></b><span>${esc(messageSummary(m))}</span></button>`).join('')||'<p class="hint">没有找到匹配的记录。</p>';});}
 async function jumpToMessage(id,conversationId=state.activeId){const m=sourceMessage(id);if(!m){notify('这条引用暂时无法定位，可以搜索聊天记录');return;}closeFeature(true);if(state.activeId!==conversationId)await openConversation(conversationId);let element=document.querySelector(`[data-message-id="${CSS.escape(id)}"]`);if(!element){const ticket=sessionTicket(),result=await api('/api/conversations/'+conversationId+'/messages?before='+(m.seq+1));assertSession(ticket);if(state.activeId!==conversationId)return;state.messages=result.messages;state.hasMore=result.hasMore;state.historyJump=true;renderMessages(false);element=document.querySelector(`[data-message-id="${CSS.escape(id)}"]`);}if(element){element.scrollIntoView({block:'center',behavior:'smooth'});element.classList.add('message-highlight');setTimeout(()=>element.classList.remove('message-highlight'),2200);}else notify('这条消息已不在可见记录中');}
@@ -434,7 +578,7 @@ async function setNotifications(enabled){
   assertSession(ticket);state.notificationsEnabled=enabled;localStorage.setItem('ichat.notifications.'+state.user.id,enabled?'1':'0');notify(enabled?(nativeTools.isNative?'后台提醒已开启，每次最长 5 小时':'网页消息提醒已开启'):'消息提醒已关闭');
 }
 function showBrowserNotification(data){if(nativeTools.isNative||!state.notificationsEnabled||!window.Notification||Notification.permission!=='granted'||document.visibilityState==='visible'||data.conversation?.muted||data.message?.senderId===state.user?.id)return;try{const ticket=sessionTicket(),n=new Notification(chatTitle(data.conversation),{body:messageSummary(data.message),tag:data.conversation.id});n.onclick=()=>{window.focus();if(sameSession(ticket))openConversation(data.conversation.id);n.close();};}catch{}}
-async function devicesDialog(){const ticket=sessionTicket(),stamp=dialogEpoch,{sessions}=await api('/api/sessions');assertSession(ticket);if(stamp!==dialogEpoch)return;openDialog('登录设备',`<p class="hint">可以退出其他设备的登录状态。</p><div class="device-list">${sessions.map(s=>`<div class="device-row">${icon('device')}<span><b>${esc(s.label||'小紫在 设备')}</b><small>${s.current?'当前设备 · ':''}最近使用 ${day(s.lastSeenAt||s.createdAt)} ${time(s.lastSeenAt||s.createdAt)}</small></span>${s.current?'<span class="pill">本机</span>':`<button class="text-button danger-text" data-action="revoke-device" data-id="${esc(s.id)}" data-name="${esc(s.label||'这台设备')}">退出</button>`}</div>`).join('')}</div>`);}
+async function devicesDialog(){const ticket=sessionTicket(),stamp=dialogEpoch,{sessions}=await api('/api/sessions');assertSession(ticket);if(stamp!==dialogEpoch)return;openDialog('登录设备',`<p class="hint">当前同一账号仅允许一台设备在线；新设备登录会使本设备退出。</p><div class="device-list">${sessions.map(s=>`<div class="device-row">${icon('device')}<span><b>${esc(s.label||'小紫在 设备')}</b><small>${s.current?'当前设备 · ':''}最近使用 ${day(s.lastSeenAt||s.createdAt)} ${time(s.lastSeenAt||s.createdAt)}</small></span>${s.current?'<span class="pill">本机</span>':`<button class="text-button danger-text" data-action="revoke-device" data-id="${esc(s.id)}" data-name="${esc(s.label||'这台设备')}">退出</button>`}</div>`).join('')}</div>`);}
 async function pickPhoneContact(){const ticket=sessionTicket(),stamp=dialogEpoch;let result;if(nativeTools.isNative)result=await nativeTools.pickContact();else if(navigator.contacts?.select){const selected=await navigator.contacts.select(['name','tel'],{multiple:false});result={name:selected[0]?.name?.[0],phone:selected[0]?.tel?.[0]};}else throw Error('请在手机应用中选择联系人，或手动输入手机号');assertSession(ticket);if(stamp!==dialogEpoch)return;const phone=result?.phone||result?.tel?.[0]||result?.phoneNumber;if(!phone)return;addFriendDialog(String(phone).replace(/[\s()-]/g,''));}
 document.addEventListener('click',async event=>{
   const target=event.target.closest('[data-action]');if(!target||target.disabled)return;event.preventDefault();const action=target.dataset.action;
@@ -487,6 +631,7 @@ document.addEventListener('click',async event=>{
     else if(action==='jump-reply')await jumpToMessage(target.dataset.id);
     else if(action==='latest')await latestMessages();
     else if(action==='message-actions')messageActions(target.dataset.id);
+    else if(action==='remind-message')remindMessage(target.dataset.id);
     else if(action==='reply-message'){const m=sourceMessage(target.dataset.id);if(m){state.replyTo=m;saveComposerDraft();renderReplyComposer();closeFeature(true);document.querySelector('#message-input')?.focus();}}
     else if(action==='cancel-reply'){state.replyTo=null;saveComposerDraft();renderReplyComposer();}
     else if(action==='forward-message')forwardDialog(target.dataset.id);
@@ -529,7 +674,7 @@ document.addEventListener('click',async event=>{
     else if(action==='request-permission')await requestCapability(target.dataset.name);
     else if(action==='system-settings')await nativeTools.openSystemSettings();
     else if(action==='toggle-notifications'){const stamp=dialogEpoch,section=featureDialog.dataset.section;target.disabled=true;await setNotifications(target.dataset.value==='true');if(sameDialog(stamp))await(section==='reminders'?reminderSettingsDialog():permissionsDialog());}
-    else if(action==='logout'){if(!closeFeature())return;const revoke=post('/api/logout');logoutLocally();revoke.catch(()=>{});}
+    else if(action==='logout'){if(!closeFeature())return;target.disabled=true;await nativeTools.unregisterPush().catch(()=>{});const revoke=post('/api/logout');logoutLocally();revoke.catch(()=>{});}
     else if(action==='older')await loadOlder();
     else if(action==='emoji'){const picker=document.querySelector('#emoji-picker');picker.hidden=!picker.hidden;picker.innerHTML=picker.hidden?'':['😊','🙌','✨','👍','☕','💚'].map(e=>`<button type="button" data-action="insert-emoji" data-emoji="${e}" aria-label="表情${e}">${e}</button>`).join('');}
     else if(action==='insert-emoji'){const input=document.querySelector('#message-input');if(input.value.length<1998)input.value+=target.dataset.emoji;saveComposerDraft();input.focus();}
@@ -537,7 +682,7 @@ document.addEventListener('click',async event=>{
 });
 document.querySelector('#cancel-connection').addEventListener('click',()=>document.querySelector('#connection-dialog').close());
 document.querySelector('#connection-form').addEventListener('submit',async e=>{e.preventDefault();try{const url=new URL(document.querySelector('#server-url').value.trim());if(!['http:','https:'].includes(url.protocol)||url.username||url.password||url.search||url.hash||url.pathname!=='/')throw Error('请填写完整服务器地址，不包含用户名、密码或路径');const response=await fetchWithin(url.origin+'/api/health',{},10000),health=await response.json();if(!response.ok||health.app!=='iChat')throw Error('这个地址不是可用的小紫在服务器');localStorage.setItem('ichat.server',url.origin);localStorage.removeItem(sessionKey);state.socket?.close();location.reload();}catch(error){document.querySelector('#connection-error').textContent=error.message;}});
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible'&&voiceSession?.recording)stopVoiceRecording();if(document.visibilityState==='visible'&&state.token){if(nativeTools.isNative)syncNotificationState().catch(()=>{});syncSession().catch(()=>{});if(state.activeId)markRead(state.activeId);}});
-async function init(){renderLogin();try{const saved=JSON.parse(localStorage.getItem(sessionKey)||'null');if(saved?.token&&saved?.user){saveSession(saved);}}catch{localStorage.removeItem(sessionKey);}try{state.demo=(await api('/api/health')).demo;}catch{}if(state.token){try{state.user=(await api('/api/me')).user;await startSession();return;}catch(error){if(error.status===401)logoutLocally();else notify(error.message);}}if(demoIdentity&&state.demo){saveSession(await post('/api/demo/login',{username:demoIdentity}));await startSession();return;}if(!Array.from(document.querySelectorAll('#auth-form input')).some(i=>i.value))renderLogin();if(native&&!apiBase)showConnection();}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible'&&voiceSession?.recording)stopVoiceRecording();if(document.visibilityState==='visible'){if(state.sessionWarningPending)showSessionWarning();if(state.token){if(nativeTools.isNative)syncNotificationState().catch(()=>{});syncSession().catch(()=>{});if(state.activeId)markRead(state.activeId);}}});
+async function init(){renderLogin();try{const saved=JSON.parse(localStorage.getItem(sessionKey)||'null');if(saved?.token&&saved?.user){saveSession(saved);}}catch{localStorage.removeItem(sessionKey);}try{state.demo=(await api('/api/health')).demo;}catch{}if(state.token){try{state.user=(await api('/api/me')).user;await startSession();return;}catch(error){if(error.status!==401)notify(error.message);}}if(demoIdentity&&state.demo){saveSession(await post('/api/demo/login',{username:demoIdentity}));await startSession();return;}if(!Array.from(document.querySelectorAll('#auth-form input')).some(i=>i.value))renderLogin();if(native&&!apiBase)showConnection();}
 init().catch(()=>notify('启动暂时失败，请重新打开应用'));
 /* build marker: wzg3232 2026-12-11 */

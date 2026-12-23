@@ -24,6 +24,7 @@ import android.widget.FrameLayout;
 import java.io.ByteArrayInputStream;
 import java.util.HashMap;
 import java.util.Locale;
+import org.json.JSONObject;
 
 /** Bundled UI with explicit, user-controlled access to native capabilities. */
 public final class MainActivity extends Activity {
@@ -32,12 +33,15 @@ public final class MainActivity extends Activity {
     private WebView web;
     private NativeActions actions;
     private Object systemBackCallback;
+    private String pendingImportantItemId=null;
+    private int importantDispatchAttempts=0;
     private final Handler pushHandler = new Handler(Looper.getMainLooper());
     private final Runnable pushSync = new Runnable() {
         @Override public void run() { syncPushSession(); pushHandler.postDelayed(this, 4000); }
     };
     @Override public void onCreate(Bundle savedState) {
         super.onCreate(savedState);
+        captureImportantItem(getIntent());
         getWindow().setStatusBarColor(Color.rgb(250,247,253));
         getWindow().setNavigationBarColor(Color.rgb(250,247,253));
         int flags=View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
@@ -78,6 +82,11 @@ public final class MainActivity extends Activity {
             }
             @Override public void onPageFinished(WebView view,String url) {
                 syncPushSession();
+                if(!foreground&&web!=null)web.evaluateJavascript("window.iChatAppBackground&&window.iChatAppBackground()",null);
+                if(pendingImportantItemId!=null){
+                    if(isAppMainPage(url)){importantDispatchAttempts=0;dispatchPendingImportantItem();}
+                    else if(web!=null)web.loadUrl("http://localhost/index.html?native=1");
+                }
             }
             @Override public WebResourceResponse shouldInterceptRequest(WebView view,WebResourceRequest request) {
                 Uri uri=request.getUrl();
@@ -129,8 +138,48 @@ public final class MainActivity extends Activity {
     private WebResourceResponse missing() {
         return new WebResourceResponse("text/plain","UTF-8",404,"Not Found",java.util.Collections.emptyMap(),new ByteArrayInputStream(new byte[0]));
     }
-    @Override protected void onResume(){super.onResume();foreground=true;if(actions!=null)actions.onResume();pushHandler.removeCallbacks(pushSync);pushHandler.postDelayed(pushSync,1200);}
-    @Override protected void onPause(){foreground=false;if(actions!=null)actions.onPause();pushHandler.removeCallbacks(pushSync);super.onPause();}
+    @Override protected void onNewIntent(Intent intent){super.onNewIntent(intent);setIntent(intent);captureImportantItem(intent);if(web!=null&&pendingImportantItemId!=null){if(isAppMainPage(web.getUrl())){importantDispatchAttempts=0;dispatchPendingImportantItem();}else web.loadUrl("http://localhost/index.html?native=1");}}
+    private static boolean looksLikeImportantItemId(String value){return value!=null&&value.length()==36&&value.matches("[0-9a-fA-F-]{36}");}
+    private static String scanImportanceExtras(Bundle bundle,int depth){
+        if(bundle==null||depth>4)return null;
+        for(String key:bundle.keySet()){
+            Object value=bundle.get(key);
+            if(value instanceof Bundle){String nested=scanImportanceExtras((Bundle)value,depth+1);if(nested!=null)return nested;}
+            else if(value instanceof String){
+                String text=(String)value;
+                if("itemId".equals(key)&&looksLikeImportantItemId(text))return text;
+                if(text.trim().startsWith("{")){try{String id=new JSONObject(text).optString("itemId","");if(looksLikeImportantItemId(id))return id;}catch(Exception ignored){}}
+            }
+        }
+        return null;
+    }
+    private static boolean isAppMainPage(String url){
+        if(url==null)return false;
+        try{Uri uri=Uri.parse(url);String path=uri.getPath();return "localhost".equals(uri.getHost())&&(path==null||path.equals("/")||path.equals("/index.html"));}catch(Exception ignored){return false;}
+    }
+    private void captureImportantItem(Intent intent){
+        if(intent==null)return;
+        String id=null;
+        try{id=intent.getStringExtra("itemId");}catch(Exception ignored){}
+        if(!looksLikeImportantItemId(id))id=scanImportanceExtras(intent.getExtras(),0);
+        if(!looksLikeImportantItemId(id)&&intent.getData()!=null){try{id=intent.getData().getQueryParameter("itemId");}catch(Exception ignored){}}
+        if(looksLikeImportantItemId(id)){pendingImportantItemId=id;importantDispatchAttempts=0;}
+    }
+    private void dispatchPendingImportantItem(){
+        if(pendingImportantItemId==null||web==null)return;
+        if(importantDispatchAttempts++>20)return;
+        final String id=pendingImportantItemId;
+        String script="(function(){if(typeof window.iChatOpenImportantItem!=='function')return false;return window.iChatOpenImportantItem("+JSONObject.quote(id)+");})()";
+        web.evaluateJavascript(script,new ValueCallback<String>(){
+            @Override public void onReceiveValue(String value){
+                if(web==null)return;
+                if("true".equals(value)){if(id.equals(pendingImportantItemId))pendingImportantItemId=null;}
+                else if(pendingImportantItemId!=null)pushHandler.postDelayed(new Runnable(){@Override public void run(){dispatchPendingImportantItem();}},300);
+            }
+        });
+    }
+    @Override protected void onResume(){super.onResume();foreground=true;if(actions!=null)actions.onResume();if(web!=null)web.evaluateJavascript("window.iChatAppForeground&&window.iChatAppForeground()",null);pushHandler.removeCallbacks(pushSync);pushHandler.postDelayed(pushSync,1200);}
+    @Override protected void onPause(){foreground=false;if(web!=null)web.evaluateJavascript("window.iChatAppBackground&&window.iChatAppBackground()",null);if(actions!=null)actions.onPause();pushHandler.removeCallbacks(pushSync);super.onPause();}
     @Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);if(actions!=null)actions.onActivityResult(request,result,data);}
     @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] results){super.onRequestPermissionsResult(request,permissions,results);if(actions!=null)actions.onRequestPermissionsResult(request,permissions,results);}
     @Override public void onBackPressed() {
