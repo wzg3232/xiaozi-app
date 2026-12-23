@@ -218,8 +218,11 @@ th{color:#806a8b;font-weight:600;background:#faf6fc;position:sticky;top:0}
 .pt-dl{margin-left:auto;flex:none;white-space:nowrap;border:1px solid #e2d6ec;background:#fff;color:#5d4a68;border-radius:5px;padding:5px 9px;font-size:9px;cursor:pointer;font-family:inherit}
 /* 出清电价 / 用户负荷页头栏同一套：单位标签 + 粒度下拉 + 下载 + 实际/预测/全屏 挤进一行，收紧内边距与间距，两页按钮尺寸一致 */
 /* 竖屏主页同词按钮全站同尺寸：实际/预测=--hd-tog，全屏=--hd-full，下载=60×23（四板块一致） */
-#sub-price .pt-chart-hd .pt-toggle,#sub-userload .pt-chart-hd .pt-toggle{flex:0 0 var(--hd-tog);width:var(--hd-tog);height:23px;box-sizing:border-box;padding:0;display:inline-flex;align-items:center;justify-content:center}
-#sub-price .pt-chart-hd .pt-full,#sub-userload .pt-chart-hd .pt-full,#sub-disclosure .pt-chart-hd .pt-full{flex:0 0 var(--hd-full);width:var(--hd-full);height:23px;box-sizing:border-box;padding:0;display:inline-flex;align-items:center;justify-content:center}
+/* 出清电价：实际/预测/全屏 三键等宽、填满右侧剩余行宽，按钮间距固定（hd-r gap:3px） */
+#sub-price .pt-chart-hd .pt-toggle,#sub-price .pt-chart-hd .pt-full{flex:1 1 0;min-width:0;width:auto;height:23px;box-sizing:border-box;padding:0;display:inline-flex;align-items:center;justify-content:center}
+/* 用户负荷 / 披露：同词按钮沿用统一固定尺寸 */
+#sub-userload .pt-chart-hd .pt-toggle{flex:0 0 var(--hd-tog);width:var(--hd-tog);height:23px;box-sizing:border-box;padding:0;display:inline-flex;align-items:center;justify-content:center}
+#sub-userload .pt-chart-hd .pt-full,#sub-disclosure .pt-chart-hd .pt-full{flex:0 0 var(--hd-full);width:var(--hd-full);height:23px;box-sizing:border-box;padding:0;display:inline-flex;align-items:center;justify-content:center}
 #sub-price .pt-chart-hd .pt-hd-l,#sub-price .pt-chart-hd .pt-hd-r,#sub-userload .pt-chart-hd .pt-hd-l,#sub-userload .pt-chart-hd .pt-hd-r,#sub-disclosure .pt-chart-hd .pt-hd-l,#sub-disclosure .pt-chart-hd .pt-hd-r{gap:3px}
 #sub-price .pt-chart-hd .pt-hd-l,#sub-userload .pt-chart-hd .pt-hd-l,#sub-disclosure .pt-chart-hd .pt-hd-l{gap:2px}
 #sub-price .pt-chart-hd .pt-win-btn,#sub-userload .pt-chart-hd .pt-win-btn,#sub-disclosure .pt-chart-hd .pt-win-btn{width:60px;height:23px;padding:0 2px;gap:2px;justify-content:center;line-height:1.3}
@@ -227,8 +230,9 @@ th{color:#806a8b;font-weight:600;background:#faf6fc;position:sticky;top:0}
 #sub-price .pt-chart-hd,#sub-userload .pt-chart-hd,#sub-disclosure .pt-chart-hd{gap:2px}
 /* 两页同一口径：右侧「实际/预测/全屏」摊满整行余量，消掉下载与它们之间的空白 */
 #sub-price .pt-chart-hd .pt-hd-r,#sub-userload .pt-chart-hd .pt-hd-r,#sub-disclosure .pt-chart-hd .pt-hd-r{flex:1 1 auto;justify-content:flex-end}
-#sub-price .pt-chart-hd .pt-hd-r>.pt-toggle,#sub-userload .pt-chart-hd .pt-hd-r>.pt-toggle{flex:0 0 var(--hd-tog);width:var(--hd-tog)}
-#sub-price .pt-chart-hd .pt-hd-r>.pt-full,#sub-userload .pt-chart-hd .pt-hd-r>.pt-full{flex:0 0 var(--hd-full);width:var(--hd-full)}
+#sub-price .pt-chart-hd .pt-hd-r>.pt-toggle,#sub-price .pt-chart-hd .pt-hd-r>.pt-full{flex:1 1 0;width:auto;min-width:0}
+#sub-userload .pt-chart-hd .pt-hd-r>.pt-toggle{flex:0 0 var(--hd-tog);width:var(--hd-tog)}
+#sub-userload .pt-chart-hd .pt-hd-r>.pt-full{flex:0 0 var(--hd-full);width:var(--hd-full)}
 .pt-table-toggle{width:100%;border:1px solid #e2d6ec;background:#faf6fc;color:#7b238c;border-radius:6px;padding:6px;font-size:9px;font-family:inherit;cursor:pointer;margin-top:5px}
 .pt-table-toggle.on{background:#f3e8fa;font-weight:600}
 /* 普通页（非全屏）四个视图按钮：摊满整行、略放大，并收紧与「详细数据」之间的上下空隙（仅作用于 qResult/ulResult 宿主，不影响全屏） */
