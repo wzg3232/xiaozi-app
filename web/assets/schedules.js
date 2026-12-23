@@ -40,23 +40,26 @@ function reminderText(offsets){
   return labels.length?labels:'不提醒';
 }
 
-export function createScheduleCenter({host,api,post,notify=()=>{},isCurrent=()=>true,onBack=()=>{},icon=()=>''}){
+export function createScheduleCenter({host,api,post,notify=()=>{},isCurrent=()=>true,onBack=()=>{},icon=()=>'',embedded=false,onModeChange=()=>{}}){
   const doc=host.ownerDocument,win=doc.defaultView||globalThis;
-  const section=doc.createElement('section');section.className='schedule-center';host.replaceChildren(section);
+  const section=doc.createElement('section');section.className='schedule-center';section.classList.toggle('embedded',embedded);host.replaceChildren(section);
   let disposed=false,epoch=0,loading=false,saving=false,events=[],reminders=[],scheduleUnread=0,importantUnread=0,unreadCount=0,view='events',editing=null;
 
   const current=()=>!disposed&&section.isConnected&&isCurrent();
   const errorMessage=error=>error?.message||'暂时无法完成操作，请重试';
   const setError=message=>{const box=section.querySelector('.schedule-error');if(box){box.textContent=message;box.hidden=!message;}else if(message)notify(message);};
   const announceUnread=()=>{try{win.dispatchEvent(new CustomEvent('ichat-schedule-unread',{detail:{unreadCount}}));}catch{}};
+  const notifyMode=mode=>{try{onModeChange(mode);}catch{}};
 
   function heading(title='日程提醒',{backText='返回工作台',backAction='back',showNew=false}={}){
+    if(embedded&&backAction==='back')return '';
     return `<button type="button" class="enterprise-back" data-schedule="${backAction}">${icon('back')}${escapeHtml(backText)}</button><div class="schedule-heading"><div><p>PERSONAL SCHEDULE</p><h2>${escapeHtml(title)}</h2></div>${showNew?`<button type="button" class="button schedule-new" data-schedule="new">${icon('plus')}新建日程</button>`:''}</div>`;
   }
 
   async function load({silent=false}={}){
     if(loading||!current())return;
     loading=true;const generation=++epoch;
+    if(!editing)notifyMode('list');
     if(!silent)section.innerHTML=heading('日程提醒')+'<p class="enterprise-loading">正在读取日程…</p>';
     try{
       const [scheduleResult,reminderResult,importantResult]=await Promise.all([api('/api/schedules'),api('/api/schedules/reminders'),api('/api/important-items/reminders').catch(error=>{if(error?.status===404)return {unreadCount:0,reminders:[]};throw error;})]);
@@ -72,7 +75,7 @@ export function createScheduleCenter({host,api,post,notify=()=>{},isCurrent=()=>
       editing=null;loading=false;announceUnread();render();
     }catch(error){
       if(!current()||generation!==epoch)return;
-      loading=false;
+      loading=false;notifyMode('list');
       section.innerHTML=heading('日程提醒')+`<div class="schedule-error-card"><h3>暂时无法读取日程</h3><p>${escapeHtml(errorMessage(error))}</p><button type="button" class="button secondary" data-schedule="refresh">重新读取</button></div>`;
     }
   }
@@ -123,8 +126,9 @@ export function createScheduleCenter({host,api,post,notify=()=>{},isCurrent=()=>
 
   function render(){
     if(!current())return;
+    notifyMode(editing?'editor':'list');
     if(editing){renderEditor();return;}
-    const tabs=`<div class="schedule-tabs" role="tablist" aria-label="日程提醒"><button type="button" role="tab" aria-selected="${view==='events'}" class="${view==='events'?'selected':''}" data-schedule="view" data-view="events">我的日程<small>${events.length}</small></button><button type="button" role="tab" aria-selected="${view==='reminders'}" class="${view==='reminders'?'selected':''}" data-schedule="view" data-view="reminders">提醒中心${unreadCount?`<small class="unread">${unreadCount}</small>`:''}</button></div>`;
+    const tabs=embedded?'':`<div class="schedule-tabs" role="tablist" aria-label="日程提醒"><button type="button" role="tab" aria-selected="${view==='events'}" class="${view==='events'?'selected':''}" data-schedule="view" data-view="events">我的日程<small>${events.length}</small></button><button type="button" role="tab" aria-selected="${view==='reminders'}" class="${view==='reminders'?'selected':''}" data-schedule="view" data-view="reminders">提醒中心${unreadCount?`<small class="unread">${unreadCount}</small>`:''}</button></div>`;
     section.innerHTML=heading('日程提醒',{showNew:true})+tabs+(view==='reminders'?remindersView():eventsView());
   }
 
@@ -236,7 +240,8 @@ export function createScheduleCenter({host,api,post,notify=()=>{},isCurrent=()=>
 
   return {
     open({view:initialView='events'}={}){view=initialView==='reminders'?'reminders':'events';editing=null;load();},
-    refresh(){return load();},
+    newEvent(){if(current()&&!loading)openEditor();},
+    refresh(){if(editing)return Promise.resolve();return load();},
     destroy(){if(disposed)return;disposed=true;epoch++;section.removeEventListener('click',onClick);section.removeEventListener('submit',onSubmit);win.removeEventListener('ichat-schedule-reminder',onReminderEvent);win.removeEventListener('ichat-important-item-reminder',onReminderEvent);section.remove();}
   };
 }
