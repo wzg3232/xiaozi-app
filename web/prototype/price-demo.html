@@ -3,10 +3,12 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="color-scheme" content="only light">
 <title>小紫 · 电价预测（手机版）</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{touch-action:manipulation}
+html{color-scheme:light}
 html{scrollbar-width:none}html::-webkit-scrollbar{display:none}
 body{font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:#eae3ef;color:#4a3d52;display:flex;justify-content:center;padding:18px 10px 30px}
 .phone{width:390px;max-width:100%;background:#faf7fc;border-radius:38px;box-shadow:0 18px 50px rgba(80,50,100,.22);overflow:hidden;border:8px solid #2f2436;position:relative}
@@ -494,7 +496,7 @@ body.embed .wx-fs-mask:not(.wx-fs-curve):not(.wx-fs-data) .wx-fs-body.wx-fs-land
 
 /* ===== 手机上直接显示（embed 模）：去掉演示用的手机外壳，铺满真实屏幕 ===== */
 html.embed-root,html.embed-root body{height:100%;overflow:hidden}
-body.embed{display:block;padding:0;height:100dvh;max-height:100dvh;overflow:hidden;background:#faf7fc}
+body.embed{display:block;padding:0;height:100vh;height:100dvh;max-height:100vh;max-height:100dvh;overflow:hidden;background:#faf7fc}
 body.embed .phone{width:100%;max-width:none;height:100%;max-height:100dvh;border:0;border-radius:0;box-shadow:none;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top);overflow:hidden}
 body.embed .statusbar{display:none}
 body.embed .app-head{flex:0 0 auto;padding-top:10px}
@@ -503,7 +505,7 @@ body.embed .wb-back{font-size:12px}
 body.embed .tabs{flex:0 0 auto;padding-bottom:env(safe-area-inset-bottom)}
 /* 全屏（横屏看）在手机上也保留：直接铺满整个视口，不套假卡片 */
 body.embed .pt-fullscreen:not(.pt-fs-real){background:#fff;padding:0}
-body.embed .pt-fullscreen:not(.pt-fs-real) .pt-fs-card{border:0;border-radius:0;box-shadow:none;width:100vw;height:100dvh;max-height:none;aspect-ratio:auto}
+body.embed .pt-fullscreen:not(.pt-fs-real) .pt-fs-card{border:0;border-radius:0;box-shadow:none;width:100vw;height:100vh;height:100dvh;max-height:none;aspect-ratio:auto}
 body.embed .pt-fullscreen:not(.pt-fs-real) .pt-fs-status{display:none}
 /* 气象「全屏看图」在手机上也铺满整屏，不再是一个浮在半空的小卡片 */
 body.embed .wx-fs-mask{padding:0}
@@ -522,7 +524,7 @@ body.embed .wx-fs-body #wxChart{flex:0 0 auto;margin-top:0}
 .pt-fullscreen.pt-fs-fit .pt-fs-host{padding:14px 20px 18px}
 .pt-fullscreen .pt-fs-tip{display:none!important}
 /* 默认竖屏：真机横放但未点全屏时，整页保持竖屏（模拟原生竖屏锁定）；桌面手机框内由外壳控制方向，不受影响 */
-html.force-port body.embed .phone{position:fixed;left:50%;top:50%;width:100dvh;height:100dvw;max-width:none;max-height:none;transform:translate(-50%,-50%) rotate(90deg);transform-origin:center center;border-radius:0;box-shadow:none}
+html.force-port body.embed .phone{position:fixed;left:50%;top:50%;width:100vh;height:100vw;width:var(--fs-vp-h,100dvh);height:var(--fs-vp-w,100dvw);max-width:none;max-height:none;transform:translate(-50%,-50%) rotate(90deg);transform-origin:center center;border-radius:0;box-shadow:none}
 /* 全屏（横屏）按钮对齐规范：每行最右按钮右缘对齐内容右缘；同行按钮间距统一 */
 .pt-fullscreen .pt-hd-r{display:none}
 .pt-fullscreen:not(.pt-curve):not(.pt-data) .pt-chart-hd .pt-hd-l{flex:1 1 auto;min-width:0;width:100%;gap:4px}
@@ -3522,8 +3524,12 @@ const WXDATA={"meta":{"source":"meter.zdflower.com 省级气象与电价预测�
     return {W:W,H:H,rot:rot,scale:sc,tf:'translate(-50%,-50%) rotate('+(rot?90:0)+'deg) scale('+(Math.round(sc*10000)/10000)+')'};
   };
   window.__ORI_SYNC=function(){
+    var vw=window.innerWidth||0,vh=window.innerHeight||0;
+    // 用 JS 实测的视口像素兜底：老内核浏览器不支持 dvh/dvw 时，强制竖屏旋转仍能铺满整屏而不被裁切
+    var rs=document.documentElement.style;
+    if(vw>0&&vh>0){rs.setProperty('--fs-vp-w',vw+'px');rs.setProperty('--fs-vp-h',vh+'px')}
     var fsOpen=!!document.querySelector('.pt-fullscreen,.wx-fs-mask.on');
-    document.documentElement.classList.toggle('force-port',!!(topMob&&!fsOpen&&window.innerWidth>window.innerHeight));
+    document.documentElement.classList.toggle('force-port',!!(topMob&&!fsOpen&&vw>vh));
   };
   window.addEventListener('resize',window.__ORI_SYNC);
   window.addEventListener('orientationchange',function(){setTimeout(window.__ORI_SYNC,300)});
