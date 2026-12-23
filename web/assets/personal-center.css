@@ -1,0 +1,20 @@
+.workbench-tile-icon.personal-reminder{background:#f0e7fb;color:#806a8b}
+.workbench-grid.personal-reminder-grid{grid-template-columns:1fr;padding:12px}
+.workbench-tile.personal-reminder-tile{flex-direction:row;align-items:center;justify-content:flex-start;gap:14px;width:100%;padding:13px 16px;text-align:left}
+.personal-reminder-copy{display:flex;flex:1;min-width:0;flex-direction:column;gap:5px}
+.personal-reminder-copy b{font-size:14px}
+.personal-reminder-copy small{white-space:normal}
+.personal-reminder-tile>.workbench-tile-icon{width:52px;height:52px;border-radius:17px}
+.personal-reminder-arrow{display:grid;place-items:center;flex:none;color:#c3afce}
+.personal-reminder-arrow svg{width:18px;height:18px}
+.personal-center .personal-body>.schedule-center,.personal-center .personal-body>.important-center{max-width:none;margin:0}
+.personal-center .personal-tabs{margin-top:8px}
+.important-status-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:20px 0 14px}
+.important-status-tabs button{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-width:0;border:1px solid #eadff0;border-radius:999px;background:#f8f3fb;color:#806a8b;font-size:11px;padding:8px 12px}
+.important-status-tabs button.selected{border-color:#7b238c;background:#7b238c;color:#fff;font-weight:600}
+.important-status-tabs small{display:grid;place-items:center;min-width:17px;height:17px;border-radius:6px;padding:0 4px;background:#f0e5f6;color:#806a8b;font-size:8px}
+.important-status-tabs button.selected small{background:#ffffff2e;color:#fff}
+@media(max-width:700px){
+  .important-status-tabs{gap:6px;margin:16px 0 12px}
+  .important-status-tabs button{font-size:10px;padding:7px 10px}
+}
