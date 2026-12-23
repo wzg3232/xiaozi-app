@@ -7,6 +7,7 @@ const state = {
   users: { page: 1, size: 20, keyword: '', data: null },
   chat: { page: 1, size: 20, keyword: '', kind: '', data: null },
   overview: null,
+  announcement: { current: null },
   conversation: { id: '', detail: null, messages: null }
 };
 let toastTimer = null;
@@ -248,6 +249,83 @@ async function loadConversations(page = state.chat.page) {
   }
 }
 
+function renderAnnouncement() {
+  const current = state.announcement.current;
+  $('announcement-withdraw').hidden = !current;
+  $('announcement-submit').textContent = current ? '保存并替换当前公告' : '发布公告';
+  const box = $('announcement-current');
+  if (!current) {
+    box.innerHTML = '<p class="empty-state">当前没有企业公告；员工消息页不会显示横幅。</p>';
+    return;
+  }
+  const publisher = current.publisher?.displayName || current.publisher?.username || '管理员';
+  box.innerHTML = `<article class="announcement-preview">
+    <div class="announcement-preview-head">
+      <span class="badge ok">展示中</span>
+      <span class="sub">${escapeHtml(publisher)} · ${escapeHtml(formatTime(current.publishedAt))}</span>
+    </div>
+    <h3>${escapeHtml(current.title)}</h3>
+    <p class="announcement-preview-body">${escapeHtml(current.body)}</p>
+  </article>`;
+}
+
+async function loadAnnouncement() {
+  try {
+    const data = await api('/api/admin/announcement');
+    state.announcement.current = data.announcement || null;
+    $('announcement-title').value = state.announcement.current?.title || '';
+    $('announcement-body').value = state.announcement.current?.body || '';
+    renderAnnouncement();
+  } catch (error) {
+    if (!handleAuthError(error)) showToast(error.message, true);
+  }
+}
+
+async function publishAnnouncement(event) {
+  event.preventDefault();
+  const title = $('announcement-title').value.trim();
+  const body = $('announcement-body').value.trim();
+  if (!title || !body) {
+    showToast('请填写公告标题和正文', true);
+    return;
+  }
+  const replacing = Boolean(state.announcement.current);
+  if (replacing && !window.confirm('发布后会替换当前公告，并且不保留历史。确认发布？')) return;
+  const button = $('announcement-submit');
+  button.disabled = true;
+  try {
+    const data = await api('/api/admin/announcement', { method: 'POST', body: { title, body } });
+    state.announcement.current = data.announcement || null;
+    $('announcement-title').value = state.announcement.current?.title || '';
+    $('announcement-body').value = state.announcement.current?.body || '';
+    renderAnnouncement();
+    showToast(replacing ? '当前企业公告已替换' : '企业公告已发布');
+  } catch (error) {
+    if (!handleAuthError(error)) showToast(error.message, true);
+  } finally {
+    button.disabled = false;
+  }
+}
+
+async function withdrawAnnouncement() {
+  if (!state.announcement.current) return;
+  if (!window.confirm('确认撤回当前企业公告？撤回后员工消息页将不再显示。')) return;
+  const button = $('announcement-withdraw');
+  button.disabled = true;
+  try {
+    await api('/api/admin/announcement', { method: 'DELETE' });
+    state.announcement.current = null;
+    $('announcement-title').value = '';
+    $('announcement-body').value = '';
+    renderAnnouncement();
+    showToast('当前企业公告已撤回');
+  } catch (error) {
+    if (!handleAuthError(error)) showToast(error.message, true);
+  } finally {
+    button.disabled = false;
+  }
+}
+
 function renderConversation() {
   const detail = state.conversation.detail;
   const messages = state.conversation.messages;
@@ -328,8 +406,10 @@ function activateTab(tab) {
   });
   $('users-view').hidden = tab !== 'users';
   $('chat-view').hidden = tab !== 'chat';
+  $('announcement-view').hidden = tab !== 'announcement';
   if (tab === 'users') loadUsers(state.users.page);
-  else loadConversations(state.chat.page);
+  else if (tab === 'chat') loadConversations(state.chat.page);
+  else loadAnnouncement();
 }
 
 async function enterDashboard() {
@@ -340,6 +420,7 @@ async function enterDashboard() {
   });
   $('users-view').hidden = false;
   $('chat-view').hidden = true;
+  $('announcement-view').hidden = true;
   await Promise.all([loadOverview(), loadUsers(1)]);
 }
 
@@ -385,6 +466,7 @@ async function handleLogout() {
   state.overview = null;
   state.users.data = null;
   state.chat.data = null;
+  state.announcement.current = null;
   showLogin();
 }
 
@@ -438,6 +520,10 @@ function bindEvents() {
     const button = event.target.closest('button[data-action="view-conversation"]');
     if (button) openConversation(button.dataset.id);
   });
+
+  $('announcement-form').addEventListener('submit', publishAnnouncement);
+  $('announcement-refresh').addEventListener('click', () => loadAnnouncement());
+  $('announcement-withdraw').addEventListener('click', withdrawAnnouncement);
 
   $('conversation-close').addEventListener('click', () => $('conversation-dialog').close());
   $('conversation-dialog').addEventListener('click', (event) => {

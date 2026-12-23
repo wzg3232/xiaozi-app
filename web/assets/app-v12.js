@@ -13,6 +13,7 @@ Object.assign(paths,{
   close:'m6 6 12 12M6 18 18 6',
   check:'m5 12 4 4L19 6',
   bell:'M18 8a6 6 0 0 0-12 0v8l-2 2h16l-2-2ZM10 22h4',
+  megaphone:'M3 11 21 6v12L3 14v-3ZM11.6 16.8a3 3 0 1 1-5.8-1.6',
   spark:'m12 3 2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5Z',
   workspace:'M3 21h18M5 21V3h10v18M15 8h4v13M8 7h4M8 11h4M8 15h4'
 });
@@ -35,7 +36,7 @@ const configuredServer=native?(window.ICHAT_CONFIG?.serverUrl||''):'';
 const fixedServer=(native&&!!configuredServer&&window.ICHAT_CONFIG?.lockServer!==false)||(!native&&location.protocol==='https:');
 let apiBase=(!native&&location.protocol==='https:')?location.origin:configuredServer||localStorage.getItem('ichat.server')||(!native&&/^https?:$/.test(location.protocol)?location.origin:'');
 if(fixedServer)document.documentElement.classList.add('fixed-server');
-const state={token:null,user:null,tab:'chats',conversations:[],contacts:[],requests:{incoming:[],outgoing:[]},messages:[],activeId:null,hasMore:false,query:'',authMode:'login',online:new Set(),socket:null,connected:false,demo:false,sending:false,pendingDraft:null,pendingPhoto:null,uploading:false,drafts:new Map(),replyTo:null,pendingRich:null,page:null,historyJump:false,favorites:[],moments:[],hasMoreMoments:false,momentDraft:null,notificationsEnabled:false};
+const state={token:null,user:null,tab:'chats',conversations:[],contacts:[],requests:{incoming:[],outgoing:[]},messages:[],activeId:null,hasMore:false,query:'',authMode:'login',online:new Set(),socket:null,connected:false,demo:false,sending:false,pendingDraft:null,pendingPhoto:null,uploading:false,drafts:new Map(),replyTo:null,pendingRich:null,page:null,historyJump:false,favorites:[],moments:[],hasMoreMoments:false,momentDraft:null,announcement:null,notificationsEnabled:false};
 const mediaCache=new Map();
 const reminderSeen=new Set(),scheduleReminderSeen=new Set(),importantReminderSeen=new Set(),deliveredMessageIds=new Set();let reminderTimer,scheduleNoticeTimer,importantNoticeTimer;
 const messageNotice=document.createElement('div');messageNotice.id='message-notice';messageNotice.className='message-notice';messageNotice.hidden=true;messageNotice.setAttribute('role','status');messageNotice.setAttribute('aria-live','polite');document.body.append(messageNotice);
@@ -201,11 +202,25 @@ function renderSidebar(){
   document.querySelector('#search-input')?.addEventListener('input',e=>{state.query=e.target.value;scheduleMessageSearch();renderList();});renderList();updateBadges();
 function scheduleMessageSearch(){clearTimeout(searchTimer);const q=state.query.trim();if(state.tab!=='chats'||!q){searchResults=[];return;}const seq=++searchSeq;searchTimer=setTimeout(async()=>{try{const result=await api('/api/messages/search?q='+encodeURIComponent(q));if(seq!==searchSeq)return;searchResults=Array.isArray(result.messages)?result.messages:[];searchMessages.clear();for(const m of searchResults)searchMessages.set(m.id,m);renderList();}catch(error){if(seq!==searchSeq)return;searchResults=[];renderList();}},250);}
 }
+async function loadAnnouncement(){
+  const ticket=sessionTicket();
+  try{
+    const result=await api('/api/announcement');
+    if(!sameSession(ticket))return;
+    state.announcement=result.announcement||null;
+    if(state.tab==='chats')renderList();
+  }catch{}
+}
+function announcementStripHtml(){
+  const announcement=state.announcement;
+  if(!announcement||!announcement.title)return '';
+  return `<button type="button" class="announcement-strip" data-action="open-announcement" aria-label="查看企业公告：${esc(announcement.title)}">${icon('megaphone')}<span class="announcement-strip-label">企业公告</span><span class="announcement-strip-title">${esc(announcement.title)}</span>${icon('arrow')}</button>`;
+}
 function renderList(){
   const feed=document.querySelector('#sidebar-feed');if(!feed||!state.user)return;const needle=state.query.toLowerCase().trim();
   if(state.tab==='chats'){
     const rows=state.conversations.filter(c=>(chatTitle(c)+' '+(c.partner?.username||'')).toLowerCase().includes(needle)).sort((a,b)=>Number(!!b.pinned)-Number(!!a.pinned));
-    feed.innerHTML=`${rows.length?'<div class="list-label">最近会话</div>':''}${rows.map(c=>`<div class="conversation-row ${c.pinned?'pinned-row':''}"><button type="button" class="conversation ${state.activeId===c.id?'active':''}" data-action="open-chat" data-id="${esc(c.id)}" aria-label="与${esc(chatTitle(c))}聊天">${chatAvatar(c)}<span class="conversation-body"><span class="conversation-line"><span class="conversation-name">${esc(chatTitle(c))}${isGroup(c)?'<small class="group-tag">群聊</small>':''}${c.pinned?'<small class="quiet-icon">置顶</small>':''}</span><span class="conversation-time">${time(c.lastMessage?.createdAt)}</span></span><span class="conversation-line"><span class="conversation-preview">${c.muted?'[免打扰] ':''}${c.lastMessage?.senderId===state.user.id?'我：':''}${esc(c.lastMessage?.body||'打个招呼，开始聊天吧')}</span>${c.unread||c.markedUnread?`<span class="unread ${c.muted?'muted-unread':''}">${c.unread?(c.unread>99?'99+':c.unread):'•'}</span>`:''}</span></span></button><button class="icon-button row-more" data-action="chat-settings" data-id="${esc(c.id)}" aria-label="${esc(chatTitle(c))}的会话设置">${icon('more')}</button></div>`).join('')}${searchHitHtml(needle,rows.length)}`;
+    feed.innerHTML=`${announcementStripHtml()}${rows.length?'<div class="list-label">最近会话</div>':''}${rows.map(c=>`<div class="conversation-row ${c.pinned?'pinned-row':''}"><button type="button" class="conversation ${state.activeId===c.id?'active':''}" data-action="open-chat" data-id="${esc(c.id)}" aria-label="与${esc(chatTitle(c))}聊天">${chatAvatar(c)}<span class="conversation-body"><span class="conversation-line"><span class="conversation-name">${esc(chatTitle(c))}${isGroup(c)?'<small class="group-tag">群聊</small>':''}${c.pinned?'<small class="quiet-icon">置顶</small>':''}</span><span class="conversation-time">${time(c.lastMessage?.createdAt)}</span></span><span class="conversation-line"><span class="conversation-preview">${c.muted?'[免打扰] ':''}${c.lastMessage?.senderId===state.user.id?'我：':''}${esc(c.lastMessage?.body||'打个招呼，开始聊天吧')}</span>${c.unread||c.markedUnread?`<span class="unread ${c.muted?'muted-unread':''}">${c.unread?(c.unread>99?'99+':c.unread):'•'}</span>`:''}</span></span></button><button class="icon-button row-more" data-action="chat-settings" data-id="${esc(c.id)}" aria-label="${esc(chatTitle(c))}的会话设置">${icon('more')}</button></div>`).join('')}${searchHitHtml(needle,rows.length)}`;
   }else if(state.tab==='contacts'){
     const contacts=state.contacts.filter(u=>!u.blocked&&(displayContact(u)+' '+u.displayName+' '+u.username).toLowerCase().includes(needle)).sort((a,b)=>Number(!!b.starred)-Number(!!a.starred)||displayContact(a).localeCompare(displayContact(b),'zh-CN'));
     feed.innerHTML=`<div class="contact-shortcuts"><button data-action="friend-requests">${icon('bell')}新的朋友 <b class="friend-badge" ${state.requests.incoming.length?'':'hidden'}>${state.requests.incoming.length||''}</b>${icon('arrow')}</button><button data-action="add-friend">${icon('plus')}添加好友${icon('arrow')}</button><button data-action="create-group">${icon('users')}发起群聊${icon('arrow')}</button><button data-action="blocked-list">${icon('shield')}黑名单${icon('arrow')}</button></div><div class="list-label">${contacts.length} 位好友</div>${contacts.map(u=>`<button class="conversation" data-action="contact-details" data-id="${esc(u.id)}" aria-label="查看${esc(displayContact(u))}的资料">${avatar(u)}<span class="conversation-body"><span class="conversation-name">${esc(displayContact(u))}${u.starred?'<small class="star-mark">★</small>':''}</span><span class="conversation-preview">@${esc(u.username)}</span></span>${icon('arrow')}</button>`).join('')||'<div class="empty-list"><b>把朋友加进来</b>通过账号或手机号添加好友，对方接受后会显示在这里。</div>'}`;
@@ -346,7 +361,7 @@ async function sendPendingPhoto(){const p=state.pendingPhoto;if(!p)return;assert
 async function viewPhoto(id){try{const url=await mediaUrl(id);if(!url)return;imageDialog.querySelector('img').src=url;if(!imageDialog.open)imageDialog.showModal();}catch(error){notify(error.message);}}
 
 function updateConnection(){for(const label of document.querySelectorAll('.connection-status')){label.classList.toggle('connected',state.connected);label.classList.toggle('connecting',!state.connected);label.textContent=state.connected?'已连接':'重连中';}const c=active(),status=document.querySelector('.partner-state');if(c&&status)status.textContent=isGroup(c)?`${c.memberCount||''} 位成员`:(state.online.has(c.partner?.id)?'在线，聊一聊吧':'消息会在对方上线后送达');}
-async function syncSession(){const ticket=sessionTicket();await Promise.all([refreshConversations(),relationships()]);assertSession(ticket);if(state.activeId&&!state.historyJump){const id=state.activeId;const result=await api('/api/conversations/'+id+'/messages');if(id===state.activeId&&!state.page){state.messages=result.messages;state.hasMore=result.hasMore;renderMessages(false);}}}
+async function syncSession(){const ticket=sessionTicket();await Promise.all([refreshConversations(),relationships(),loadAnnouncement()]);assertSession(ticket);if(state.activeId&&!state.historyJump){const id=state.activeId;const result=await api('/api/conversations/'+id+'/messages');if(id===state.activeId&&!state.page){state.messages=result.messages;state.hasMore=result.hasMore;renderMessages(false);}}}
 // Android calls these from MainActivity.onPause/onResume. Closing the socket makes
 // the server treat this device as offline so Huawei Push delivers notifications.
 let appSuspended=false;
@@ -392,7 +407,7 @@ function resumeAppConnection(){
 }
 window.iChatAppBackground=suspendAppConnection;
 window.iChatAppForeground=resumeAppConnection;
-async function startSession(){sessionReady=false;const ticket=sessionTicket();state.tab='chats';state.query='';state.page=null;renderShell();await Promise.all([refreshConversations(),relationships()]);assertSession(ticket);connectSocket();state.notificationsEnabled=localStorage.getItem('ichat.notifications.'+state.user.id)==='1';if(nativeTools.isNative)syncNotificationState().catch(()=>{});if(demoIdentity&&state.conversations.length&&query.get('goto')!=='energy')await openConversation(state.conversations[0].id);if(query.get('add'))addFriendDialog(query.get('add'));if(state.pendingOpenId){const id=state.pendingOpenId;state.pendingOpenId=null;if(state.conversations.some(c=>c.id===id))await openConversation(id);}sessionReady=true;if(pendingImportantItemId){const id=pendingImportantItemId;pendingImportantItemId=null;await openImportantItemFromAnywhere(id);}}
+async function startSession(){sessionReady=false;const ticket=sessionTicket();state.tab='chats';state.query='';state.page=null;state.announcement=null;renderShell();await Promise.all([refreshConversations(),relationships(),loadAnnouncement()]);assertSession(ticket);connectSocket();state.notificationsEnabled=localStorage.getItem('ichat.notifications.'+state.user.id)==='1';if(nativeTools.isNative)syncNotificationState().catch(()=>{});if(demoIdentity&&state.conversations.length&&query.get('goto')!=='energy')await openConversation(state.conversations[0].id);if(query.get('add'))addFriendDialog(query.get('add'));if(state.pendingOpenId){const id=state.pendingOpenId;state.pendingOpenId=null;if(state.conversations.some(c=>c.id===id))await openConversation(id);}sessionReady=true;if(pendingImportantItemId){const id=pendingImportantItemId;pendingImportantItemId=null;await openImportantItemFromAnywhere(id);}}
 function showConnection(){if(fixedServer)return;document.querySelector('#server-url').value=apiBase;document.querySelector('#connection-error').textContent='';document.querySelector('#connection-dialog').showModal();}
 /* FEATURE_IMPLEMENTATION_V12 */
 Object.assign(paths,{
@@ -538,6 +553,16 @@ function stopVoiceRecording(){const v=voiceSession;if(!v)return;clearInterval(v.
 function disposeVoice(){const v=voiceSession;if(!v)return;voiceSession=null;for(const audio of featureDialog.querySelectorAll('.voice-preview')){audio.pause();audio.removeAttribute('src');audio.load();}clearInterval(v.timer);if(v.recorder?.state==='recording')v.recorder.stop();v.stream?.getTracks().forEach(t=>t.stop());if(v.url)URL.revokeObjectURL(v.url);}
 async function sendVoice(){const v=voiceSession;if(!v?.blob||v.sending)return;v.sending=true;renderVoicePanel();try{assertSession(v.ticket);if(!v.mediaId){const {media}=await api('/api/media?purpose=voice',{method:'POST',headers:{'Content-Type':v.blob.type},body:v.blob});assertSession(v.ticket);v.mediaId=media.id;}if(voiceSession!==v||v.stamp!==dialogEpoch)return;await sendRich('voice',{mediaId:v.mediaId,durationMs:v.durationMs},{ticket:v.ticket,conversationId:v.conversationId,replyToId:v.replyToId,clientId:v.clientId});closeFeature(true);notify('语音已发送');}catch(error){if(sameSession(v.ticket))notify(error.message);}finally{if(voiceSession===v){v.sending=false;renderVoicePanel();}}}
 
+function openAnnouncementPage(){
+  const announcement=state.announcement;
+  if(!announcement){notify('当前没有企业公告');return;}
+  closeFeature(true);
+  featurePage('announcement','企业公告');
+  const box=document.querySelector('#feature-scroll');
+  if(!box)return;
+  const publisher=announcement.publisher?.displayName||announcement.publisher?.username||'管理员';
+  box.innerHTML=`<article class="announcement-detail"><span class="eyebrow">企业公告</span><h2>${esc(announcement.title)}</h2><p class="announcement-meta">${esc(publisher)} · ${esc(day(announcement.publishedAt))} ${esc(time(announcement.publishedAt))}</p><p class="announcement-body">${esc(announcement.body)}</p></article>`;
+}
 function featurePage(name,title,actions=''){const fromManagement=state.tab==='manage'&&['moments','favorites'].includes(name);if(fromManagement){disposeEnterprise();document.querySelector('.app-shell')?.classList.add('management-feature');}dialogEpoch++;pageEpoch++;saveComposerDraft();state.activeId=null;state.messages=[];state.replyTo=null;state.page=name;const pane=document.querySelector('#chat-pane');pane.className='chat-pane feature-page';pane.innerHTML=`<header class="chat-top"><button class="icon-button management-feature-back" data-action="back" aria-label="${fromManagement?'返回管理':'返回'}">${icon('back')}${fromManagement?'<span>返回管理</span>':''}</button><div class="chat-heading"><h2>${esc(title)}</h2></div><div class="top-right">${actions}</div></header><div class="feature-scroll" id="feature-scroll"><p class="hint">正在加载…</p></div>`;document.querySelector('.app-shell')?.classList.add('chat-open');renderList();}
 async function favoritesPage(){closeFeature(true);featurePage('favorites','我的收藏');const ticket=sessionTicket(),page=pageEpoch,{favorites}=await api('/api/favorites');assertSession(ticket);if(state.page!=='favorites'||page!==pageEpoch)return;state.favorites=favorites;renderFavorites();}
 function renderFavorites(){const box=document.querySelector('#feature-scroll');if(!box||state.page!=='favorites')return;box.innerHTML=`<div class="page-intro"><span class="eyebrow">好好收藏</span><h2>把喜欢的，好好收着。</h2><p>收藏仅自己可见。</p></div><div class="favorite-list">${state.favorites.map(f=>{const m=f.message||f.messageSnapshot||{};return `<article class="saved-card"><div class="saved-heading">${avatar(m.sender||state.user,'small')}<span><b>${esc(m.sender?.displayName||'收藏消息')}</b><small>${day(f.createdAt)} ${time(f.createdAt)}</small></span><button class="icon-button" data-action="remove-favorite" data-id="${esc(f.id)}" aria-label="移除收藏">${icon('close')}</button></div><div class="saved-content">${messageBody(m)}</div>${state.conversations.some(c=>c.id===m.conversationId)?`<button class="text-button" data-action="open-chat" data-id="${esc(m.conversationId)}">打开原会话</button>`:''}</article>`;}).join('')||'<div class="empty-list"><b>还没有收藏</b>点按聊天消息旁的更多按钮，将文字、照片或文件收藏起来。</div>'}</div>`;hydrateMedia(box);}
@@ -586,7 +611,8 @@ document.addEventListener('click',async event=>{
     if(action==='auth-mode'){state.authMode=target.dataset.mode;renderLogin();}
     else if(action==='connection')showConnection();
     else if(action==='demo'){saveSession(await post('/api/demo/login',{username:target.dataset.identity,deviceName:deviceLabel()}));await startSession();}
-    else if(action==='nav'){if(!closeFeature())return;dialogEpoch++;pageEpoch++;saveComposerDraft();state.tab=target.dataset.tab;state.query='';state.page=null;state.activeId=null;state.messages=[];state.replyTo=null;document.querySelector('.app-shell')?.classList.remove('chat-open');if(state.tab==='contacts')await relationships();renderSidebar();renderEmpty();}
+    else if(action==='nav'){if(!closeFeature())return;dialogEpoch++;pageEpoch++;saveComposerDraft();state.tab=target.dataset.tab;state.query='';state.page=null;state.activeId=null;state.messages=[];state.replyTo=null;document.querySelector('.app-shell')?.classList.remove('chat-open');if(state.tab==='contacts')await relationships();renderSidebar();renderEmpty();if(state.tab==='chats')loadAnnouncement();}
+    else if(action==='open-announcement'){openAnnouncementPage();}
     else if(action==='open-chat'){if(!closeFeature())return;await openConversation(target.dataset.id);}
     else if(action==='open-contact'){if(!closeFeature())return;await openContact(target.dataset.id);}
     else if(action==='back')handleBack();
