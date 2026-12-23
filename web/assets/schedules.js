@@ -35,9 +35,9 @@ function rangeText(event){
   return `${dateTimeText(start)} – ${dateTimeText(end)}`;
 }
 
-function reminderText(offsets){
-  const labels=(offsets||[]).map(offset=>OFFSET_LABELS.get(Number(offset))).filter(Boolean);
-  return labels.length?labels:'不提醒';
+export function reminderTags(offsets){
+  const labels=(Array.isArray(offsets)?offsets:[]).map(offset=>OFFSET_LABELS.get(Number(offset))).filter(Boolean);
+  return labels.length?labels:['不提醒'];
 }
 
 // Schedule status is derived from its start/end timestamps. An event without
@@ -105,7 +105,7 @@ export function createScheduleCenter({host,api,post,notify=()=>{},isCurrent=()=>
   function eventCard(event,phase='upcoming'){
     const date=dayParts(event.startsAt);
     const ongoing=phase==='ongoing',past=phase==='ended';
-    const tags=reminderText(event.reminderOffsets).map(label=>`<span>${escapeHtml(label)}</span>`).join('');
+    const tags=reminderTags(event.reminderOffsets).map(label=>`<span>${escapeHtml(label)}</span>`).join('');
     return `<article class="schedule-event ${ongoing?'ongoing':''} ${past?'past':''}">
       <div class="schedule-event-date"><b>${escapeHtml(date.day)}</b><small>${escapeHtml(date.month)}</small></div>
       <div class="schedule-event-main">

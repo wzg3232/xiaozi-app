@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {schedulePhase,groupScheduleEvents} from '../web/assets/schedules.js';
+import {schedulePhase,groupScheduleEvents,reminderTags} from '../web/assets/schedules.js';
 
 const now=Date.parse('2026-12-23T10:00:00.000Z');
 const iso=(hour,minute=0)=>new Date(Date.UTC(2026,11,23,hour,minute)).toISOString();
@@ -17,6 +17,12 @@ test('没有结束时间的日程按点状日程处理',()=>{
   assert.equal(schedulePhase({startsAt:iso(11),endsAt:null},now),'upcoming');
   assert.equal(schedulePhase({startsAt:iso(10),endsAt:null},now),'ended');
   assert.equal(schedulePhase({startsAt:iso(9),endsAt:null},now),'ended');
+});
+
+test('没有勾选提醒时间的日程显示“不提醒”而不是报错',()=>{
+  assert.deepEqual(reminderTags([]),['不提醒']);
+  assert.deepEqual(reminderTags(null),['不提醒']);
+  assert.deepEqual(reminderTags([0,60]),['开始时','提前 1 小时']);
 });
 
 test('日程按状态分组，并保持各组的时间顺序',()=>{
