@@ -18,22 +18,24 @@ function sourceLabel(item){
   return item.source.kind==='file'?'来自文件':'来自消息';
 }
 
-export function createImportantCenter({host,api,post,notify=()=>{},isCurrent=()=>true,onBack=()=>{},icon=()=>''}){
+export function createImportantCenter({host,api,post,notify=()=>{},isCurrent=()=>true,onBack=()=>{},icon=()=>'',embedded=false,onModeChange=()=>{}}){
   const doc=host.ownerDocument,win=doc.defaultView||globalThis;
-  const section=doc.createElement('section');section.className='important-center';host.replaceChildren(section);
+  const section=doc.createElement('section');section.className='important-center';section.classList.toggle('embedded',embedded);host.replaceChildren(section);
   let disposed=false,epoch=0,loading=false,saving=false,items=[],view='open',editing=null,detail=null,detailId=null,listError='',detailError='';
 
   const current=()=>!disposed&&section.isConnected&&isCurrent();
   const errorMessage=error=>error?.message||'暂时无法完成操作，请重试';
   const setFormError=message=>{const box=section.querySelector('.schedule-error');if(box){box.textContent=message;box.hidden=!message;}else if(message)notify(message);};
+  const notifyMode=()=>{try{onModeChange(editing?'editor':detailId?'detail':'list');}catch{}};
 
   function heading(title='重要事项',{backText='返回工作台',backAction='back',showNew=false}={}){
+    if(embedded&&backAction==='back')return '';
     return `<button type="button" class="enterprise-back" data-important="${backAction}">${icon('back')}${escapeHtml(backText)}</button><div class="schedule-heading important-heading"><div><p>PERSONAL IMPORTANT ITEMS</p><h2>${escapeHtml(title)}</h2></div>${showNew?`<button type="button" class="button schedule-new" data-important="new">${icon('plus')}新建事项</button>`:''}</div>`;
   }
 
   function viewTabs(){
     const open=items.filter(item=>item.status==='open').length,done=items.length-open;
-    return `<div class="schedule-tabs" role="tablist" aria-label="重要事项"><button type="button" role="tab" aria-selected="${view==='open'}" class="${view==='open'?'selected':''}" data-important="view" data-view="open">进行中<small>${open}</small></button><button type="button" role="tab" aria-selected="${view==='done'}" class="${view==='done'?'selected':''}" data-important="view" data-view="done">已完成<small>${done}</small></button></div>`;
+    return `<div class="important-status-tabs" role="tablist" aria-label="重要事项状态"><button type="button" role="tab" aria-selected="${view==='open'}" class="${view==='open'?'selected':''}" data-important="view" data-view="open">进行中<small>${open}</small></button><button type="button" role="tab" aria-selected="${view==='done'}" class="${view==='done'?'selected':''}" data-important="view" data-view="done">已完成<small>${done}</small></button></div>`;
   }
 
   function itemCard(item){
@@ -106,6 +108,7 @@ export function createImportantCenter({host,api,post,notify=()=>{},isCurrent=()=
 
   function render(){
     if(!current())return;
+    notifyMode();
     if(editing){section.innerHTML=formView();return;}
     if(detailId){section.innerHTML=detailView();return;}
     section.innerHTML=listView();
@@ -113,7 +116,7 @@ export function createImportantCenter({host,api,post,notify=()=>{},isCurrent=()=
 
   async function loadList({silent=false}={}){
     if(loading||!current()||editing||detailId)return;
-    loading=true;const generation=++epoch;
+    loading=true;const generation=++epoch;notifyMode();
     if(!silent)section.innerHTML=heading('重要事项',{showNew:true})+viewTabs()+'<p class="enterprise-loading">正在读取重要事项…</p>';
     try{
       const result=await api('/api/important-items');if(!current()||generation!==epoch||editing||detailId)return;
@@ -248,6 +251,7 @@ export function createImportantCenter({host,api,post,notify=()=>{},isCurrent=()=
 
   return {
     open({view:initialView='open'}={}){open(initialView);},
+    newItem(){if(!current()||loading)return;openEditor();},
     openItem(id){if(!current())return;editing=null;detail=null;detailError='';detailId=id;render();loadDetail();},
     refresh(){return refresh();},
     destroy(){if(disposed)return;disposed=true;epoch++;section.removeEventListener('click',onClick);section.removeEventListener('submit',onSubmit);win.removeEventListener('ichat-important-item-reminder',onReminderEvent);section.remove();}

@@ -1,7 +1,6 @@
 import {renderBusinessData,renderKnowledgeDocument} from './enterprise-data.js';
 import {createWorkflowCenter} from './workflows.js';
-import {createScheduleCenter} from './schedules.js';
-import {createImportantCenter} from './important-items.js';
+import {createPersonalCenter} from './personal-center.js';
 import {attachChatViewport} from './chat-viewport.js';
 // 新能源看板（小紫原生页面）：点击【能源管理】卡片时在 App 内渲染，不跳外部链接
 let activeEnergyDashboard=null;
@@ -57,7 +56,7 @@ export function normalizeEnterpriseModules(workspace){
 
 export function createEnterprisePage({host,tab,api,post,getSession,isCurrent=()=>true,notify=()=>{},openCollaboration=()=>{},fetch:request=window.fetch.bind(window),window:win=window}){
   const page=host.ownerDocument.createElement('section');page.className='enterprise-root';page.setAttribute('aria-label',tab==='xiaozi'?'小紫智能助手':'企业管理工作台');host.append(page);
-  let disposed=false,epoch=0,requestGeneration=0,viewport=null,abort=null,conversationId=null,conversations=[],messages=[],aiStatus=null,draft='',busy=false,lastRequest=null,pendingDelete=null,historyOpen=false,loadingConversation=false,workspace=null,selectedModule=null,workflowPage=null,scheduleCenter=null,importantCenter=null,dataMode=null,lastBusinessResult=null;
+  let disposed=false,epoch=0,requestGeneration=0,viewport=null,abort=null,conversationId=null,conversations=[],messages=[],aiStatus=null,draft='',busy=false,lastRequest=null,pendingDelete=null,historyOpen=false,loadingConversation=false,workspace=null,selectedModule=null,workflowPage=null,personalCenter=null,dataMode=null,lastBusinessResult=null;
   const current=()=>!disposed&&page.isConnected&&isCurrent();
   const dom=selector=>page.querySelector(selector);
   const status=message=>{if(current()){const node=dom('.ai-stream-status');if(node)node.textContent=message;}};
@@ -172,37 +171,24 @@ export function createEnterprisePage({host,tab,api,post,getSession,isCurrent=()=
     page.addEventListener('click',onManagementClick);loadWorkspace();
   }
   async function loadWorkspace(){
-    try{const result=await api('/api/enterprise/workspace');if(!current())return;workspace=result;if(scheduleCenter||importantCenter)return;renderWorkspace();}
-    catch(error){if(current()&&!scheduleCenter&&!importantCenter)dom('.management-scroll').innerHTML=`<div class="enterprise-error-card"><h2>暂时无法读取工作台</h2><p>${escapeHtml(safeError(error))}</p><button class="button secondary" data-manage="refresh">重新读取</button></div>`;}
+    try{const result=await api('/api/enterprise/workspace');if(!current())return;workspace=result;if(personalCenter)return;renderWorkspace();}
+    catch(error){if(current()&&!personalCenter)dom('.management-scroll').innerHTML=`<div class="enterprise-error-card"><h2>暂时无法读取工作台</h2><p>${escapeHtml(safeError(error))}</p><button class="button secondary" data-manage="refresh">重新读取</button></div>`;}
   }
-  function showSchedule(view='events'){
+  function showPersonal({tab='schedule',itemId=null}={}){
     workflowPage?.destroy();workflowPage=null;
-    scheduleCenter?.destroy();scheduleCenter=null;
-    importantCenter?.destroy();importantCenter=null;
+    personalCenter?.destroy();personalCenter=null;
     if(activeEnergyDashboard){activeEnergyDashboard();activeEnergyDashboard=null;}
     selectedModule=null;
-    scheduleCenter=createScheduleCenter({
+    personalCenter=createPersonalCenter({
       host:dom('.management-scroll'),api,post,notify,isCurrent:current,icon:ico,
-      onBack:()=>{scheduleCenter?.destroy();scheduleCenter=null;if(workspace)renderWorkspace();else loadWorkspace();}
+      onBack:()=>{personalCenter?.destroy();personalCenter=null;if(workspace)renderWorkspace();else loadWorkspace();}
     });
-    scheduleCenter.open({view});
-  }
-  function showImportant(itemId=null){
-    workflowPage?.destroy();workflowPage=null;
-    scheduleCenter?.destroy();scheduleCenter=null;
-    importantCenter?.destroy();importantCenter=null;
-    if(activeEnergyDashboard){activeEnergyDashboard();activeEnergyDashboard=null;}
-    selectedModule=null;
-    importantCenter=createImportantCenter({
-      host:dom('.management-scroll'),api,post,notify,isCurrent:current,icon:ico,
-      onBack:()=>{importantCenter?.destroy();importantCenter=null;if(workspace)renderWorkspace();else loadWorkspace();}
-    });
-    if(itemId)importantCenter.openItem(itemId);else importantCenter.open({view:'open'});
+    personalCenter.open({tab,itemId});
   }
   function renderWorkspace(){
-    workflowPage?.destroy();workflowPage=null;scheduleCenter?.destroy();scheduleCenter=null;importantCenter?.destroy();importantCenter=null;
+    workflowPage?.destroy();workflowPage=null;personalCenter?.destroy();personalCenter=null;
     selectedModule=null;const modules=normalizeEnterpriseModules(workspace);
-    dom('.management-scroll').innerHTML=`<section class="workbench-welcome"><div><p>小紫在 · 企业工作台</p><h2>今天的工作，从这里开始。</h2></div><div class="workbench-welcome-art" aria-hidden="true">${ico('spark')}</div></section><section class="workbench-group"><div class="workbench-group-heading"><h3>个人事务</h3><button class="enterprise-link" data-manage="schedule" data-view="reminders">提醒中心 ›</button></div><div class="workbench-grid"><button class="workbench-tile" data-manage="schedule" data-view="events"><span class="workbench-tile-icon personal-schedule">${ico('calendar')}</span><b>日程提醒</b></button><button class="workbench-tile" data-manage="important"><span class="workbench-tile-icon personal-important">${ico('task')}</span><b>重要事项</b></button></div></section><section class="workbench-group"><div class="workbench-group-heading"><h3>能源业务</h3></div><div class="workbench-grid">${modules.map(m=>`<button class="workbench-tile" data-manage="module" data-id="${escapeHtml(m.id)}"><span class="workbench-tile-icon ${m.icon}">${ico(m.icon)}</span><b>${escapeHtml(m.title)}</b></button>`).join('')}</div></section><section class="workbench-group"><div class="workbench-group-heading"><h3>办公流程</h3><button class="enterprise-link" data-manage="workflow" data-list="mine">我的申请 ›</button></div><div class="workbench-grid">${[['leave','请假','☀'],['travel','出差','↗'],['expense','报销','¥'],['purchase','采购','▣']].map(([id,title,symbol])=>`<button class="workbench-tile" data-manage="workflow" data-template="${id}"><span class="workbench-tile-icon office-${id}" aria-hidden="true">${symbol}</span><b>${title}</b></button>`).join('')}</div><div class="workbench-workflow-shortcuts"><button data-manage="workflow" data-list="drafts">草稿箱<span>继续编辑 ›</span></button><button data-manage="workflow" data-list="reviews">待我处理<span>查看审批 ›</span></button></div></section><section class="workbench-group"><div class="workbench-group-heading"><h3>团队协同</h3></div><div class="workbench-grid collaboration-grid"><button class="workbench-tile" data-manage="collaboration" data-kind="moments"><span class="workbench-tile-icon collaboration-moments">${ico('spark')}</span><b>朋友圈</b></button><button class="workbench-tile" data-manage="collaboration" data-kind="favorites"><span class="workbench-tile-icon collaboration-favorites">${ico('book')}</span><b>我的收藏</b></button><button class="workbench-tile" data-manage="collaboration" data-kind="scan-code"><span class="workbench-tile-icon collaboration-scan">${ico('query')}</span><b>扫一扫</b></button><button class="workbench-tile" data-manage="collaboration" data-kind="my-code"><span class="workbench-tile-icon collaboration-code">${ico('project')}</span><b>我的二维码</b></button><button class="workbench-tile" data-manage="workflow" data-list="mine"><span class="workbench-tile-icon collaboration-process">${ico('project')}</span><b>流程中心</b></button><button class="workbench-tile" data-manage="control-info"><span class="workbench-tile-icon collaboration-control">${ico('shield')}</span><b>控制权限</b></button></div></section>`;
+    dom('.management-scroll').innerHTML=`<section class="workbench-welcome"><div><p>小紫在 · 企业工作台</p><h2>今天的工作，从这里开始。</h2></div><div class="workbench-welcome-art" aria-hidden="true">${ico('spark')}</div></section><section class="workbench-group"><div class="workbench-group-heading"><h3>个人事务</h3></div><div class="workbench-grid personal-reminder-grid"><button class="workbench-tile personal-reminder-tile" data-manage="personal" data-tab="schedule"><span class="workbench-tile-icon personal-reminder">${ico('bell')}</span><span class="personal-reminder-copy"><b>个人提醒</b><small>日程、重要事项和提醒中心</small></span><span class="personal-reminder-arrow" aria-hidden="true">${ico('arrow')}</span></button></div></section><section class="workbench-group"><div class="workbench-group-heading"><h3>能源业务</h3></div><div class="workbench-grid">${modules.map(m=>`<button class="workbench-tile" data-manage="module" data-id="${escapeHtml(m.id)}"><span class="workbench-tile-icon ${m.icon}">${ico(m.icon)}</span><b>${escapeHtml(m.title)}</b></button>`).join('')}</div></section><section class="workbench-group"><div class="workbench-group-heading"><h3>办公流程</h3><button class="enterprise-link" data-manage="workflow" data-list="mine">我的申请 ›</button></div><div class="workbench-grid">${[['leave','请假','☀'],['travel','出差','↗'],['expense','报销','¥'],['purchase','采购','▣']].map(([id,title,symbol])=>`<button class="workbench-tile" data-manage="workflow" data-template="${id}"><span class="workbench-tile-icon office-${id}" aria-hidden="true">${symbol}</span><b>${title}</b></button>`).join('')}</div><div class="workbench-workflow-shortcuts"><button data-manage="workflow" data-list="drafts">草稿箱<span>继续编辑 ›</span></button><button data-manage="workflow" data-list="reviews">待我处理<span>查看审批 ›</span></button></div></section><section class="workbench-group"><div class="workbench-group-heading"><h3>团队协同</h3></div><div class="workbench-grid collaboration-grid"><button class="workbench-tile" data-manage="collaboration" data-kind="moments"><span class="workbench-tile-icon collaboration-moments">${ico('spark')}</span><b>朋友圈</b></button><button class="workbench-tile" data-manage="collaboration" data-kind="favorites"><span class="workbench-tile-icon collaboration-favorites">${ico('book')}</span><b>我的收藏</b></button><button class="workbench-tile" data-manage="collaboration" data-kind="scan-code"><span class="workbench-tile-icon collaboration-scan">${ico('query')}</span><b>扫一扫</b></button><button class="workbench-tile" data-manage="collaboration" data-kind="my-code"><span class="workbench-tile-icon collaboration-code">${ico('project')}</span><b>我的二维码</b></button><button class="workbench-tile" data-manage="workflow" data-list="mine"><span class="workbench-tile-icon collaboration-process">${ico('project')}</span><b>流程中心</b></button><button class="workbench-tile" data-manage="control-info"><span class="workbench-tile-icon collaboration-control">${ico('shield')}</span><b>控制权限</b></button></div></section>`;
 
   }
   function renderModule(id){
@@ -240,10 +226,11 @@ export function createEnterprisePage({host,tab,api,post,getSession,isCurrent=()=
     else if(action==='document-back')paintBusinessResult();
     else if(action==='workflow'){epoch++;workflowPage?.destroy();workflowPage=createWorkflowCenter({host:dom('.management-scroll'),api,post,notify,isCurrent:current,onBack:renderWorkspace});workflowPage.open({templateId:button.dataset.template||null,list:button.dataset.list||'drafts'});}
     else if(action==='collaboration'){const kind=button.dataset.kind;if(['moments','favorites','scan-code','my-code'].includes(kind))openCollaboration(kind);}
-    else if(action==='schedule'){epoch++;showSchedule(button.dataset.view==='reminders'?'reminders':'events');}
-    else if(action==='important'){epoch++;showImportant();}
+    else if(action==='personal'){epoch++;showPersonal({tab:button.dataset.tab==='important'?'important':button.dataset.tab==='reminders'?'reminders':'schedule'});}
+    else if(action==='schedule'){epoch++;showPersonal({tab:button.dataset.view==='reminders'?'reminders':'schedule'});}
+    else if(action==='important'){epoch++;showPersonal({tab:'important'});}
     else if(action==='control-info'){dom('.management-scroll').innerHTML=`<button class="enterprise-back" data-manage="back">${ico('back')}工作台</button><div class="management-unavailable"><span>${ico('shield')}</span><h2>设备控制未开通</h2><button class="button secondary" data-manage="back">返回工作台</button></div>`;}
-    else if(action==='refresh'){if(scheduleCenter){await scheduleCenter.refresh();return;}if(importantCenter){await importantCenter.refresh();return;}epoch++;workflowPage?.destroy();workflowPage=null;await loadWorkspace();}else if(action==='module'){
+    else if(action==='refresh'){if(personalCenter){await personalCenter.refresh();return;}epoch++;workflowPage?.destroy();workflowPage=null;await loadWorkspace();}else if(action==='module'){
       epoch++;
       if(button.dataset.id==='energy'){
         // 能源管理：在 App 内部渲染原生看板页面
@@ -267,6 +254,6 @@ export function createEnterprisePage({host,tab,api,post,getSession,isCurrent=()=
     }
   }
   if(tab==='xiaozi')mountAi();else mountManagement();
-  return {tab,page,openSchedule(view='events'){if(current())showSchedule(view);},openImportantItem(itemId=null){if(current())showImportant(itemId);},destroy(){if(disposed)return;disposed=true;epoch++;workflowPage?.destroy();workflowPage=null;scheduleCenter?.destroy();scheduleCenter=null;importantCenter?.destroy();importantCenter=null;abort?.abort();abort=null;viewport?.destroy();page.removeEventListener('click',onAiClick);page.removeEventListener('click',onManagementClick);page.remove();}};
+  return {tab,page,openSchedule(view='events'){if(current())showPersonal({tab:view==='reminders'?'reminders':'schedule'});},openImportantItem(itemId=null){if(current())showPersonal({tab:'important',itemId});},destroy(){if(disposed)return;disposed=true;epoch++;workflowPage?.destroy();workflowPage=null;personalCenter?.destroy();personalCenter=null;abort?.abort();abort=null;viewport?.destroy();page.removeEventListener('click',onAiClick);page.removeEventListener('click',onManagementClick);page.remove();}};
 }
 /* build marker: wzg3232 2026-12-11 */
