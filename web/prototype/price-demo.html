@@ -258,6 +258,8 @@ th{color:#806a8b;font-weight:600;background:#faf6fc;position:sticky;top:0}
 .wx-fs{color:#7b238c;padding:0 10px;margin-left:auto}
 .wx-srow .wx-dl,.wx-srow .wx-fs{height:23px;display:inline-flex;align-items:center;justify-content:center}
 .wx-srow .wx-fs{flex:0 0 52.8px;width:52.8px}
+.wx-srow .wx-ylab{display:inline-flex;align-items:baseline;gap:3px;font-size:9px;color:#9a89a4;white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis;line-height:1.2}
+.wx-srow .wx-ylab .pt-ylab-u{color:#7f6f8b}
 .wx-dl:active,.wx-fs:active{background:#f6f0fa}
 /* 要素切换挪到图下方，沿用出清电价预测那排按钮的样子，四个等分 */
 #wxEl{margin:8px 0 0;gap:5px}
@@ -733,6 +735,7 @@ html.force-port body.embed .phone{position:fixed;left:50%;top:50%;width:100vh;he
               <button data-p="long" class="on">中长期</button>
               <button data-p="short">短期</button>
             </div>
+            <span class="wx-ylab" id="wxYlab" aria-label="当前要素单位"></span>
             <button class="wx-dl" id="wxDownload">↓ 下载</button>
             <button class="wx-fs" id="wxFull">全屏</button>
           </div>
@@ -2340,6 +2343,7 @@ const WXDATA={"meta":{"source":"meter.zdflower.com 省级气象与电价预测�
   const chartBox=document.getElementById('wxChart'),tableBox=document.getElementById('wxTable');
   const tableWrap=document.getElementById('wxTableWrap'),tableToggle=document.getElementById('wxTableToggle');
   const periodBox=document.getElementById('wxPeriod'),elBox=document.getElementById('wxEl'),stackBox=document.getElementById('wxStack');
+  const ylabEl=document.getElementById('wxYlab');
   if(!provSel||!cards||!chartBox||!tableBox||!periodBox||!elBox)return;
   const DATA=WXDATA;
   const PROVS=Object.keys(DATA.provinces).map(code=>({code,name:DATA.provinces[code].name}));
@@ -2718,6 +2722,8 @@ const WXDATA={"meta":{"source":"meter.zdflower.com 省级气象与电价预测�
       {label:'日照',value:anchor.sun,unit:'h',hint:hintText}
     ].map(c=>'<div class="card"><div class="card-top"><small>'+c.label+'</small><span class="card-ic" aria-hidden="true">'+(METRIC_ICONS[c.label]||FALLBACK_ICON)+'</span></div><p><b>'+fmtNum(c.value,c.unit)+'</b><span>'+c.unit+'</span></p><em>'+c.hint+'</em></div>').join('');
     const el=EL[state.el];
+    const unitNow=state.period==='short'?el.shortUnit:el.longUnit;
+    if(ylabEl)ylabEl.innerHTML='<span class="pt-ylab-lb">'+el.label+'</span><span class="pt-ylab-u">'+unitNow+'</span>';
     if(state.period==='long'){
       const series=[{label:el.label+'（'+el.longUnit+'）',color:el.color,data:daily.map(r=>r[state.el])}];
       const tips=daily.map(r=>({t:r.d+(r.cond?' · '+r.cond:''),color:el.color,items:[
@@ -2767,9 +2773,9 @@ const WXDATA={"meta":{"source":"meter.zdflower.com 省级气象与电价预测�
     // 气象全屏左栏顶部「图例 · …」标题（与出清/负荷全屏同款；普通页不显示）
     if(fsOpen&&chartBox&&!fsData){
       const tt=document.createElement('div');tt.className='wx-fs-legend-title';
-      tt.textContent=state.period==='short'
-        ?(state.stack==='overlay'?'图例 · 多天显示（按日期分色，实线逐时预测）':'图例 · 多天显示（按要素分色，实线逐时预测）')
-        :'图例 · 逐日预测（按要素分色，实线预测）';
+      tt.textContent=(state.period==='short'
+        ?(state.stack==='overlay'?'图例 · '+el.label+'（'+unitNow+'）· 多天叠加（按日期分色）':'图例 · '+el.label+'（'+unitNow+'）· 多天显示')
+        :'图例 · '+el.label+'（'+unitNow+'）· 逐日预测');
       chartBox.insertBefore(tt,chartBox.firstChild);
     }
   }
