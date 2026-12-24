@@ -31,7 +31,13 @@ export function migrateAnnouncements(db, transaction) {
       read_at TEXT NOT NULL,
       PRIMARY KEY(announcement_id,user_id)
     );
-    CREATE INDEX IF NOT EXISTS announcement_reads_user ON announcement_reads(user_id);`);
+    CREATE INDEX IF NOT EXISTS announcement_reads_user ON announcement_reads(user_id);
+    CREATE TABLE IF NOT EXISTS announcement_preferences(
+      user_id TEXT PRIMARY KEY REFERENCES users(id),
+      message_notifications_enabled INTEGER NOT NULL DEFAULT 1,
+      notifications_since TEXT,
+      updated_at TEXT NOT NULL
+    );`);
     if (legacy) {
       const row = db.prepare('SELECT * FROM announcement WHERE id=1').get();
       const hasCurrent = db.prepare('SELECT 1 FROM announcements WHERE is_current=1').get();
@@ -110,26 +116,70 @@ export function createAnnouncements({db, transaction, fail, nowISO, string}) {
       )`).get(userId).n;
   }
 
+  function preferencesFor(userId) {
+    const row = db.prepare('SELECT message_notifications_enabled,notifications_since FROM announcement_preferences WHERE user_id=?').get(userId);
+    return {
+      enableMessageNotifications: row ? Boolean(row.message_notifications_enabled) : true,
+      since: row?.notifications_since || null
+    };
+  }
+
+  function messageNotificationWindow(userId) {
+    const preferences = preferencesFor(userId);
+    return preferences.enableMessageNotifications ? preferences : null;
+  }
+
+  function settingsFor(userId) {
+    return {messageNotificationsEnabled: preferencesFor(userId).enableMessageNotifications};
+  }
+
+  function setMessageNotifications(userId, enabled) {
+    if (typeof enabled !== 'boolean') throw fail(400, '请选择是否在消息页显示企业公告');
+    const preferences = preferencesFor(userId);
+    if (preferences.enableMessageNotifications !== enabled) {
+      const changedAt = nowISO();
+      db.prepare(`INSERT INTO announcement_preferences(user_id,message_notifications_enabled,notifications_since,updated_at)
+        VALUES(?,?,?,?)
+        ON CONFLICT(user_id) DO UPDATE SET
+          message_notifications_enabled=excluded.message_notifications_enabled,
+          notifications_since=excluded.notifications_since,
+          updated_at=excluded.updated_at`)
+        .run(userId, enabled ? 1 : 0, changedAt, changedAt);
+    }
+    return settingsFor(userId);
+  }
+
   function notificationListFor(userId) {
-    return db.prepare(`${EMPLOYEE_SELECT} WHERE a.withdrawn_at IS NULL AND NOT EXISTS(
-        SELECT 1 FROM announcement_dismissals d WHERE d.announcement_id=a.id AND d.user_id=?
-      ) ORDER BY a.is_current DESC,a.published_at DESC,a.rowid DESC`).all(userId, userId)
+    const window = messageNotificationWindow(userId);
+    if (!window) return [];
+    return db.prepare(`${EMPLOYEE_SELECT} WHERE a.withdrawn_at IS NULL
+        AND (? IS NULL OR a.published_at >= ?)
+        AND NOT EXISTS(
+          SELECT 1 FROM announcement_dismissals d WHERE d.announcement_id=a.id AND d.user_id=?
+        ) ORDER BY a.is_current DESC,a.published_at DESC,a.rowid DESC`).all(userId, window.since, window.since, userId)
       .map(row => view(row));
   }
 
   function notificationEntryFor(userId) {
-    const row = db.prepare(`${EMPLOYEE_SELECT} WHERE a.withdrawn_at IS NULL AND NOT EXISTS(
-        SELECT 1 FROM announcement_dismissals d WHERE d.announcement_id=a.id AND d.user_id=?
-      ) ORDER BY a.is_current DESC,a.published_at DESC,a.rowid DESC LIMIT 1`).get(userId, userId);
+    const window = messageNotificationWindow(userId);
+    if (!window) return null;
+    const row = db.prepare(`${EMPLOYEE_SELECT} WHERE a.withdrawn_at IS NULL
+        AND (? IS NULL OR a.published_at >= ?)
+        AND NOT EXISTS(
+          SELECT 1 FROM announcement_dismissals d WHERE d.announcement_id=a.id AND d.user_id=?
+        ) ORDER BY a.is_current DESC,a.published_at DESC,a.rowid DESC LIMIT 1`).get(userId, window.since, window.since, userId);
     return view(row);
   }
 
   function notificationCount(userId) {
+    const window = messageNotificationWindow(userId);
+    if (!window) return 0;
     return db.prepare(`SELECT count(*) AS n FROM announcements a
       WHERE a.withdrawn_at IS NULL
+        AND (? IS NULL OR a.published_at >= ?)
         AND NOT EXISTS(SELECT 1 FROM announcement_reads r WHERE r.announcement_id=a.id AND r.user_id=?)
         AND NOT EXISTS(SELECT 1 FROM announcement_dismissals d WHERE d.announcement_id=a.id AND d.user_id=?)`)
-      .get(userId, userId).n;
+      .get(window.since, window.since, userId, userId).n;
   }
 
   function dismissNotifications(userId) {
@@ -212,6 +262,8 @@ export function createAnnouncements({db, transaction, fail, nowISO, string}) {
     notificationEntryFor,
     unreadCount,
     notificationCount,
+    settingsFor,
+    setMessageNotifications,
     publish,
     update,
     withdraw,

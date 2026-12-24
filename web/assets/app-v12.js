@@ -384,6 +384,13 @@ function connectSocket(attempt=0){
   socket.addEventListener('open',()=>{if(state.socket!==socket||!sameSession(ticket))return;state.connected=true;updateConnection();syncSession().catch(()=>{});api('/api/calls/current').then(({call})=>{if(state.socket===socket&&sameSession(ticket)&&call)calls.restore(call);}).catch(()=>{});});
   socket.addEventListener('message',event=>{if(state.socket!==socket||!sameSession(ticket))return;try{const data=JSON.parse(event.data);
     if(data.type==='session-replaced'){handleSessionReplaced();return;}
+    if(data.type==='announcement-settings'){
+      state.announcement=null;state.announcementNewCount=0;state.announcementItems=[];
+      const toggle=featureDialog.querySelector('[data-announcement-notifications]');if(toggle)toggle.checked=data.messageNotificationsEnabled!==false;
+      if(data.messageNotificationsEnabled===false){if(state.page==='announcement')backToList();else if(state.tab==='chats')renderList();}
+      else loadAnnouncement();
+      return;
+    }
     if(data.type==='schedule-reminder'){window.dispatchEvent(new CustomEvent('ichat-schedule-reminder',{detail:data.reminder}));showScheduleReminder(data.reminder);return;}
     if(data.type==='important-item-reminder'){window.dispatchEvent(new CustomEvent('ichat-important-item-reminder',{detail:data}));showImportantReminder(data);return;}
     if(data.type?.startsWith('call-')){if(data.type==='call-state'&&data.call?.state!=='ended'&&voiceSession?.recording)stopVoiceRecording();calls.handleEvent(data);}
@@ -646,11 +653,30 @@ function commentMoment(id){openDialog('写评论',`<form><label>评论<textarea 
 
 async function reminderSettingsDialog(){
   const ticket=sessionTicket(),stamp=dialogEpoch,permissions=await permissionStates();assertSession(ticket);if(stamp!==dialogEpoch)return;
+  const announcementSettings=await api('/api/announcements/settings').catch(()=>null);assertSession(ticket);if(stamp!==dialogEpoch)return;
   if(nativeTools.isNative)state.notificationsEnabled=permissions.notificationsActive===true;
-  const settings=reminderTools.readSettings(state.user.id),allowed=permissionValue(permissions.notifications)==='granted';
-  openDialog('消息提醒',`<p class="hint">有新消息时提醒你；正在阅读的会话、自己发送的消息和免打扰会话不打扰。</p><div class="reminder-options">${[['banner','应用内横幅','点按横幅可进入对应聊天'],['sound','应用内提示音','遵循手机音量与勿扰设置'],['vibration','应用内振动','需设备支持振动']].map(([key,label,help])=>`<label class="toggle-row"><span><b>${label}</b><small>${help}</small></span><input type="checkbox" name="reminder-${key}" data-reminder="${key}" ${settings[key]?'checked':''} aria-label="${label}"></label>`).join('')}</div><button class="button secondary full-width" data-action="test-reminder">试一下提醒</button><h3 class="setting-title">${nativeTools.isNative?'安卓后台通知':'网页通知'}</h3><p class="hint">通知权限：${allowed?'已允许':'尚未允许'} · ${state.notificationsEnabled?'提醒已开启':'提醒未开启'}</p><button class="button full-width" data-action="toggle-notifications" data-value="${state.notificationsEnabled?'false':'true'}">${state.notificationsEnabled?'关闭后台消息提醒':nativeTools.isNative?'开启后台消息提醒':'开启网页消息提醒'}</button>${nativeTools.isNative?`<button class="text-button reminder-system" data-action="system-settings">系统通知设置</button><p class="hint background-limit-note">开启后可在后台接收系统通知，后台提示音与振动由系统通知设置控制。每次最长 5 小时；Android 15 每 24 小时后台同步累计最多 6 小时，系统停止后需重新开启，省电和强行停止会影响提醒。</p>`:'<p class="hint">网页通知需要保持页面打开，关闭浏览器后无法提醒。</p>'}`);
+  const settings=reminderTools.readSettings(state.user.id),allowed=permissionValue(permissions.notifications)==='granted',messageNotificationsEnabled=announcementSettings?.messageNotificationsEnabled!==false;
+  openDialog('消息提醒',`<p class="hint">有新消息时提醒你；正在阅读的会话、自己发送的消息和免打扰会话不打扰。</p><div class="reminder-options">${[['banner','应用内横幅','点按横幅可进入对应聊天'],['sound','应用内提示音','遵循手机音量与勿扰设置'],['vibration','应用内振动','需设备支持振动']].map(([key,label,help])=>`<label class="toggle-row"><span><b>${label}</b><small>${help}</small></span><input type="checkbox" name="reminder-${key}" data-reminder="${key}" ${settings[key]?'checked':''} aria-label="${label}"></label>`).join('')}</div><button class="button secondary full-width" data-action="test-reminder">试一下提醒</button><h3 class="setting-title">企业公告</h3><label class="toggle-row"><span><b>在消息页显示企业公告</b><small>关闭后消息页不再显示公告框，工作台“企业公告”仍可查看。</small></span><input type="checkbox" data-announcement-notifications ${messageNotificationsEnabled?'checked':''} aria-label="在消息页显示企业公告"></label><p class="hint">关闭时会清空消息页当前公告通知；重新开启后只提醒之后发布的新公告。</p><h3 class="setting-title">${nativeTools.isNative?'安卓后台通知':'网页通知'}</h3><p class="hint">通知权限：${allowed?'已允许':'尚未允许'} · ${state.notificationsEnabled?'提醒已开启':'提醒未开启'}</p><button class="button full-width" data-action="toggle-notifications" data-value="${state.notificationsEnabled?'false':'true'}">${state.notificationsEnabled?'关闭后台消息提醒':nativeTools.isNative?'开启后台消息提醒':'开启网页消息提醒'}</button>${nativeTools.isNative?`<button class="text-button reminder-system" data-action="system-settings">系统通知设置</button><p class="hint background-limit-note">开启后可在后台接收系统通知，后台提示音与振动由系统通知设置控制。每次最长 5 小时；Android 15 每 24 小时后台同步累计最多 6 小时，系统停止后需重新开启，省电和强行停止会影响提醒。</p>`:'<p class="hint">网页通知需要保持页面打开，关闭浏览器后无法提醒。</p>'}`);
   featureDialog.dataset.section='reminders';
   featureDialog.querySelectorAll('[data-reminder]').forEach(input=>input.addEventListener('change',()=>{if(!sameSession(ticket))return;const next=reminderTools.readSettings(state.user.id);next[input.dataset.reminder]=input.checked;try{reminderTools.writeSettings(state.user.id,next);}catch{input.checked=!input.checked;notify('设置未能保存，请重试');}}));
+  const announcementToggle=featureDialog.querySelector('[data-announcement-notifications]');
+  announcementToggle?.addEventListener('change',async()=>{
+    if(!sameSession(ticket))return;
+    announcementToggle.disabled=true;
+    try{
+      const result=await post('/api/announcements/settings',{messageNotificationsEnabled:announcementToggle.checked});assertSession(ticket);
+      state.announcement=null;state.announcementNewCount=0;state.announcementItems=[];
+      if(state.tab==='chats')renderList();
+      if(result.messageNotificationsEnabled)loadAnnouncement();
+      notify(result.messageNotificationsEnabled?'已开启消息页企业公告通知':'已关闭消息页企业公告通知');
+    }catch(error){
+      if(!sameSession(ticket))return;
+      announcementToggle.checked=!announcementToggle.checked;
+      notify(error.message||'设置未能保存，请重试');
+    }finally{
+      if(announcementToggle.isConnected)announcementToggle.disabled=false;
+    }
+  });
 }
 function permissionValue(value){const v=value?.status??value?.state??value?.granted??value;if(v===true||['granted','authorized','allowed'].includes(v))return 'granted';if(v===false||['denied','blocked','restricted','never_ask_again'].includes(v))return 'denied';if(['unsupported','unavailable'].includes(v))return 'unsupported';return 'prompt';}
 async function permissionStates(){if(nativeTools.isNative)return await nativeTools.getPermissionState();const result={camera:'prompt',microphone:'prompt',location:'prompt',notifications:window.Notification?Notification.permission:'unsupported'};for(const name of ['camera','microphone','geolocation']){try{result[name==='geolocation'?'location':name]=(await navigator.permissions.query({name})).state;}catch{}}return result;}

@@ -328,6 +328,16 @@ const server=http.createServer(async(req,res)=>{try{
       if(req.method!=='GET'){res.setHeader('Allow','GET');throw fail(405,'公告通知列表接口仅支持 GET');}
       json(res,200,{announcements:announcements.notificationListFor(user.id),newCount:announcements.notificationCount(user.id)});return;
     }
+    if(route==='/api/announcements/settings'){
+      if(req.method==='GET'){json(res,200,announcements.settingsFor(user.id));return;}
+      if(req.method!=='POST'){res.setHeader('Allow','GET, POST');throw fail(405,'公告通知设置接口仅支持 GET 或 POST');}
+      rateLimit(req,'announcement-settings',30,60000,user.id);
+      const input=await body(req);
+      user=requireSession(token);
+      const result=announcements.setMessageNotifications(user.id,input.messageNotificationsEnabled);
+      sendTo(user.id,{type:'announcement-settings',messageNotificationsEnabled:result.messageNotificationsEnabled});
+      json(res,200,{ok:true,messageNotificationsEnabled:result.messageNotificationsEnabled,announcement:null,newCount:0});return;
+    }
     if(route==='/api/announcements/dismiss'){
       if(req.method!=='POST'){res.setHeader('Allow','POST');throw fail(405,'公告通知关闭接口仅支持 POST');}
       json(res,200,announcements.dismissNotifications(user.id));return;
