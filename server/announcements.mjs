@@ -24,7 +24,14 @@ export function migrateAnnouncements(db, transaction) {
       user_id TEXT NOT NULL REFERENCES users(id),
       dismissed_at TEXT NOT NULL,
       PRIMARY KEY(announcement_id,user_id)
-    );`);
+    );
+    CREATE TABLE IF NOT EXISTS announcement_reads(
+      announcement_id TEXT NOT NULL REFERENCES announcements(id) ON DELETE CASCADE,
+      user_id TEXT NOT NULL REFERENCES users(id),
+      read_at TEXT NOT NULL,
+      PRIMARY KEY(announcement_id,user_id)
+    );
+    CREATE INDEX IF NOT EXISTS announcement_reads_user ON announcement_reads(user_id);`);
     if (legacy) {
       const row = db.prepare('SELECT * FROM announcement WHERE id=1').get();
       const hasCurrent = db.prepare('SELECT 1 FROM announcements WHERE is_current=1').get();
@@ -42,6 +49,11 @@ export function createAnnouncements({db, transaction, fail, nowISO, string}) {
   const SELECT = `SELECT a.id,a.title,a.body,a.publisher_id,a.published_at,a.updated_at,
     a.withdrawn_at,a.is_current,u.username,u.display_name
     FROM announcements a LEFT JOIN users u ON u.id=a.publisher_id`;
+  const EMPLOYEE_SELECT = `SELECT a.id,a.title,a.body,a.publisher_id,a.published_at,a.updated_at,
+    a.withdrawn_at,a.is_current,u.username,u.display_name,
+    CASE WHEN r.user_id IS NULL THEN 0 ELSE 1 END AS is_read
+    FROM announcements a LEFT JOIN users u ON u.id=a.publisher_id
+    LEFT JOIN announcement_reads r ON r.announcement_id=a.id AND r.user_id=?`;
 
   function view(row, admin = false) {
     if (!row) return null;
@@ -62,6 +74,7 @@ export function createAnnouncements({db, transaction, fail, nowISO, string}) {
       item.status = row.withdrawn_at ? 'withdrawn' : item.isCurrent ? 'current' : 'history';
       item.withdrawnAt = row.withdrawn_at || null;
     }
+    if (row.is_read !== undefined) item.isRead = Boolean(row.is_read);
     return item;
   }
 
@@ -85,9 +98,16 @@ export function createAnnouncements({db, transaction, fail, nowISO, string}) {
     return row ? view(row, true) : null;
   }
 
-  function listForEmployees() {
-    return db.prepare(`${SELECT} WHERE a.withdrawn_at IS NULL ORDER BY a.is_current DESC,a.published_at DESC,a.rowid DESC`).all()
+  function listForEmployees(userId) {
+    return db.prepare(`${EMPLOYEE_SELECT} WHERE a.withdrawn_at IS NULL ORDER BY a.is_current DESC,a.published_at DESC,a.rowid DESC`).all(userId)
       .map(row => view(row));
+  }
+
+  function unreadCount(userId) {
+    return db.prepare(`SELECT count(*) AS n FROM announcements a
+      WHERE a.withdrawn_at IS NULL AND NOT EXISTS(
+        SELECT 1 FROM announcement_reads r WHERE r.announcement_id=a.id AND r.user_id=?
+      )`).get(userId).n;
   }
 
   function listForAdmin() {
@@ -145,15 +165,25 @@ export function createAnnouncements({db, transaction, fail, nowISO, string}) {
     return {ok: true};
   }
 
+  function markRead(id, userId) {
+    const row = db.prepare('SELECT id FROM announcements WHERE id=? AND withdrawn_at IS NULL').get(id);
+    if (!row) throw fail(404, '公告不存在或已撤回');
+    db.prepare('INSERT OR IGNORE INTO announcement_reads(announcement_id,user_id,read_at) VALUES(?,?,?)')
+      .run(id, userId, nowISO());
+    return {ok: true, unreadCount: unreadCount(userId)};
+  }
+
   return {
     currentFor,
     currentForAdmin,
     listForEmployees,
     listForAdmin,
+    unreadCount,
     publish,
     update,
     withdraw,
     withdrawCurrent,
-    dismiss
+    dismiss,
+    markRead
   };
 }

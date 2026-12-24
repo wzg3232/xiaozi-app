@@ -36,7 +36,7 @@ const configuredServer=native?(window.ICHAT_CONFIG?.serverUrl||''):'';
 const fixedServer=(native&&!!configuredServer&&window.ICHAT_CONFIG?.lockServer!==false)||(!native&&location.protocol==='https:');
 let apiBase=(!native&&location.protocol==='https:')?location.origin:configuredServer||localStorage.getItem('ichat.server')||(!native&&/^https?:$/.test(location.protocol)?location.origin:'');
 if(fixedServer)document.documentElement.classList.add('fixed-server');
-const state={token:null,user:null,tab:'chats',conversations:[],contacts:[],requests:{incoming:[],outgoing:[]},messages:[],activeId:null,hasMore:false,query:'',authMode:'login',online:new Set(),socket:null,connected:false,demo:false,sending:false,pendingDraft:null,pendingPhoto:null,uploading:false,drafts:new Map(),replyTo:null,pendingRich:null,page:null,historyJump:false,favorites:[],moments:[],hasMoreMoments:false,momentDraft:null,announcement:null,notificationsEnabled:false};
+const state={token:null,user:null,tab:'chats',conversations:[],contacts:[],requests:{incoming:[],outgoing:[]},messages:[],activeId:null,hasMore:false,query:'',authMode:'login',online:new Set(),socket:null,connected:false,demo:false,sending:false,pendingDraft:null,pendingPhoto:null,uploading:false,drafts:new Map(),replyTo:null,pendingRich:null,page:null,historyJump:false,favorites:[],moments:[],hasMoreMoments:false,momentDraft:null,announcement:null,announcementUnread:0,announcementItems:[],announcementDetailId:null,notificationsEnabled:false};
 const mediaCache=new Map();
 const reminderSeen=new Set(),scheduleReminderSeen=new Set(),importantReminderSeen=new Set(),deliveredMessageIds=new Set();let reminderTimer,scheduleNoticeTimer,importantNoticeTimer;
 const messageNotice=document.createElement('div');messageNotice.id='message-notice';messageNotice.className='message-notice';messageNotice.hidden=true;messageNotice.setAttribute('role','status');messageNotice.setAttribute('aria-live','polite');document.body.append(messageNotice);
@@ -217,13 +217,17 @@ async function loadAnnouncement(){
     const result=await api('/api/announcement');
     if(!sameSession(ticket))return;
     state.announcement=result.announcement||null;
+    state.announcementUnread=Number(result.unreadCount)||0;
     if(state.tab==='chats')renderList();
   }catch{}
 }
 function announcementStripHtml(){
   const announcement=state.announcement;
   if(!announcement||!announcement.title)return '';
-  return `<div class="announcement-strip"><button type="button" class="announcement-strip-main" data-action="open-announcement" aria-label="查看企业公告：${esc(announcement.title)}">${icon('megaphone')}<span class="announcement-strip-label">企业公告</span><span class="announcement-strip-title">${esc(announcement.title)}</span></button><button type="button" class="announcement-strip-close" data-action="dismiss-announcement" data-id="${esc(announcement.id)}" aria-label="关闭当前企业公告">${icon('close')}</button></div>`;
+  const unread=Number(state.announcementUnread)||0;
+  const count=unread>0?`<span class="announcement-strip-count" aria-label="${unread}条未读企业公告">${unread>99?'99+':unread}条未读</span>`:'';
+  const label=unread>0?`查看企业公告，${unread}条未读，最新：${announcement.title}`:`查看企业公告：${announcement.title}`;
+  return `<div class="announcement-strip"><button type="button" class="announcement-strip-main" data-action="open-announcement" aria-label="${esc(label)}">${icon('megaphone')}<span class="announcement-strip-label">企业公告</span>${count}<span class="announcement-strip-title">${esc(announcement.title)}</span></button><button type="button" class="announcement-strip-close" data-action="dismiss-announcement" data-id="${esc(announcement.id)}" aria-label="关闭当前企业公告">${icon('close')}</button></div>`;
 }
 function renderList(){
   const feed=document.querySelector('#sidebar-feed');if(!feed||!state.user)return;const needle=state.query.toLowerCase().trim();
@@ -464,8 +468,8 @@ function closeFeature(force=false){if(!featureDialog.open)return true;if(!force&
 featureDialog.addEventListener('cancel',event=>{event.preventDefault();closeFeature();});
 featureDialog.addEventListener('close',()=>{if(!featureDialog.open){disposeVoice();dialogSubmitting=false;}});
 function returnManagement(){dialogEpoch++;pageEpoch++;state.activeId=null;state.page=null;state.messages=[];state.replyTo=null;const shell=document.querySelector('.app-shell');shell?.classList.remove('chat-open','management-feature');state.tab='manage';renderSidebar();renderEmpty();}
-function backToList(){if(state.tab==='manage'&&['moments','favorites'].includes(state.page)){returnManagement();return;}dialogEpoch++;pageEpoch++;saveComposerDraft();state.activeId=null;state.page=null;state.messages=[];state.replyTo=null;document.querySelector('.app-shell')?.classList.remove('chat-open');renderEmpty();renderList();}
-function handleBack(){if(imageDialog.open){imageDialog.close();return true;}if(featureDialog.open){closeFeature();return true;}if(state.activeId||state.page){backToList();return true;}return false;}
+function backToList(){if(state.tab==='manage'&&['moments','favorites'].includes(state.page)){returnManagement();return;}dialogEpoch++;pageEpoch++;saveComposerDraft();state.activeId=null;state.page=null;state.announcementDetailId=null;state.messages=[];state.replyTo=null;document.querySelector('.app-shell')?.classList.remove('chat-open');renderEmpty();renderList();}
+function handleBack(){if(imageDialog.open){imageDialog.close();return true;}if(featureDialog.open){closeFeature();return true;}if(state.page==='announcement'&&state.announcementDetailId){showAnnouncementList();return true;}if(state.activeId||state.page){backToList();return true;}return false;}
 window.addEventListener('ichat-back',event=>{if(event.defaultPrevented)return;if(handleBack())event.preventDefault();});
 try{history.pushState({ichatUI:true},'',location.href);window.addEventListener('popstate',()=>{if(handleBack())history.pushState({ichatUI:true},'',location.href);});}catch{}
 async function openConversationAtMessage(conversationId,messageId=null,messageSeq=null){
@@ -562,16 +566,65 @@ function stopVoiceRecording(){const v=voiceSession;if(!v)return;clearInterval(v.
 function disposeVoice(){const v=voiceSession;if(!v)return;voiceSession=null;for(const audio of featureDialog.querySelectorAll('.voice-preview')){audio.pause();audio.removeAttribute('src');audio.load();}clearInterval(v.timer);if(v.recorder?.state==='recording')v.recorder.stop();v.stream?.getTracks().forEach(t=>t.stop());if(v.url)URL.revokeObjectURL(v.url);}
 async function sendVoice(){const v=voiceSession;if(!v?.blob||v.sending)return;v.sending=true;renderVoicePanel();try{assertSession(v.ticket);if(!v.mediaId){const {media}=await api('/api/media?purpose=voice',{method:'POST',headers:{'Content-Type':v.blob.type},body:v.blob});assertSession(v.ticket);v.mediaId=media.id;}if(voiceSession!==v||v.stamp!==dialogEpoch)return;await sendRich('voice',{mediaId:v.mediaId,durationMs:v.durationMs},{ticket:v.ticket,conversationId:v.conversationId,replyToId:v.replyToId,clientId:v.clientId});closeFeature(true);notify('语音已发送');}catch(error){if(sameSession(v.ticket))notify(error.message);}finally{if(voiceSession===v){v.sending=false;renderVoicePanel();}}}
 
-function openAnnouncementPage(){
-  const announcement=state.announcement;
-  if(!announcement){notify('当前没有企业公告');return;}
+function announcementMeta(item){const publisher=item.publisher?.displayName||item.publisher?.username||'管理员';return `${publisher} · ${day(item.publishedAt)} ${time(item.publishedAt)}`;}
+function renderAnnouncementList(){
+  const box=document.querySelector('#feature-scroll');
+  if(!box||state.page!=='announcement')return;
+  const items=Array.isArray(state.announcementItems)?state.announcementItems:[];
+  const unread=Number(state.announcementUnread)||0;
+  box.innerHTML=`<div class="announcement-center announcement-center-inline">
+    <div class="announcement-inline-summary"><span>${unread?`未读 ${unread} 条`:'全部已读'}</span><span>共 ${items.length} 条</span></div>
+    ${items.length?`<div class="announcement-center-list">${items.map(item=>`<button type="button" class="announcement-center-item" data-action="open-announcement-detail" data-id="${esc(item.id)}" aria-label="${esc(`${item.isRead?'':'未读，'}${item.isCurrent?'当前公告，':''}${item.title}`)}">
+      <span class="announcement-center-icon">${icon('megaphone')}</span>
+      <span class="announcement-center-copy">
+        <b>${item.isRead?'':'<span class="announcement-unread-dot" aria-hidden="true"></span>'}${esc(item.title)}</b>
+        <small>${esc(announcementMeta(item))}</small>
+      </span>
+      ${item.isCurrent?'<span class="announcement-center-badge">当前</span>':''}
+      <span class="announcement-center-arrow">${icon('arrow')}</span>
+    </button>`).join('')}</div>`:'<div class="management-unavailable announcement-center-empty"><span>'+icon('megaphone')+'</span><h2>暂时没有企业公告</h2><p>企业发布的公告会出现在这里。</p></div>'}
+  </div>`;
+}
+async function openAnnouncementPage(){
   closeFeature(true);
   featurePage('announcement','企业公告');
+  state.announcementItems=[];state.announcementDetailId=null;
+  const ticket=sessionTicket(),page=pageEpoch,box=document.querySelector('#feature-scroll');
+  try{
+    const result=await api('/api/announcements');
+    if(!sameSession(ticket)||state.page!=='announcement'||page!==pageEpoch)return;
+    state.announcementItems=Array.isArray(result.announcements)?result.announcements:[];
+    state.announcementUnread=Number(result.unreadCount)||0;
+    renderAnnouncementList();
+  }catch(error){
+    if(!sameSession(ticket)||state.page!=='announcement'||page!==pageEpoch)return;
+    if(box)box.innerHTML=`<div class="announcement-center announcement-center-inline"><div class="management-unavailable"><span>${icon('megaphone')}</span><h2>暂时无法读取企业公告</h2><p>${esc(error.message||'请稍后重试')}</p></div></div>`;
+  }
+}
+function openAnnouncementDetail(id){
+  const item=state.announcementItems.find(row=>row.id===id);
+  if(!item||state.page!=='announcement')return;
+  state.announcementDetailId=id;
   const box=document.querySelector('#feature-scroll');
   if(!box)return;
-  const publisher=announcement.publisher?.displayName||announcement.publisher?.username||'管理员';
-  box.innerHTML=`<article class="announcement-detail"><span class="eyebrow">企业公告</span><h2>${esc(announcement.title)}</h2><p class="announcement-meta">${esc(publisher)} · ${esc(day(announcement.publishedAt))} ${esc(time(announcement.publishedAt))}</p><p class="announcement-body">${esc(announcement.body)}</p><button type="button" class="text-button announcement-history-link" data-action="open-announcement-history">查看历史公告</button></article>`;
+  box.innerHTML=`<button type="button" class="text-button announcement-back-list" data-action="open-announcement-list">${icon('back')}返回公告列表</button><article class="announcement-detail"><span class="eyebrow">企业公告</span><h2>${esc(item.title)}</h2><p class="announcement-meta">${esc(announcementMeta(item))}</p><p class="announcement-body">${esc(item.body)}</p><button type="button" class="text-button announcement-history-link" data-action="open-announcement-history">查看历史公告</button></article>`;
+  markAnnouncementRead(item);
 }
+async function markAnnouncementRead(item){
+  if(!item||item.isRead)return;
+  const ticket=sessionTicket();
+  try{
+    const result=await api('/api/announcements/'+encodeURIComponent(item.id)+'/read',{method:'POST'});
+    if(!sameSession(ticket))return;
+    item.isRead=true;
+    state.announcementUnread=Number(result.unreadCount)||0;
+    if(state.tab==='chats')renderList();
+    if(state.page==='announcement'&&!state.announcementDetailId)renderAnnouncementList();
+  }catch(error){
+    if(sameSession(ticket))notify(error.message||'暂时无法标记公告已读');
+  }
+}
+function showAnnouncementList(){state.announcementDetailId=null;renderAnnouncementList();}
 function featurePage(name,title,actions=''){const fromManagement=state.tab==='manage'&&['moments','favorites'].includes(name);if(fromManagement){disposeEnterprise();document.querySelector('.app-shell')?.classList.add('management-feature');}dialogEpoch++;pageEpoch++;saveComposerDraft();state.activeId=null;state.messages=[];state.replyTo=null;state.page=name;const pane=document.querySelector('#chat-pane');pane.className='chat-pane feature-page';pane.innerHTML=`<header class="chat-top"><button class="icon-button management-feature-back" data-action="back" aria-label="${fromManagement?'返回管理':'返回'}">${icon('back')}${fromManagement?'<span>返回管理</span>':''}</button><div class="chat-heading"><h2>${esc(title)}</h2></div><div class="top-right">${actions}</div></header><div class="feature-scroll" id="feature-scroll"><p class="hint">正在加载…</p></div>`;document.querySelector('.app-shell')?.classList.add('chat-open');renderList();}
 async function favoritesPage(){closeFeature(true);featurePage('favorites','我的收藏');const ticket=sessionTicket(),page=pageEpoch,{favorites}=await api('/api/favorites');assertSession(ticket);if(state.page!=='favorites'||page!==pageEpoch)return;state.favorites=favorites;renderFavorites();}
 function renderFavorites(){const box=document.querySelector('#feature-scroll');if(!box||state.page!=='favorites')return;box.innerHTML=`<div class="page-intro"><span class="eyebrow">好好收藏</span><h2>把喜欢的，好好收着。</h2><p>收藏仅自己可见。</p></div><div class="favorite-list">${state.favorites.map(f=>{const m=f.message||f.messageSnapshot||{};return `<article class="saved-card"><div class="saved-heading">${avatar(m.sender||state.user,'small')}<span><b>${esc(m.sender?.displayName||'收藏消息')}</b><small>${day(f.createdAt)} ${time(f.createdAt)}</small></span><button class="icon-button" data-action="remove-favorite" data-id="${esc(f.id)}" aria-label="移除收藏">${icon('close')}</button></div><div class="saved-content">${messageBody(m)}</div>${state.conversations.some(c=>c.id===m.conversationId)?`<button class="text-button" data-action="open-chat" data-id="${esc(m.conversationId)}">打开原会话</button>`:''}</article>`;}).join('')||'<div class="empty-list"><b>还没有收藏</b>点按聊天消息旁的更多按钮，将文字、照片或文件收藏起来。</div>'}</div>`;hydrateMedia(box);}
@@ -621,7 +674,9 @@ document.addEventListener('click',async event=>{
     else if(action==='connection')showConnection();
     else if(action==='demo'){saveSession(await post('/api/demo/login',{username:target.dataset.identity,deviceName:deviceLabel()}));await startSession();}
     else if(action==='nav'){if(!closeFeature())return;dialogEpoch++;pageEpoch++;saveComposerDraft();state.tab=target.dataset.tab;state.query='';state.page=null;state.activeId=null;state.messages=[];state.replyTo=null;document.querySelector('.app-shell')?.classList.remove('chat-open');if(state.tab==='contacts')await relationships();renderSidebar();renderEmpty();if(state.tab==='chats')loadAnnouncement();}
-    else if(action==='open-announcement'){openAnnouncementPage();}
+    else if(action==='open-announcement'){await openAnnouncementPage();}
+    else if(action==='open-announcement-detail'){openAnnouncementDetail(target.dataset.id);}
+    else if(action==='open-announcement-list'){showAnnouncementList();}
     else if(action==='dismiss-announcement'){
       const id=target.dataset.id;if(!id)return;target.disabled=true;
       try{

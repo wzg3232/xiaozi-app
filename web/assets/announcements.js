@@ -20,6 +20,7 @@ export function createAnnouncementCenter({host, api, notify = () => {}, isCurren
   host.replaceChildren(section);
   let disposed = false;
   let items = [];
+  let unreadCount = 0;
   let selectedId = null;
   let view = 'list';
   let loading = false;
@@ -74,13 +75,13 @@ export function createAnnouncementCenter({host, api, notify = () => {}, isCurren
           <h2>企业公告</h2>
           <p>查看当前公告和已发布的历史公告。</p>
         </div>
-        <span class="announcement-center-count">共 ${items.length} 条</span>
+        <span class="announcement-center-count">${unreadCount ? `未读 ${unreadCount} 条 · ` : ''}共 ${items.length} 条</span>
       </header>
       ${items.length ? `<div class="announcement-center-list">${items.map(item => `
-        <button type="button" class="announcement-center-item" data-announcement="open" data-id="${escapeHtml(item.id)}">
+        <button type="button" class="announcement-center-item" data-announcement="open" data-id="${escapeHtml(item.id)}" aria-label="${escapeHtml(`${item.isRead ? '' : '未读，'}${item.title}`)}">
           <span class="announcement-center-icon">${icon('megaphone')}</span>
           <span class="announcement-center-copy">
-            <b>${escapeHtml(item.title)}</b>
+            <b>${item.isRead ? '' : '<span class="announcement-unread-dot" aria-hidden="true"></span>'}${escapeHtml(item.title)}</b>
             <small>${escapeHtml(meta(item))}</small>
           </span>
           ${item.isCurrent ? '<span class="announcement-center-badge">当前</span>' : ''}
@@ -97,9 +98,14 @@ export function createAnnouncementCenter({host, api, notify = () => {}, isCurren
       const result = await api('/api/announcements');
       if (!current()) return;
       items = Array.isArray(result.announcements) ? result.announcements : [];
+      unreadCount = Number(result.unreadCount) || 0;
       if (view === 'detail' && !itemById(selectedId)) {
         view = 'list';
         selectedId = null;
+      }
+      if (view === 'detail') {
+        const item = itemById(selectedId);
+        if (item && !item.isRead) markRead(item);
       }
     } catch (requestError) {
       if (!current()) return;
@@ -107,6 +113,18 @@ export function createAnnouncementCenter({host, api, notify = () => {}, isCurren
     } finally {
       loading = false;
       if (current()) render();
+    }
+  }
+
+  async function markRead(item) {
+    if (!item || item.isRead) return;
+    try {
+      const result = await api('/api/announcements/' + encodeURIComponent(item.id) + '/read', {method: 'POST'});
+      if (!current()) return;
+      item.isRead = true;
+      unreadCount = Number(result?.unreadCount) || 0;
+    } catch (requestError) {
+      if (current()) notify(requestError?.message || '暂时无法标记公告已读');
     }
   }
 
@@ -128,10 +146,12 @@ export function createAnnouncementCenter({host, api, notify = () => {}, isCurren
       selectedId = null;
       render();
     } else if (action === 'open') {
-      if (!itemById(target.dataset.id)) return;
+      const item = itemById(target.dataset.id);
+      if (!item) return;
       view = 'detail';
       selectedId = target.dataset.id;
       render();
+      if (!item.isRead) markRead(item);
     } else if (action === 'retry') {
       load();
     }

@@ -23,6 +23,7 @@ dialog>.dialog-toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-in
 .announcement-strip-main>svg:first-child{width:19px;height:19px;color:#7b238c;flex-shrink:0}
 .announcement-strip-label{flex-shrink:0;font-size:10px;font-weight:700;color:#7b238c;letter-spacing:.02em}
 .announcement-strip-title{flex:1;min-width:0;font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.announcement-strip-count{flex-shrink:0;font-size:9px;font-weight:600;color:#6e477a;background:#eadcf1;border-radius:7px;padding:3px 6px;line-height:1.2;white-space:nowrap}
 .announcement-strip-close{display:grid;place-items:center;flex:none;width:40px;padding:0;border:0;border-radius:0;background:transparent;color:#8d7495}
 .announcement-strip-close:hover{background:#eaddf2;color:#6e477a}
 .announcement-strip-close svg{width:16px;height:16px}
@@ -32,4 +33,7 @@ dialog>.dialog-toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-in
 .announcement-meta{font-size:11px;color:#806a8b;margin:0 0 25px;line-height:1.8}
 .announcement-body{margin:0;padding-top:22px;border-top:1px solid #efe4f5;color:#5a4963;font-size:14px;line-height:2;white-space:pre-wrap;overflow-wrap:anywhere}
 .announcement-history-link{margin-top:20px;font-size:11px}
-@media(max-width:700px){.announcement-strip{width:calc(100% - 20px);margin:0 10px 9px}.announcement-strip-main{padding:10px 4px 10px 11px;gap:8px}.announcement-strip-close{width:36px}.announcement-detail{padding:24px 21px 30px;border-radius:18px}.announcement-detail h2{font-size:23px}.announcement-body{font-size:13px;line-height:1.95}}
+.announcement-inline-summary{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:0 1px 12px;font-size:10px;color:#806a8b}
+.announcement-inline-summary span:first-child{font-weight:600;color:#765486}
+.announcement-back-list{display:flex;align-items:center;justify-content:flex-start;gap:4px;width:100%;max-width:760px;margin:0 auto 14px;font-size:11px}
+@media(max-width:700px){.announcement-strip{width:calc(100% - 20px);margin:0 10px 9px}.announcement-strip-main{padding:10px 4px 10px 11px;gap:8px}.announcement-strip-count{font-size:8px;padding:2px 5px}.announcement-strip-close{width:36px}.announcement-detail{padding:24px 21px 30px;border-radius:18px}.announcement-detail h2{font-size:23px}.announcement-body{font-size:13px;line-height:1.95}}

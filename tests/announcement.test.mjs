@@ -148,6 +148,7 @@ test('legacy single announcement migrates to one current history record', () => 
   assert.equal(row.is_current, 1);
   assert.equal(row.withdrawn_at, null);
   assert.equal(Boolean(db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='announcement'").get()), false);
+  assert.equal(Boolean(db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='announcement_reads'").get()), true);
   db.close();
 });
 
@@ -188,9 +189,27 @@ test('announcements keep history, support per-user dismissal, editing and withdr
   assert.ok(firstAnnouncement.publishedAt);
   assert.equal(JSON.stringify(first.data).includes(password), false);
 
-  assert.equal((await fixture.request('/api/announcement', {token: reader.token})).data.announcement.id, firstAnnouncement.id);
-  assert.equal((await fixture.request('/api/announcements', {token: reader.token})).data.announcements.length, 1);
+  const firstCurrent = await fixture.request('/api/announcement', {token: reader.token});
+  assert.equal(firstCurrent.data.announcement.id, firstAnnouncement.id);
+  assert.equal(firstCurrent.data.unreadCount, 1);
+  const firstList = await fixture.request('/api/announcements', {token: reader.token});
+  assert.equal(firstList.data.announcements.length, 1);
+  assert.equal(firstList.data.unreadCount, 1);
+  assert.equal(firstList.data.announcements[0].isRead, false);
   assert.equal((await fixture.request('/api/admin/announcements', {token: reader.token})).status, 403);
+
+  const readFirst = await fixture.request(`/api/announcements/${firstAnnouncement.id}/read`, {method: 'POST', token: reader.token});
+  assert.equal(readFirst.status, 200);
+  assert.equal(readFirst.data.unreadCount, 0);
+  assert.equal((await fixture.request('/api/announcement', {token: reader.token})).data.unreadCount, 0);
+  const firstListRead = await fixture.request('/api/announcements', {token: reader.token});
+  assert.equal(firstListRead.data.announcements[0].isRead, true);
+  assert.equal(firstListRead.data.unreadCount, 0);
+  assert.equal((await fixture.request('/api/announcements', {token: otherReader.token})).data.announcements[0].isRead, false);
+  assert.equal((await fixture.request('/api/announcement', {token: otherReader.token})).data.unreadCount, 1);
+  const rereadFirst = await fixture.request(`/api/announcements/${firstAnnouncement.id}/read`, {method: 'POST', token: reader.token});
+  assert.equal(rereadFirst.status, 200);
+  assert.equal(rereadFirst.data.unreadCount, 0);
 
   const dismissed = await fixture.request(`/api/announcements/${firstAnnouncement.id}/dismiss`, {method: 'POST', token: reader.token});
   assert.equal(dismissed.status, 200);
@@ -211,8 +230,16 @@ test('announcements keep history, support per-user dismissal, editing and withdr
   assert.equal(adminList.data.announcements.length, 2);
   assert.equal(adminList.data.announcements.find(item => item.id === firstAnnouncement.id).status, 'history');
   assert.equal(adminList.data.announcements.find(item => item.id === secondAnnouncement.id).isCurrent, true);
-  assert.equal((await fixture.request('/api/announcement', {token: reader.token})).data.announcement.id, secondAnnouncement.id);
-  assert.equal((await fixture.request('/api/announcements', {token: reader.token})).data.announcements.length, 2);
+  const secondCurrent = await fixture.request('/api/announcement', {token: reader.token});
+  assert.equal(secondCurrent.data.announcement.id, secondAnnouncement.id);
+  assert.equal(secondCurrent.data.unreadCount, 1);
+  const secondList = await fixture.request('/api/announcements', {token: reader.token});
+  assert.equal(secondList.data.announcements.length, 2);
+  assert.deepEqual(secondList.data.announcements.map(item => item.id), [secondAnnouncement.id, firstAnnouncement.id]);
+  assert.equal(secondList.data.unreadCount, 1);
+  assert.equal(secondList.data.announcements[0].isRead, false);
+  assert.equal(secondList.data.announcements[1].isRead, true);
+  assert.equal((await fixture.request('/api/announcements', {token: otherReader.token})).data.unreadCount, 2);
 
   const updated = await fixture.request(`/api/admin/announcements/${secondAnnouncement.id}`, {
     method: 'PUT',
@@ -232,7 +259,11 @@ test('announcements keep history, support per-user dismissal, editing and withdr
   assert.equal(withdrawn.data.announcement.status, 'withdrawn');
   assert.equal((await fixture.request('/api/announcement', {token: reader.token})).data.announcement, null);
   assert.equal((await fixture.request('/api/announcement', {token: otherReader.token})).data.announcement, null);
-  assert.deepEqual((await fixture.request('/api/announcements', {token: reader.token})).data.announcements.map(item => item.id), [firstAnnouncement.id]);
+  const afterWithdrawList = await fixture.request('/api/announcements', {token: reader.token});
+  assert.deepEqual(afterWithdrawList.data.announcements.map(item => item.id), [firstAnnouncement.id]);
+  assert.equal(afterWithdrawList.data.unreadCount, 0);
+  assert.equal((await fixture.request('/api/announcements', {token: otherReader.token})).data.unreadCount, 1);
+  assert.equal((await fixture.request(`/api/announcements/${secondAnnouncement.id}/read`, {method: 'POST', token: reader.token})).status, 404);
   const afterWithdraw = await fixture.request('/api/admin/announcements', {token: admin.token});
   assert.equal(afterWithdraw.data.announcements.find(item => item.id === secondAnnouncement.id).status, 'withdrawn');
   assert.equal(afterWithdraw.data.announcements.find(item => item.id === firstAnnouncement.id).status, 'history');
