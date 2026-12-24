@@ -7,7 +7,7 @@ const state = {
   users: { page: 1, size: 20, keyword: '', data: null },
   chat: { page: 1, size: 20, keyword: '', kind: '', data: null },
   overview: null,
-  announcement: { current: null },
+  announcement: { current: null, history: [], editingId: null },
   conversation: { id: '', detail: null, messages: null }
 };
 let toastTimer = null;
@@ -249,36 +249,83 @@ async function loadConversations(page = state.chat.page) {
   }
 }
 
+function announcementPublisher(item) {
+  return item?.publisher?.displayName || item?.publisher?.username || '管理员';
+}
+
 function renderAnnouncement() {
   const current = state.announcement.current;
+  const editingId = state.announcement.editingId;
+  $('announcement-edit').hidden = !current || Boolean(editingId);
   $('announcement-withdraw').hidden = !current;
-  $('announcement-submit').textContent = current ? '保存并替换当前公告' : '发布公告';
+  $('announcement-form-title').textContent = editingId ? '编辑当前公告' : '发布新公告';
+  $('announcement-submit').textContent = editingId ? '保存修改' : '发布新公告';
+  $('announcement-cancel-edit').hidden = !editingId;
   const box = $('announcement-current');
   if (!current) {
     box.innerHTML = '<p class="empty-state">当前没有企业公告；员工消息页不会显示横幅。</p>';
-    return;
+  } else {
+    box.innerHTML = `<article class="announcement-preview">
+      <div class="announcement-preview-head">
+        <span class="badge ok">当前公告</span>
+        <span class="sub">${escapeHtml(announcementPublisher(current))} · ${escapeHtml(formatTime(current.publishedAt))}${current.updatedAt ? ` · 修改于 ${escapeHtml(formatTime(current.updatedAt))}` : ''}</span>
+      </div>
+      <h3>${escapeHtml(current.title)}</h3>
+      <p class="announcement-preview-body">${escapeHtml(current.body)}</p>
+    </article>`;
   }
-  const publisher = current.publisher?.displayName || current.publisher?.username || '管理员';
-  box.innerHTML = `<article class="announcement-preview">
-    <div class="announcement-preview-head">
-      <span class="badge ok">展示中</span>
-      <span class="sub">${escapeHtml(publisher)} · ${escapeHtml(formatTime(current.publishedAt))}</span>
-    </div>
-    <h3>${escapeHtml(current.title)}</h3>
-    <p class="announcement-preview-body">${escapeHtml(current.body)}</p>
-  </article>`;
+  const currentId = current?.id || '';
+  const history = state.announcement.history.filter(item => item.id !== currentId);
+  $('announcement-history-count').textContent = history.length ? `共 ${history.length} 条` : '';
+  $('announcement-history-list').innerHTML = history.length ? history.map(item => {
+    const withdrawn = item.status === 'withdrawn';
+    const meta = [announcementPublisher(item), formatTime(item.publishedAt)];
+    if (item.updatedAt) meta.push(`修改于 ${formatTime(item.updatedAt)}`);
+    return `<article class="announcement-history-item">
+      ${withdrawn ? '<span class="badge danger">已撤回</span>' : '<span class="badge neutral">历史公告</span>'}
+      <div class="announcement-history-copy">
+        <strong>${escapeHtml(item.title)}</strong>
+        <span class="sub">${escapeHtml(meta.join(' · '))}</span>
+      </div>
+    </article>`;
+  }).join('') : '<p class="empty-state">还没有历史公告</p>';
 }
 
 async function loadAnnouncement() {
+  const button = $('announcement-refresh');
+  if (button) button.disabled = true;
   try {
-    const data = await api('/api/admin/announcement');
-    state.announcement.current = data.announcement || null;
-    $('announcement-title').value = state.announcement.current?.title || '';
-    $('announcement-body').value = state.announcement.current?.body || '';
+    const data = await api('/api/admin/announcements');
+    const items = Array.isArray(data.announcements) ? data.announcements : [];
+    state.announcement.history = items;
+    state.announcement.current = items.find(item => item.isCurrent) || null;
+    state.announcement.editingId = null;
+    $('announcement-title').value = '';
+    $('announcement-body').value = '';
     renderAnnouncement();
   } catch (error) {
     if (!handleAuthError(error)) showToast(error.message, true);
+  } finally {
+    if (button) button.disabled = false;
   }
+}
+
+function beginAnnouncementEdit() {
+  const current = state.announcement.current;
+  if (!current) return;
+  state.announcement.editingId = current.id;
+  $('announcement-title').value = current.title;
+  $('announcement-body').value = current.body;
+  renderAnnouncement();
+  $('announcement-form')?.scrollIntoView({behavior: 'smooth', block: 'center'});
+  $('announcement-title')?.focus({preventScroll: true});
+}
+
+function cancelAnnouncementEdit() {
+  state.announcement.editingId = null;
+  $('announcement-title').value = '';
+  $('announcement-body').value = '';
+  renderAnnouncement();
 }
 
 async function publishAnnouncement(event) {
@@ -289,17 +336,18 @@ async function publishAnnouncement(event) {
     showToast('请填写公告标题和正文', true);
     return;
   }
-  const replacing = Boolean(state.announcement.current);
-  if (replacing && !window.confirm('发布后会替换当前公告，并且不保留历史。确认发布？')) return;
+  const editingId = state.announcement.editingId;
+  if (!editingId && state.announcement.current && !window.confirm('发布新公告后，当前公告会进入历史记录，员工消息页将改为显示新公告。确认发布？')) return;
   const button = $('announcement-submit');
   button.disabled = true;
   try {
-    const data = await api('/api/admin/announcement', { method: 'POST', body: { title, body } });
-    state.announcement.current = data.announcement || null;
-    $('announcement-title').value = state.announcement.current?.title || '';
-    $('announcement-body').value = state.announcement.current?.body || '';
-    renderAnnouncement();
-    showToast(replacing ? '当前企业公告已替换' : '企业公告已发布');
+    if (editingId) {
+      await api(`/api/admin/announcements/${encodeURIComponent(editingId)}`, { method: 'PUT', body: { title, body } });
+    } else {
+      await api('/api/admin/announcements', { method: 'POST', body: { title, body } });
+    }
+    await loadAnnouncement();
+    showToast(editingId ? '当前企业公告已更新' : '企业公告已发布');
   } catch (error) {
     if (!handleAuthError(error)) showToast(error.message, true);
   } finally {
@@ -308,16 +356,14 @@ async function publishAnnouncement(event) {
 }
 
 async function withdrawAnnouncement() {
-  if (!state.announcement.current) return;
-  if (!window.confirm('确认撤回当前企业公告？撤回后员工消息页将不再显示。')) return;
+  const current = state.announcement.current;
+  if (!current) return;
+  if (!window.confirm('确认撤回当前企业公告？撤回后员工消息页不再显示，员工历史公告中也不再出现。')) return;
   const button = $('announcement-withdraw');
   button.disabled = true;
   try {
-    await api('/api/admin/announcement', { method: 'DELETE' });
-    state.announcement.current = null;
-    $('announcement-title').value = '';
-    $('announcement-body').value = '';
-    renderAnnouncement();
+    await api(`/api/admin/announcements/${encodeURIComponent(current.id)}/withdraw`, { method: 'POST' });
+    await loadAnnouncement();
     showToast('当前企业公告已撤回');
   } catch (error) {
     if (!handleAuthError(error)) showToast(error.message, true);
@@ -467,6 +513,8 @@ async function handleLogout() {
   state.users.data = null;
   state.chat.data = null;
   state.announcement.current = null;
+  state.announcement.history = [];
+  state.announcement.editingId = null;
   showLogin();
 }
 
@@ -523,6 +571,8 @@ function bindEvents() {
 
   $('announcement-form').addEventListener('submit', publishAnnouncement);
   $('announcement-refresh').addEventListener('click', () => loadAnnouncement());
+  $('announcement-edit').addEventListener('click', beginAnnouncementEdit);
+  $('announcement-cancel-edit').addEventListener('click', cancelAnnouncementEdit);
   $('announcement-withdraw').addEventListener('click', withdrawAnnouncement);
 
   $('conversation-close').addEventListener('click', () => $('conversation-dialog').close());

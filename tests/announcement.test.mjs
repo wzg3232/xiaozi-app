@@ -5,6 +5,8 @@ import {spawn, spawnSync} from 'node:child_process';
 import {mkdtempSync, rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join, resolve} from 'node:path';
+import {DatabaseSync} from 'node:sqlite';
+import {migrateAnnouncements} from '../server/announcements.mjs';
 
 const temporary = mkdtempSync(join(tmpdir(), 'xiaozi-announcement-test-'));
 const password = 'TestOnlyPassword2026!';
@@ -99,12 +101,14 @@ const fixture = {
 };
 
 let admin;
-let user;
+let reader;
+let otherReader;
 
 before(async () => {
   await fixture.start();
   admin = await fixture.register('ann_admin');
-  user = await fixture.register('ann_user');
+  reader = await fixture.register('ann_reader');
+  otherReader = await fixture.register('ann_other');
   fixture.promote(admin.user.username);
 });
 
@@ -113,60 +117,125 @@ after(async () => {
   rmSync(temporary, {recursive: true, force: true});
 });
 
-test('enterprise announcement is read-only for employees and one current notice for administrators', async () => {
+test('legacy single announcement migrates to one current history record', () => {
+  const db = new DatabaseSync(':memory:');
+  const transaction = fn => {
+    db.exec('BEGIN');
+    try {
+      const value = fn();
+      db.exec('COMMIT');
+      return value;
+    } catch (error) {
+      db.exec('ROLLBACK');
+      throw error;
+    }
+  };
+  db.exec(`PRAGMA foreign_keys=ON;
+    CREATE TABLE users(id TEXT PRIMARY KEY);
+    CREATE TABLE announcement(id INTEGER PRIMARY KEY CHECK(id=1),
+      title TEXT NOT NULL, body TEXT NOT NULL, publisher_id TEXT NOT NULL,
+      published_at TEXT NOT NULL);
+    INSERT INTO users(id) VALUES('legacy-publisher');
+    INSERT INTO announcement(id,title,body,publisher_id,published_at)
+      VALUES(1,'旧公告','旧正文','legacy-publisher','2026-12-23T00:00:00.000Z');`);
+  migrateAnnouncements(db, transaction);
+  const row = db.prepare(`SELECT title,body,publisher_id,published_at,is_current,withdrawn_at
+    FROM announcements`).get();
+  assert.equal(row.title, '旧公告');
+  assert.equal(row.body, '旧正文');
+  assert.equal(row.publisher_id, 'legacy-publisher');
+  assert.equal(row.published_at, '2026-12-23T00:00:00.000Z');
+  assert.equal(row.is_current, 1);
+  assert.equal(row.withdrawn_at, null);
+  assert.equal(Boolean(db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='announcement'").get()), false);
+  db.close();
+});
+
+test('announcements keep history, support per-user dismissal, editing and withdrawal', async () => {
   assert.equal((await fixture.request('/api/announcement')).status, 401);
+  assert.equal((await fixture.request('/api/announcements')).status, 401);
 
-  const emptyForUser = await fixture.request('/api/announcement', {token: user.token});
-  assert.equal(emptyForUser.status, 200);
-  assert.equal(emptyForUser.data.announcement, null);
+  const emptyCurrent = await fixture.request('/api/announcement', {token: reader.token});
+  assert.equal(emptyCurrent.status, 200);
+  assert.equal(emptyCurrent.data.announcement, null);
+  assert.deepEqual((await fixture.request('/api/announcements', {token: reader.token})).data.announcements, []);
 
-  assert.equal((await fixture.request('/api/admin/announcement', {token: user.token})).status, 403);
-  assert.equal((await fixture.request('/api/admin/announcement', {method: 'POST', token: user.token, body: {title: '测试', body: '正文'}})).status, 403);
-  assert.equal((await fixture.request('/api/admin/announcement', {method: 'DELETE', token: user.token})).status, 403);
-  assert.equal((await fixture.request('/api/announcement')).status, 401);
+  assert.equal((await fixture.request('/api/admin/announcements', {token: reader.token})).status, 403);
+  assert.equal((await fixture.request('/api/admin/announcements', {method: 'POST', token: reader.token, body: {title: '测试', body: '正文'}})).status, 403);
 
-  const emptyForAdmin = await fixture.request('/api/admin/announcement', {token: admin.token});
-  assert.equal(emptyForAdmin.status, 200);
-  assert.equal(emptyForAdmin.data.announcement, null);
+  const emptyAdmin = await fixture.request('/api/admin/announcements', {token: admin.token});
+  assert.equal(emptyAdmin.status, 200);
+  assert.deepEqual(emptyAdmin.data.announcements, []);
 
-  assert.equal((await fixture.request('/api/admin/announcement', {method: 'POST', token: admin.token, body: {title: '', body: '正文'}})).status, 400);
-  assert.equal((await fixture.request('/api/admin/announcement', {method: 'POST', token: admin.token, body: {title: '标题', body: ''}})).status, 400);
-  assert.equal((await fixture.request('/api/admin/announcement', {method: 'POST', token: admin.token, body: {title: '标'.repeat(81), body: '正文'}})).status, 400);
-  assert.equal((await fixture.request('/api/admin/announcement', {method: 'POST', token: admin.token, body: {title: '标题', body: '文'.repeat(4001)}})).status, 400);
-  assert.equal((await fixture.request('/api/admin/announcement', {method: 'PUT', token: admin.token, body: {title: '标题', body: '正文'}})).status, 405);
+  assert.equal((await fixture.request('/api/admin/announcements', {method: 'POST', token: admin.token, body: {title: '', body: '正文'}})).status, 400);
+  assert.equal((await fixture.request('/api/admin/announcements', {method: 'POST', token: admin.token, body: {title: '标题', body: ''}})).status, 400);
+  assert.equal((await fixture.request('/api/admin/announcements', {method: 'POST', token: admin.token, body: {title: '标'.repeat(81), body: '正文'}})).status, 400);
+  assert.equal((await fixture.request('/api/admin/announcements', {method: 'POST', token: admin.token, body: {title: '标题', body: '文'.repeat(4001)}})).status, 400);
 
-  const first = await fixture.request('/api/admin/announcement', {
+  const first = await fixture.request('/api/admin/announcements', {
     method: 'POST',
     token: admin.token,
     body: {title: '  第一次公告  ', body: '第一版正文\n第二行'}
   });
   assert.equal(first.status, 200, JSON.stringify(first.data));
-  assert.equal(first.data.announcement.title, '第一次公告');
-  assert.equal(first.data.announcement.body, '第一版正文\n第二行');
-  assert.equal(first.data.announcement.publisher.id, admin.user.id);
-  assert.equal(first.data.announcement.publisher.displayName, admin.user.displayName);
-  assert.ok(first.data.announcement.publishedAt);
+  const firstAnnouncement = first.data.announcement;
+  assert.equal(firstAnnouncement.title, '第一次公告');
+  assert.equal(firstAnnouncement.body, '第一版正文\n第二行');
+  assert.equal(firstAnnouncement.publisher.id, admin.user.id);
+  assert.equal(firstAnnouncement.publisher.displayName, admin.user.displayName);
+  assert.equal(firstAnnouncement.isCurrent, true);
+  assert.equal(firstAnnouncement.status, 'current');
+  assert.ok(firstAnnouncement.publishedAt);
   assert.equal(JSON.stringify(first.data).includes(password), false);
 
-  const visible = await fixture.request('/api/announcement', {token: user.token});
-  assert.equal(visible.status, 200);
-  assert.equal(visible.data.announcement.title, '第一次公告');
-  assert.equal(visible.data.announcement.body, '第一版正文\n第二行');
+  assert.equal((await fixture.request('/api/announcement', {token: reader.token})).data.announcement.id, firstAnnouncement.id);
+  assert.equal((await fixture.request('/api/announcements', {token: reader.token})).data.announcements.length, 1);
+  assert.equal((await fixture.request('/api/admin/announcements', {token: reader.token})).status, 403);
 
-  const second = await fixture.request('/api/admin/announcement', {
+  const dismissed = await fixture.request(`/api/announcements/${firstAnnouncement.id}/dismiss`, {method: 'POST', token: reader.token});
+  assert.equal(dismissed.status, 200);
+  assert.equal(dismissed.data.ok, true);
+  assert.equal((await fixture.request('/api/announcement', {token: reader.token})).data.announcement, null);
+  assert.equal((await fixture.request('/api/announcements', {token: reader.token})).data.announcements.length, 1);
+  assert.equal((await fixture.request('/api/announcement', {token: otherReader.token})).data.announcement.id, firstAnnouncement.id);
+  assert.equal((await fixture.request('/api/announcement', {token: admin.token})).data.announcement.id, firstAnnouncement.id);
+
+  const second = await fixture.request('/api/admin/announcements', {
     method: 'POST',
     token: admin.token,
     body: {title: '第二次公告', body: '第二版正文'}
   });
   assert.equal(second.status, 200);
-  const replaced = await fixture.request('/api/announcement', {token: user.token});
-  assert.equal(replaced.data.announcement.title, '第二次公告');
-  assert.equal(replaced.data.announcement.body, '第二版正文');
+  const secondAnnouncement = second.data.announcement;
+  const adminList = await fixture.request('/api/admin/announcements', {token: admin.token});
+  assert.equal(adminList.data.announcements.length, 2);
+  assert.equal(adminList.data.announcements.find(item => item.id === firstAnnouncement.id).status, 'history');
+  assert.equal(adminList.data.announcements.find(item => item.id === secondAnnouncement.id).isCurrent, true);
+  assert.equal((await fixture.request('/api/announcement', {token: reader.token})).data.announcement.id, secondAnnouncement.id);
+  assert.equal((await fixture.request('/api/announcements', {token: reader.token})).data.announcements.length, 2);
 
-  const withdrawn = await fixture.request('/api/admin/announcement', {method: 'DELETE', token: admin.token});
+  const updated = await fixture.request(`/api/admin/announcements/${secondAnnouncement.id}`, {
+    method: 'PUT',
+    token: admin.token,
+    body: {title: '第二次公告（已修改）', body: '修改后的正文'}
+  });
+  assert.equal(updated.status, 200);
+  assert.equal(updated.data.announcement.title, '第二次公告（已修改）');
+  assert.equal(updated.data.announcement.publishedAt, secondAnnouncement.publishedAt);
+  assert.ok(updated.data.announcement.updatedAt);
+  assert.equal((await fixture.request('/api/announcement', {token: reader.token})).data.announcement.title, '第二次公告（已修改）');
+  assert.equal((await fixture.request('/api/admin/announcements', {token: admin.token})).data.announcements.length, 2);
+  assert.equal((await fixture.request(`/api/admin/announcements/${secondAnnouncement.id}`, {method: 'PUT', token: admin.token, body: {title: '', body: 'x'}})).status, 400);
+
+  const withdrawn = await fixture.request(`/api/admin/announcements/${secondAnnouncement.id}/withdraw`, {method: 'POST', token: admin.token});
   assert.equal(withdrawn.status, 200);
-  assert.equal(withdrawn.data.ok, true);
-  assert.equal((await fixture.request('/api/announcement', {token: user.token})).data.announcement, null);
+  assert.equal(withdrawn.data.announcement.status, 'withdrawn');
+  assert.equal((await fixture.request('/api/announcement', {token: reader.token})).data.announcement, null);
+  assert.equal((await fixture.request('/api/announcement', {token: otherReader.token})).data.announcement, null);
+  assert.deepEqual((await fixture.request('/api/announcements', {token: reader.token})).data.announcements.map(item => item.id), [firstAnnouncement.id]);
+  const afterWithdraw = await fixture.request('/api/admin/announcements', {token: admin.token});
+  assert.equal(afterWithdraw.data.announcements.find(item => item.id === secondAnnouncement.id).status, 'withdrawn');
+  assert.equal(afterWithdraw.data.announcements.find(item => item.id === firstAnnouncement.id).status, 'history');
   assert.equal((await fixture.request('/api/admin/announcement', {token: admin.token})).data.announcement, null);
-  assert.equal((await fixture.request('/api/admin/announcement', {method: 'DELETE', token: admin.token})).status, 200);
+  assert.equal((await fixture.request(`/api/admin/announcements/${secondAnnouncement.id}`, {method: 'PUT', token: admin.token, body: {title: '再改', body: '正文'}})).status, 409);
 });

@@ -100,6 +100,15 @@ async function openImportantItemFromAnywhere(itemId){
   renderSidebar();
   enterprisePage?.openImportantItem?.(itemId);
 }
+function openAnnouncementHistoryFromAnywhere(){
+  if(!state.token||!closeFeature())return;
+  if(imageDialog.open)imageDialog.close();
+  dialogEpoch++;pageEpoch++;saveComposerDraft();
+  state.tab='manage';state.query='';state.page=null;state.activeId=null;state.messages=[];state.replyTo=null;
+  document.querySelector('.app-shell')?.classList.remove('chat-open');
+  renderSidebar();
+  enterprisePage?.openAnnouncementHistory?.();
+}
 document.addEventListener('pointerdown',()=>{if(state.user&&reminderTools.readSettings(state.user.id).sound)reminderTools.unlockAudio();},{capture:true});
 document.addEventListener('keydown',()=>{if(state.user&&reminderTools.readSettings(state.user.id).sound)reminderTools.unlockAudio();},{capture:true});
 let sessionEpoch=0,dialogEpoch=0,mediaEpoch=0;
@@ -214,7 +223,7 @@ async function loadAnnouncement(){
 function announcementStripHtml(){
   const announcement=state.announcement;
   if(!announcement||!announcement.title)return '';
-  return `<button type="button" class="announcement-strip" data-action="open-announcement" aria-label="查看企业公告：${esc(announcement.title)}">${icon('megaphone')}<span class="announcement-strip-label">企业公告</span><span class="announcement-strip-title">${esc(announcement.title)}</span>${icon('arrow')}</button>`;
+  return `<div class="announcement-strip"><button type="button" class="announcement-strip-main" data-action="open-announcement" aria-label="查看企业公告：${esc(announcement.title)}">${icon('megaphone')}<span class="announcement-strip-label">企业公告</span><span class="announcement-strip-title">${esc(announcement.title)}</span></button><button type="button" class="announcement-strip-close" data-action="dismiss-announcement" data-id="${esc(announcement.id)}" aria-label="关闭当前企业公告">${icon('close')}</button></div>`;
 }
 function renderList(){
   const feed=document.querySelector('#sidebar-feed');if(!feed||!state.user)return;const needle=state.query.toLowerCase().trim();
@@ -561,7 +570,7 @@ function openAnnouncementPage(){
   const box=document.querySelector('#feature-scroll');
   if(!box)return;
   const publisher=announcement.publisher?.displayName||announcement.publisher?.username||'管理员';
-  box.innerHTML=`<article class="announcement-detail"><span class="eyebrow">企业公告</span><h2>${esc(announcement.title)}</h2><p class="announcement-meta">${esc(publisher)} · ${esc(day(announcement.publishedAt))} ${esc(time(announcement.publishedAt))}</p><p class="announcement-body">${esc(announcement.body)}</p></article>`;
+  box.innerHTML=`<article class="announcement-detail"><span class="eyebrow">企业公告</span><h2>${esc(announcement.title)}</h2><p class="announcement-meta">${esc(publisher)} · ${esc(day(announcement.publishedAt))} ${esc(time(announcement.publishedAt))}</p><p class="announcement-body">${esc(announcement.body)}</p><button type="button" class="text-button announcement-history-link" data-action="open-announcement-history">查看历史公告</button></article>`;
 }
 function featurePage(name,title,actions=''){const fromManagement=state.tab==='manage'&&['moments','favorites'].includes(name);if(fromManagement){disposeEnterprise();document.querySelector('.app-shell')?.classList.add('management-feature');}dialogEpoch++;pageEpoch++;saveComposerDraft();state.activeId=null;state.messages=[];state.replyTo=null;state.page=name;const pane=document.querySelector('#chat-pane');pane.className='chat-pane feature-page';pane.innerHTML=`<header class="chat-top"><button class="icon-button management-feature-back" data-action="back" aria-label="${fromManagement?'返回管理':'返回'}">${icon('back')}${fromManagement?'<span>返回管理</span>':''}</button><div class="chat-heading"><h2>${esc(title)}</h2></div><div class="top-right">${actions}</div></header><div class="feature-scroll" id="feature-scroll"><p class="hint">正在加载…</p></div>`;document.querySelector('.app-shell')?.classList.add('chat-open');renderList();}
 async function favoritesPage(){closeFeature(true);featurePage('favorites','我的收藏');const ticket=sessionTicket(),page=pageEpoch,{favorites}=await api('/api/favorites');assertSession(ticket);if(state.page!=='favorites'||page!==pageEpoch)return;state.favorites=favorites;renderFavorites();}
@@ -613,6 +622,15 @@ document.addEventListener('click',async event=>{
     else if(action==='demo'){saveSession(await post('/api/demo/login',{username:target.dataset.identity,deviceName:deviceLabel()}));await startSession();}
     else if(action==='nav'){if(!closeFeature())return;dialogEpoch++;pageEpoch++;saveComposerDraft();state.tab=target.dataset.tab;state.query='';state.page=null;state.activeId=null;state.messages=[];state.replyTo=null;document.querySelector('.app-shell')?.classList.remove('chat-open');if(state.tab==='contacts')await relationships();renderSidebar();renderEmpty();if(state.tab==='chats')loadAnnouncement();}
     else if(action==='open-announcement'){openAnnouncementPage();}
+    else if(action==='dismiss-announcement'){
+      const id=target.dataset.id;if(!id)return;target.disabled=true;
+      try{
+        await api('/api/announcements/'+encodeURIComponent(id)+'/dismiss',{method:'POST'});
+        if(state.announcement?.id===id){state.announcement=null;renderList();}
+      }catch(error){notify(error.message||'暂时无法关闭公告');}
+      finally{if(target.isConnected)target.disabled=false;}
+    }
+    else if(action==='open-announcement-history'){openAnnouncementHistoryFromAnywhere();}
     else if(action==='open-chat'){if(!closeFeature())return;await openConversation(target.dataset.id);}
     else if(action==='open-contact'){if(!closeFeature())return;await openContact(target.dataset.id);}
     else if(action==='back')handleBack();

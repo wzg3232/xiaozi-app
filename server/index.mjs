@@ -302,7 +302,7 @@ const server=http.createServer(async(req,res)=>{try{
   const isPrototype=String(req.url||'').split('?')[0].startsWith('/prototype/');
   res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','no-referrer');res.setHeader('Content-Security-Policy',isPrototype?prototypeCsp:contentSecurityPolicy);
   const origin=req.headers.origin,sameOrigin=origin===`http://${req.headers.host}`||origin===`https://${req.headers.host}`;
-  if(origin&&(sameOrigin||allowedOrigins.has(origin))){res.setHeader('Access-Control-Allow-Origin',origin);res.setHeader('Vary','Origin');res.setHeader('Access-Control-Allow-Headers','Authorization,Content-Type,X-File-Name');res.setHeader('Access-Control-Allow-Methods','GET,HEAD,POST,DELETE,OPTIONS');res.setHeader('Access-Control-Expose-Headers','Content-Disposition,Content-Type,Content-Length');}else if(origin)throw fail(403,'这个应用来源尚未被服务器允许');
+  if(origin&&(sameOrigin||allowedOrigins.has(origin))){res.setHeader('Access-Control-Allow-Origin',origin);res.setHeader('Vary','Origin');res.setHeader('Access-Control-Allow-Headers','Authorization,Content-Type,X-File-Name');res.setHeader('Access-Control-Allow-Methods','GET,HEAD,POST,PUT,DELETE,OPTIONS');res.setHeader('Access-Control-Expose-Headers','Content-Disposition,Content-Type,Content-Length');}else if(origin)throw fail(403,'这个应用来源尚未被服务器允许');
   if(req.method==='OPTIONS'){res.writeHead(204);res.end();return;}
   const url=new URL(req.url,'http://localhost'),route=url.pathname;
   if(ENERGY_PROXY_PATHS.has(route)&&['GET','HEAD'].includes(req.method)){await serveEnergy(req,res,url);return;}
@@ -318,7 +318,16 @@ const server=http.createServer(async(req,res)=>{try{
     rateLimit(req,'api-ip',1200,60000);const token=String(req.headers.authorization||'').replace(/^Bearer /,'');let user=requireSession(token);rateLimit(req,'api-user',360,60000,user.id);
     if(route==='/api/announcement'){
       if(req.method!=='GET'){res.setHeader('Allow','GET');throw fail(405,'企业公告接口仅支持 GET');}
-      json(res,200,{announcement:announcements.current()});return;
+      json(res,200,{announcement:announcements.currentFor(user.id)});return;
+    }
+    if(route==='/api/announcements'){
+      if(req.method!=='GET'){res.setHeader('Allow','GET');throw fail(405,'企业公告列表接口仅支持 GET');}
+      json(res,200,{announcements:announcements.listForEmployees()});return;
+    }
+    const announcementDismiss=route.match(/^\/api\/announcements\/([a-zA-Z0-9-]{1,80})\/dismiss$/);
+    if(announcementDismiss){
+      if(req.method!=='POST'){res.setHeader('Allow','POST');throw fail(405,'公告关闭接口仅支持 POST');}
+      json(res,200,announcements.dismiss(announcementDismiss[1],user.id));return;
     }
     // Receiving a request body yields to other requests. Authorize again afterwards,
     // so logout, password changes and updated account data take effect before any write.

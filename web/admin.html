@@ -144,10 +144,11 @@
         <div class="panel-head">
           <div>
             <h2>企业公告</h2>
-            <p class="muted">发布一条当前公告。它只会显示在员工“消息”页顶部，点击标题查看全文；发布新公告会替换当前公告，不保留历史。</p>
+            <p class="muted">发布企业公告。当前公告只显示在员工“消息”页顶部；历史公告可以在员工工作台的“企业公告”中找回。发布新公告会让原当前公告进入历史。</p>
           </div>
           <div class="actions">
             <button id="announcement-refresh" class="secondary" type="button">刷新</button>
+            <button id="announcement-edit" class="secondary" type="button" hidden>编辑当前公告</button>
             <button id="announcement-withdraw" class="danger" type="button" hidden>撤回当前公告</button>
           </div>
         </div>
@@ -155,6 +156,7 @@
         <div id="announcement-current" class="announcement-current"></div>
 
         <form id="announcement-form" class="announcement-form">
+          <h3 id="announcement-form-title">发布新公告</h3>
           <label>公告标题
             <input id="announcement-title" name="title" type="text" maxlength="80" required autocomplete="off">
           </label>
@@ -162,10 +164,24 @@
             <textarea id="announcement-body" name="body" maxlength="4000" rows="10" required></textarea>
           </label>
           <div class="announcement-form-foot">
-            <p class="hint">标题最多 80 个字，正文最多 4000 个字。发布后，员工打开或刷新“消息”页即可看到；第一版不做主动推送。</p>
-            <button id="announcement-submit" type="submit">发布公告</button>
+            <p class="hint">标题最多 80 个字，正文最多 4000 个字。发布新公告后，员工消息页显示新公告，旧公告保留在历史中；这不等于删除旧公告。</p>
+            <div class="announcement-form-actions">
+              <button id="announcement-cancel-edit" class="secondary" type="button" hidden>取消编辑</button>
+              <button id="announcement-submit" type="submit">发布新公告</button>
+            </div>
           </div>
         </form>
+
+        <section class="announcement-history">
+          <div class="announcement-history-head">
+            <div>
+              <h3>历史公告</h3>
+              <p class="muted">发布新公告后，原来的当前公告会保留在这里；员工工作台只展示未撤回的历史公告。</p>
+            </div>
+            <span id="announcement-history-count" class="sub"></span>
+          </div>
+          <div id="announcement-history-list" class="announcement-history-list"></div>
+        </section>
       </section>
     </div>
   </div>

@@ -1,26 +1,51 @@
-// One current enterprise announcement. Publishing replaces the previous one.
-// The first version intentionally keeps no history, audience targeting or read state.
+import {randomUUID} from 'node:crypto';
+
+// Enterprise announcements keep their history. One row may be the current banner,
+// while older rows remain available in the announcement center.
 export function migrateAnnouncements(db, transaction) {
   transaction(() => {
-    db.exec(`CREATE TABLE IF NOT EXISTS announcement(
-      id INTEGER PRIMARY KEY CHECK(id=1),
+    const legacy = db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='announcement'").get();
+    db.exec(`CREATE TABLE IF NOT EXISTS announcements(
+      id TEXT PRIMARY KEY,
       title TEXT NOT NULL,
       body TEXT NOT NULL,
       publisher_id TEXT NOT NULL REFERENCES users(id),
-      published_at TEXT NOT NULL
+      published_at TEXT NOT NULL,
+      updated_at TEXT,
+      withdrawn_at TEXT,
+      is_current INTEGER NOT NULL DEFAULT 0
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS announcements_current
+      ON announcements(is_current) WHERE is_current=1;
+    CREATE INDEX IF NOT EXISTS announcements_published
+      ON announcements(published_at DESC, id DESC);
+    CREATE TABLE IF NOT EXISTS announcement_dismissals(
+      announcement_id TEXT NOT NULL REFERENCES announcements(id) ON DELETE CASCADE,
+      user_id TEXT NOT NULL REFERENCES users(id),
+      dismissed_at TEXT NOT NULL,
+      PRIMARY KEY(announcement_id,user_id)
     );`);
+    if (legacy) {
+      const row = db.prepare('SELECT * FROM announcement WHERE id=1').get();
+      const hasCurrent = db.prepare('SELECT 1 FROM announcements WHERE is_current=1').get();
+      if (row && !hasCurrent) {
+        db.prepare(`INSERT INTO announcements(id,title,body,publisher_id,published_at,updated_at,withdrawn_at,is_current)
+          VALUES(?,?,?,?,?,NULL,NULL,1)`)
+          .run(randomUUID(), row.title, row.body, row.publisher_id, row.published_at);
+      }
+      db.exec('DROP TABLE announcement');
+    }
   });
 }
 
 export function createAnnouncements({db, transaction, fail, nowISO, string}) {
-  function current() {
-    const row = db.prepare(`SELECT a.id,a.title,a.body,a.publisher_id,a.published_at,
-      u.username,u.display_name
-      FROM announcement a
-      LEFT JOIN users u ON u.id=a.publisher_id
-      WHERE a.id=1`).get();
+  const SELECT = `SELECT a.id,a.title,a.body,a.publisher_id,a.published_at,a.updated_at,
+    a.withdrawn_at,a.is_current,u.username,u.display_name
+    FROM announcements a LEFT JOIN users u ON u.id=a.publisher_id`;
+
+  function view(row, admin = false) {
     if (!row) return null;
-    return {
+    const item = {
       id: row.id,
       title: row.title,
       body: row.body,
@@ -29,33 +54,106 @@ export function createAnnouncements({db, transaction, fail, nowISO, string}) {
         username: row.username || '',
         displayName: row.display_name || row.username || '管理员'
       },
-      publishedAt: row.published_at
+      publishedAt: row.published_at,
+      updatedAt: row.updated_at || null,
+      isCurrent: Boolean(row.is_current)
     };
+    if (admin) {
+      item.status = row.withdrawn_at ? 'withdrawn' : item.isCurrent ? 'current' : 'history';
+      item.withdrawnAt = row.withdrawn_at || null;
+    }
+    return item;
   }
 
-  function publish({title, body, publisherId}) {
+  function rowById(id) {
+    return db.prepare(`${SELECT} WHERE a.id=?`).get(id);
+  }
+
+  function currentRow() {
+    return db.prepare(`${SELECT} WHERE a.is_current=1 AND a.withdrawn_at IS NULL`).get();
+  }
+
+  function currentFor(userId) {
+    const row = currentRow();
+    if (!row) return null;
+    const dismissed = db.prepare('SELECT 1 FROM announcement_dismissals WHERE announcement_id=? AND user_id=?').get(row.id, userId);
+    return dismissed ? null : view(row);
+  }
+
+  function currentForAdmin() {
+    const row = currentRow();
+    return row ? view(row, true) : null;
+  }
+
+  function listForEmployees() {
+    return db.prepare(`${SELECT} WHERE a.withdrawn_at IS NULL ORDER BY a.is_current DESC,a.published_at DESC,a.rowid DESC`).all()
+      .map(row => view(row));
+  }
+
+  function listForAdmin() {
+    return db.prepare(`${SELECT} ORDER BY a.is_current DESC,a.published_at DESC,a.rowid DESC`).all()
+      .map(row => view(row, true));
+  }
+
+  function normalize(title, body) {
     const cleanTitle = string(title).replace(/\s+/g, ' ').trim();
     const cleanBody = string(body).trim();
     if (!cleanTitle || cleanTitle.length > 80) throw fail(400, '公告标题需为 1–80 个字');
     if (!cleanBody || cleanBody.length > 4000) throw fail(400, '公告正文需为 1–4000 个字');
-    const now = nowISO();
-    transaction(() => {
-      db.prepare(`INSERT INTO announcement(id,title,body,publisher_id,published_at)
-        VALUES(1,?,?,?,?)
-        ON CONFLICT(id) DO UPDATE SET
-          title=excluded.title,
-          body=excluded.body,
-          publisher_id=excluded.publisher_id,
-          published_at=excluded.published_at`)
-        .run(cleanTitle, cleanBody, publisherId, now);
-    });
-    return current();
+    return {cleanTitle, cleanBody};
   }
 
-  function withdraw() {
-    db.prepare('DELETE FROM announcement WHERE id=1').run();
+  function publish({title, body, publisherId}) {
+    const {cleanTitle, cleanBody} = normalize(title, body);
+    const id = randomUUID();
+    transaction(() => {
+      db.prepare('UPDATE announcements SET is_current=0 WHERE is_current=1').run();
+      db.prepare(`INSERT INTO announcements(id,title,body,publisher_id,published_at,updated_at,withdrawn_at,is_current)
+        VALUES(?,?,?,?,?,NULL,NULL,1)`).run(id, cleanTitle, cleanBody, publisherId, nowISO());
+    });
+    return view(rowById(id), true);
+  }
+
+  function update({id, title, body}) {
+    const row = db.prepare('SELECT * FROM announcements WHERE id=?').get(id);
+    if (!row) throw fail(404, '公告不存在');
+    if (row.withdrawn_at) throw fail(409, '已撤回的公告不能修改');
+    const {cleanTitle, cleanBody} = normalize(title, body);
+    db.prepare('UPDATE announcements SET title=?,body=?,updated_at=? WHERE id=?').run(cleanTitle, cleanBody, nowISO(), id);
+    return view(rowById(id), true);
+  }
+
+  function withdraw(id) {
+    const row = db.prepare('SELECT * FROM announcements WHERE id=?').get(id);
+    if (!row) throw fail(404, '公告不存在');
+    if (!row.withdrawn_at) {
+      db.prepare('UPDATE announcements SET withdrawn_at=?,is_current=0 WHERE id=?').run(nowISO(), id);
+    }
+    return view(rowById(id), true);
+  }
+
+  function withdrawCurrent() {
+    const row = currentRow();
+    return row ? withdraw(row.id) : null;
+  }
+
+  function dismiss(id, userId) {
+    const row = db.prepare('SELECT id FROM announcements WHERE id=? AND withdrawn_at IS NULL').get(id);
+    if (!row) throw fail(404, '公告不存在或已撤回');
+    db.prepare('INSERT OR IGNORE INTO announcement_dismissals(announcement_id,user_id,dismissed_at) VALUES(?,?,?)')
+      .run(id, userId, nowISO());
     return {ok: true};
   }
 
-  return {current, publish, withdraw};
+  return {
+    currentFor,
+    currentForAdmin,
+    listForEmployees,
+    listForAdmin,
+    publish,
+    update,
+    withdraw,
+    withdrawCurrent,
+    dismiss
+  };
 }

@@ -261,15 +261,35 @@ export function createAdmin({db,json,fail,nowISO,transaction,requireSession,disc
     const route=url.pathname;
     if(route!==CONSOLE_PREFIX&&!route.startsWith(CONSOLE_PREFIX+'/'))return false;
     const actor=requireAdminSession(req);
-    if(req.method==='POST')limit(req,'admin-write',120,60000,actor.id);
+    if(req.method!=='GET')limit(req,'admin-write',120,60000,actor.id);
 
-    if(route===CONSOLE_PREFIX+'/announcement'){
-      if(req.method==='GET'){json(res,200,{announcement:announcements.current()});return true;}
+    const announcementWithdraw=route.match(/^\/api\/admin\/announcements\/([a-zA-Z0-9-]{1,80})\/withdraw$/);
+    if(announcementWithdraw){
+      if(req.method!=='POST'){res.setHeader('Allow','POST');throw fail(405,'公告撤回接口仅支持 POST');}
+      json(res,200,{ok:true,announcement:announcements.withdraw(announcementWithdraw[1])});return true;
+    }
+    const announcementItem=route.match(/^\/api\/admin\/announcements\/([a-zA-Z0-9-]{1,80})$/);
+    if(announcementItem){
+      if(req.method!=='PUT'){res.setHeader('Allow','PUT');throw fail(405,'公告编辑接口仅支持 PUT');}
+      const input=await body(req);
+      json(res,200,{announcement:announcements.update({id:announcementItem[1],title:input.title,body:input.body})});return true;
+    }
+    if(route===CONSOLE_PREFIX+'/announcements'){
+      if(req.method==='GET'){json(res,200,{announcements:announcements.listForAdmin()});return true;}
       if(req.method==='POST'){
         const input=await body(req);
         json(res,200,{announcement:announcements.publish({title:input.title,body:input.body,publisherId:actor.id})});return true;
       }
-      if(req.method==='DELETE'){announcements.withdraw();json(res,200,{ok:true,announcement:null});return true;}
+      res.setHeader('Allow','GET, POST');throw fail(405,'企业公告列表接口不支持这个请求方法');
+    }
+    // Compatibility aliases for the first single-announcement admin API and cached pages.
+    if(route===CONSOLE_PREFIX+'/announcement'){
+      if(req.method==='GET'){json(res,200,{announcement:announcements.currentForAdmin()});return true;}
+      if(req.method==='POST'){
+        const input=await body(req);
+        json(res,200,{announcement:announcements.publish({title:input.title,body:input.body,publisherId:actor.id})});return true;
+      }
+      if(req.method==='DELETE'){json(res,200,{ok:true,announcement:announcements.withdrawCurrent()});return true;}
       res.setHeader('Allow','GET, POST, DELETE');throw fail(405,'企业公告接口不支持这个请求方法');
     }
     if(route===CONSOLE_PREFIX+'/me'){
