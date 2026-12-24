@@ -21,6 +21,7 @@ export function createAnnouncementCenter({host, api, notify = () => {}, isCurren
   let disposed = false;
   let items = [];
   let unreadCount = 0;
+  let filter = 'all';
   let selectedId = null;
   let view = 'list';
   let loading = false;
@@ -68,6 +69,11 @@ export function createAnnouncementCenter({host, api, notify = () => {}, isCurren
         </article>`;
       return;
     }
+    const visibleItems = filter === 'unread' ? items.filter(item => !item.isRead) : items;
+    const emptyTitle = filter === 'unread' ? '没有未读公告' : '暂时没有企业公告';
+    const emptyText = items.length
+      ? '可以切换到“全部”查看已读公告和历史公告。'
+      : '企业发布的公告会出现在这里。';
     section.innerHTML = `<button type="button" class="enterprise-back" data-announcement="back">${icon('back')}工作台</button>
       <header class="announcement-center-head">
         <div>
@@ -77,7 +83,13 @@ export function createAnnouncementCenter({host, api, notify = () => {}, isCurren
         </div>
         <span class="announcement-center-count">${unreadCount ? `未读 ${unreadCount} 条 · ` : ''}共 ${items.length} 条</span>
       </header>
-      ${items.length ? `<div class="announcement-center-list">${items.map(item => `
+      <div class="announcement-center-filterbar">
+        <div class="announcement-filter" role="group" aria-label="筛选企业公告">
+          <button type="button" class="announcement-filter-button" data-announcement="filter" data-filter="all" aria-pressed="${filter === 'all'}">全部</button>
+          <button type="button" class="announcement-filter-button" data-announcement="filter" data-filter="unread" aria-pressed="${filter === 'unread'}">只看未读</button>
+        </div>
+      </div>
+      ${visibleItems.length ? `<div class="announcement-center-list">${visibleItems.map(item => `
         <button type="button" class="announcement-center-item" data-announcement="open" data-id="${escapeHtml(item.id)}" aria-label="${escapeHtml(`${item.isRead ? '' : '未读，'}${item.title}`)}">
           <span class="announcement-center-icon">${icon('megaphone')}</span>
           <span class="announcement-center-copy">
@@ -86,7 +98,7 @@ export function createAnnouncementCenter({host, api, notify = () => {}, isCurren
           </span>
           ${item.isCurrent ? '<span class="announcement-center-badge">当前</span>' : ''}
           <span class="announcement-center-arrow">${icon('arrow')}</span>
-        </button>`).join('')}</div>` : '<div class="management-unavailable announcement-center-empty"><span>' + icon('megaphone') + '</span><h2>暂时没有企业公告</h2><p>企业发布的公告会出现在这里。</p></div>'}`;
+        </button>`).join('')}</div>` : `<div class="management-unavailable announcement-center-empty"><span>${icon('megaphone')}</span><h2>${emptyTitle}</h2><p>${emptyText}</p></div>`}`;
   }
 
   async function load() {
@@ -123,6 +135,7 @@ export function createAnnouncementCenter({host, api, notify = () => {}, isCurren
       if (!current()) return;
       item.isRead = true;
       unreadCount = Number(result?.unreadCount) || 0;
+      if (view === 'list') render();
     } catch (requestError) {
       if (current()) notify(requestError?.message || '暂时无法标记公告已读');
     }
@@ -152,6 +165,12 @@ export function createAnnouncementCenter({host, api, notify = () => {}, isCurren
       selectedId = target.dataset.id;
       render();
       if (!item.isRead) markRead(item);
+    } else if (action === 'filter') {
+      const next = target.dataset.filter;
+      if (['all', 'unread'].includes(next) && next !== filter) {
+        filter = next;
+        render();
+      }
     } else if (action === 'retry') {
       load();
     }
