@@ -193,9 +193,10 @@ tbody tr:hover { background: #fcf9fd; }
 .announcement-history-head h3 { margin: 0 0 4px; font-size: 16px; }
 .announcement-history-head p { margin: 0; max-width: 700px; }
 .announcement-history-list { display: grid; gap: 8px; }
-.announcement-history-item { display: flex; align-items: flex-start; gap: 10px; padding: 13px 14px; border: 1px solid var(--line); border-radius: 11px; background: var(--panel); }
-.announcement-history-copy { display: grid; gap: 3px; min-width: 0; }
+.announcement-history-item { display: flex; align-items: flex-start; flex-wrap: wrap; gap: 10px; padding: 13px 14px; border: 1px solid var(--line); border-radius: 11px; background: var(--panel); }
+.announcement-history-copy { display: grid; flex: 1; gap: 3px; min-width: 0; }
 .announcement-history-copy strong { font-size: 14px; overflow-wrap: anywhere; }
+.announcement-history-actions { display: flex; align-items: center; flex: none; flex-wrap: wrap; justify-content: flex-end; gap: 6px; margin-left: auto; }
 .announcement-history .empty-state { padding: 22px 16px; border: 1px dashed var(--line); border-radius: 11px; }
 
 .conversation-dialog { width: min(1160px, calc(100vw - 28px)); max-height: 88vh; padding: 0; border: 0; border-radius: 18px; box-shadow: 0 30px 90px rgba(22, 12, 27, .35); }
@@ -237,6 +238,7 @@ tbody tr:hover { background: #fcf9fd; }
   .announcement-form-actions { width: 100%; }
   .announcement-form-actions button { flex: 1 1 160px; }
   .announcement-history-head { flex-direction: column; gap: 4px; }
+  .announcement-history-actions { width: 100%; justify-content: flex-end; }
   .dialog-body { grid-template-columns: 1fr; max-height: calc(88vh - 155px); }
   .members-panel { max-height: 160px; border-right: 0; border-bottom: 1px solid var(--line); }
   .messages-panel { min-height: 240px; }

@@ -256,9 +256,10 @@ function announcementPublisher(item) {
 function renderAnnouncement() {
   const current = state.announcement.current;
   const editingId = state.announcement.editingId;
+  const editingItem = editingId ? state.announcement.history.find(item => item.id === editingId) : null;
   $('announcement-edit').hidden = !current || Boolean(editingId);
   $('announcement-withdraw').hidden = !current;
-  $('announcement-form-title').textContent = editingId ? '编辑当前公告' : '发布新公告';
+  $('announcement-form-title').textContent = editingId ? (editingItem?.isCurrent ? '编辑当前公告' : '编辑历史公告') : '发布新公告';
   $('announcement-submit').textContent = editingId ? '保存修改' : '发布新公告';
   $('announcement-cancel-edit').hidden = !editingId;
   const box = $('announcement-current');
@@ -287,6 +288,10 @@ function renderAnnouncement() {
         <strong>${escapeHtml(item.title)}</strong>
         <span class="sub">${escapeHtml(meta.join(' · '))}</span>
       </div>
+      ${withdrawn ? '' : `<div class="announcement-history-actions">
+        <button type="button" class="secondary small" data-announcement-action="edit" data-id="${escapeHtml(item.id)}">编辑</button>
+        <button type="button" class="danger small" data-announcement-action="withdraw" data-id="${escapeHtml(item.id)}">撤回</button>
+      </div>`}
     </article>`;
   }).join('') : '<p class="empty-state">还没有历史公告</p>';
 }
@@ -310,12 +315,12 @@ async function loadAnnouncement() {
   }
 }
 
-function beginAnnouncementEdit() {
-  const current = state.announcement.current;
-  if (!current) return;
-  state.announcement.editingId = current.id;
-  $('announcement-title').value = current.title;
-  $('announcement-body').value = current.body;
+function beginAnnouncementEdit(id) {
+  const item = id ? state.announcement.history.find(row => row.id === id) : state.announcement.current;
+  if (!item || item.status === 'withdrawn') return;
+  state.announcement.editingId = item.id;
+  $('announcement-title').value = item.title;
+  $('announcement-body').value = item.body;
   renderAnnouncement();
   $('announcement-form')?.scrollIntoView({behavior: 'smooth', block: 'center'});
   $('announcement-title')?.focus({preventScroll: true});
@@ -337,6 +342,7 @@ async function publishAnnouncement(event) {
     return;
   }
   const editingId = state.announcement.editingId;
+  const editingCurrent = Boolean(editingId && state.announcement.history.find(item => item.id === editingId)?.isCurrent);
   if (!editingId && state.announcement.current && !window.confirm('发布新公告后，当前公告会进入历史记录，员工消息页将改为显示新公告。确认发布？')) return;
   const button = $('announcement-submit');
   button.disabled = true;
@@ -347,7 +353,7 @@ async function publishAnnouncement(event) {
       await api('/api/admin/announcements', { method: 'POST', body: { title, body } });
     }
     await loadAnnouncement();
-    showToast(editingId ? '当前企业公告已更新' : '企业公告已发布');
+    showToast(editingId ? (editingCurrent ? '当前企业公告已更新' : '历史公告已更新') : '企业公告已发布');
   } catch (error) {
     if (!handleAuthError(error)) showToast(error.message, true);
   } finally {
@@ -355,20 +361,26 @@ async function publishAnnouncement(event) {
   }
 }
 
-async function withdrawAnnouncement() {
-  const current = state.announcement.current;
-  if (!current) return;
-  if (!window.confirm('确认撤回当前企业公告？撤回后员工消息页不再显示，员工历史公告中也不再出现。')) return;
-  const button = $('announcement-withdraw');
-  button.disabled = true;
+async function withdrawAnnouncement(id) {
+  const target = id ? state.announcement.history.find(item => item.id === id) : state.announcement.current;
+  if (!target || target.status === 'withdrawn') return;
+  const isCurrent = Boolean(target.isCurrent);
+  const message = isCurrent
+    ? '确认撤回当前企业公告？撤回后员工消息页不再显示，员工历史公告中也不再出现。'
+    : `确认撤回历史公告“${target.title}”？撤回后员工历史公告中不再出现，管理台仍保留记录。`;
+  if (!window.confirm(message)) return;
+  const button = id
+    ? [...document.querySelectorAll('[data-announcement-action="withdraw"]')].find(item => item.dataset.id === id)
+    : $('announcement-withdraw');
+  if (button) button.disabled = true;
   try {
-    await api(`/api/admin/announcements/${encodeURIComponent(current.id)}/withdraw`, { method: 'POST' });
+    await api(`/api/admin/announcements/${encodeURIComponent(target.id)}/withdraw`, { method: 'POST' });
     await loadAnnouncement();
-    showToast('当前企业公告已撤回');
+    showToast(isCurrent ? '当前企业公告已撤回' : '历史公告已撤回');
   } catch (error) {
     if (!handleAuthError(error)) showToast(error.message, true);
   } finally {
-    button.disabled = false;
+    if (button?.isConnected) button.disabled = false;
   }
 }
 
@@ -571,9 +583,15 @@ function bindEvents() {
 
   $('announcement-form').addEventListener('submit', publishAnnouncement);
   $('announcement-refresh').addEventListener('click', () => loadAnnouncement());
-  $('announcement-edit').addEventListener('click', beginAnnouncementEdit);
+  $('announcement-edit').addEventListener('click', () => beginAnnouncementEdit());
   $('announcement-cancel-edit').addEventListener('click', cancelAnnouncementEdit);
-  $('announcement-withdraw').addEventListener('click', withdrawAnnouncement);
+  $('announcement-withdraw').addEventListener('click', () => withdrawAnnouncement());
+  $('announcement-history-list').addEventListener('click', (event) => {
+    const button = event.target.closest('[data-announcement-action]');
+    if (!button) return;
+    if (button.dataset.announcementAction === 'edit') beginAnnouncementEdit(button.dataset.id);
+    else if (button.dataset.announcementAction === 'withdraw') withdrawAnnouncement(button.dataset.id);
+  });
 
   $('conversation-close').addEventListener('click', () => $('conversation-dialog').close());
   $('conversation-dialog').addEventListener('click', (event) => {

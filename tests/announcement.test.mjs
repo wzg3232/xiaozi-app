@@ -313,4 +313,24 @@ test('announcements separate notification clearing from real read state while ke
   assert.equal(afterWithdraw.data.announcements.find(item => item.id === firstAnnouncement.id).status, 'history');
   assert.equal((await fixture.request('/api/admin/announcement', {token: admin.token})).data.announcement, null);
   assert.equal((await fixture.request(`/api/admin/announcements/${secondAnnouncement.id}`, {method: 'PUT', token: admin.token, body: {title: '再改', body: '正文'}})).status, 409);
+
+  const editedHistory = await fixture.request(`/api/admin/announcements/${firstAnnouncement.id}`, {
+    method: 'PUT',
+    token: admin.token,
+    body: {title: '历史公告已修改', body: '历史公告修改正文'}
+  });
+  assert.equal(editedHistory.status, 200);
+  assert.equal(editedHistory.data.announcement.title, '历史公告已修改');
+  assert.equal(editedHistory.data.announcement.isCurrent, false);
+  assert.equal(editedHistory.data.announcement.status, 'history');
+  assert.equal((await fixture.request('/api/admin/announcement', {token: admin.token})).data.announcement, null);
+  const historyWorkbench = await fixture.request('/api/announcements', {token: reader.token});
+  assert.equal(historyWorkbench.data.announcements.length, 1);
+  assert.equal(historyWorkbench.data.announcements[0].title, '历史公告已修改');
+  assert.equal(historyWorkbench.data.announcements[0].isRead, true);
+  const withdrawHistory = await fixture.request(`/api/admin/announcements/${firstAnnouncement.id}/withdraw`, {method: 'POST', token: admin.token});
+  assert.equal(withdrawHistory.status, 200);
+  assert.equal(withdrawHistory.data.announcement.status, 'withdrawn');
+  assert.deepEqual((await fixture.request('/api/announcements', {token: reader.token})).data.announcements, []);
+  assert.equal((await fixture.request('/api/announcement', {token: otherReader.token})).data.announcement, null);
 });
