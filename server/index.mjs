@@ -318,11 +318,19 @@ const server=http.createServer(async(req,res)=>{try{
     rateLimit(req,'api-ip',1200,60000);const token=String(req.headers.authorization||'').replace(/^Bearer /,'');let user=requireSession(token);rateLimit(req,'api-user',360,60000,user.id);
     if(route==='/api/announcement'){
       if(req.method!=='GET'){res.setHeader('Allow','GET');throw fail(405,'企业公告接口仅支持 GET');}
-      json(res,200,{announcement:announcements.currentFor(user.id),unreadCount:announcements.unreadCount(user.id)});return;
+      json(res,200,{announcement:announcements.notificationEntryFor(user.id),newCount:announcements.notificationCount(user.id)});return;
     }
     if(route==='/api/announcements'){
       if(req.method!=='GET'){res.setHeader('Allow','GET');throw fail(405,'企业公告列表接口仅支持 GET');}
       json(res,200,{announcements:announcements.listForEmployees(user.id),unreadCount:announcements.unreadCount(user.id)});return;
+    }
+    if(route==='/api/announcements/notifications'){
+      if(req.method!=='GET'){res.setHeader('Allow','GET');throw fail(405,'公告通知列表接口仅支持 GET');}
+      json(res,200,{announcements:announcements.notificationListFor(user.id),newCount:announcements.notificationCount(user.id)});return;
+    }
+    if(route==='/api/announcements/dismiss'){
+      if(req.method!=='POST'){res.setHeader('Allow','POST');throw fail(405,'公告通知关闭接口仅支持 POST');}
+      json(res,200,announcements.dismissNotifications(user.id));return;
     }
     const announcementDismiss=route.match(/^\/api\/announcements\/([a-zA-Z0-9-]{1,80})\/dismiss$/);
     if(announcementDismiss){

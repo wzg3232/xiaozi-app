@@ -36,7 +36,7 @@ const configuredServer=native?(window.ICHAT_CONFIG?.serverUrl||''):'';
 const fixedServer=(native&&!!configuredServer&&window.ICHAT_CONFIG?.lockServer!==false)||(!native&&location.protocol==='https:');
 let apiBase=(!native&&location.protocol==='https:')?location.origin:configuredServer||localStorage.getItem('ichat.server')||(!native&&/^https?:$/.test(location.protocol)?location.origin:'');
 if(fixedServer)document.documentElement.classList.add('fixed-server');
-const state={token:null,user:null,tab:'chats',conversations:[],contacts:[],requests:{incoming:[],outgoing:[]},messages:[],activeId:null,hasMore:false,query:'',authMode:'login',online:new Set(),socket:null,connected:false,demo:false,sending:false,pendingDraft:null,pendingPhoto:null,uploading:false,drafts:new Map(),replyTo:null,pendingRich:null,page:null,historyJump:false,favorites:[],moments:[],hasMoreMoments:false,momentDraft:null,announcement:null,announcementUnread:0,announcementItems:[],announcementDetailId:null,notificationsEnabled:false};
+const state={token:null,user:null,tab:'chats',conversations:[],contacts:[],requests:{incoming:[],outgoing:[]},messages:[],activeId:null,hasMore:false,query:'',authMode:'login',online:new Set(),socket:null,connected:false,demo:false,sending:false,pendingDraft:null,pendingPhoto:null,uploading:false,drafts:new Map(),replyTo:null,pendingRich:null,page:null,historyJump:false,favorites:[],moments:[],hasMoreMoments:false,momentDraft:null,announcement:null,announcementNewCount:0,announcementItems:[],announcementDetailId:null,notificationsEnabled:false};
 const mediaCache=new Map();
 const reminderSeen=new Set(),scheduleReminderSeen=new Set(),importantReminderSeen=new Set(),deliveredMessageIds=new Set();let reminderTimer,scheduleNoticeTimer,importantNoticeTimer;
 const messageNotice=document.createElement('div');messageNotice.id='message-notice';messageNotice.className='message-notice';messageNotice.hidden=true;messageNotice.setAttribute('role','status');messageNotice.setAttribute('aria-live','polite');document.body.append(messageNotice);
@@ -217,17 +217,17 @@ async function loadAnnouncement(){
     const result=await api('/api/announcement');
     if(!sameSession(ticket))return;
     state.announcement=result.announcement||null;
-    state.announcementUnread=Number(result.unreadCount)||0;
+    state.announcementNewCount=Number(result.newCount)||0;
     if(state.tab==='chats')renderList();
   }catch{}
 }
 function announcementStripHtml(){
   const announcement=state.announcement;
   if(!announcement||!announcement.title)return '';
-  const unread=Number(state.announcementUnread)||0;
-  const count=unread>0?`<span class="announcement-strip-count" aria-label="${unread}条未读企业公告">${unread>99?'99+':unread}条未读</span>`:'';
-  const label=unread>0?`查看企业公告，${unread}条未读，最新：${announcement.title}`:`查看企业公告：${announcement.title}`;
-  return `<div class="announcement-strip"><button type="button" class="announcement-strip-main" data-action="open-announcement" aria-label="${esc(label)}">${icon('megaphone')}<span class="announcement-strip-label">企业公告</span>${count}<span class="announcement-strip-title">${esc(announcement.title)}</span></button><button type="button" class="announcement-strip-close" data-action="dismiss-announcement" data-id="${esc(announcement.id)}" aria-label="关闭当前企业公告">${icon('close')}</button></div>`;
+  const fresh=Number(state.announcementNewCount)||0;
+  const count=fresh>0?`<span class="announcement-strip-count" aria-label="${fresh}条新通知">${fresh>99?'99+':fresh}条新通知</span>`:'';
+  const label=fresh>0?`查看企业公告通知，${fresh}条新通知，最新：${announcement.title}`:`查看企业公告通知：${announcement.title}`;
+  return `<div class="announcement-strip"><button type="button" class="announcement-strip-main" data-action="open-announcement" aria-label="${esc(label)}">${icon('megaphone')}<span class="announcement-strip-label">企业公告</span>${count}<span class="announcement-strip-title">${esc(announcement.title)}</span></button><button type="button" class="announcement-strip-close" data-action="dismiss-announcement" aria-label="清空当前企业公告通知">${icon('close')}</button></div>`;
 }
 function renderList(){
   const feed=document.querySelector('#sidebar-feed');if(!feed||!state.user)return;const needle=state.query.toLowerCase().trim();
@@ -571,9 +571,9 @@ function renderAnnouncementList(){
   const box=document.querySelector('#feature-scroll');
   if(!box||state.page!=='announcement')return;
   const items=Array.isArray(state.announcementItems)?state.announcementItems:[];
-  const unread=Number(state.announcementUnread)||0;
+  const fresh=Number(state.announcementNewCount)||0;
   box.innerHTML=`<div class="announcement-center announcement-center-inline">
-    <div class="announcement-inline-summary"><span>${unread?`未读 ${unread} 条`:'全部已读'}</span><span>共 ${items.length} 条</span></div>
+    <div class="announcement-inline-summary"><span>当前通知</span><span>${fresh?`未读 ${fresh} 条 · `:''}共 ${items.length} 条</span></div>
     ${items.length?`<div class="announcement-center-list">${items.map(item=>`<button type="button" class="announcement-center-item" data-action="open-announcement-detail" data-id="${esc(item.id)}" aria-label="${esc(`${item.isRead?'':'未读，'}${item.isCurrent?'当前公告，':''}${item.title}`)}">
       <span class="announcement-center-icon">${icon('megaphone')}</span>
       <span class="announcement-center-copy">
@@ -591,10 +591,10 @@ async function openAnnouncementPage(){
   state.announcementItems=[];state.announcementDetailId=null;
   const ticket=sessionTicket(),page=pageEpoch,box=document.querySelector('#feature-scroll');
   try{
-    const result=await api('/api/announcements');
+    const result=await api('/api/announcements/notifications');
     if(!sameSession(ticket)||state.page!=='announcement'||page!==pageEpoch)return;
     state.announcementItems=Array.isArray(result.announcements)?result.announcements:[];
-    state.announcementUnread=Number(result.unreadCount)||0;
+    state.announcementNewCount=Number(result.newCount)||0;
     renderAnnouncementList();
   }catch(error){
     if(!sameSession(ticket)||state.page!=='announcement'||page!==pageEpoch)return;
@@ -617,7 +617,7 @@ async function markAnnouncementRead(item){
     const result=await api('/api/announcements/'+encodeURIComponent(item.id)+'/read',{method:'POST'});
     if(!sameSession(ticket))return;
     item.isRead=true;
-    state.announcementUnread=Number(result.unreadCount)||0;
+    state.announcementNewCount=Number(result.newCount)||0;
     if(state.tab==='chats')renderList();
     if(state.page==='announcement'&&!state.announcementDetailId)renderAnnouncementList();
   }catch(error){
@@ -678,11 +678,15 @@ document.addEventListener('click',async event=>{
     else if(action==='open-announcement-detail'){openAnnouncementDetail(target.dataset.id);}
     else if(action==='open-announcement-list'){showAnnouncementList();}
     else if(action==='dismiss-announcement'){
-      const id=target.dataset.id;if(!id)return;target.disabled=true;
+      target.disabled=true;const ticket=sessionTicket();
       try{
-        await api('/api/announcements/'+encodeURIComponent(id)+'/dismiss',{method:'POST'});
-        if(state.announcement?.id===id){state.announcement=null;renderList();}
-      }catch(error){notify(error.message||'暂时无法关闭公告');}
+        const result=await api('/api/announcements/dismiss',{method:'POST'});
+        if(!sameSession(ticket))return;
+        state.announcement=null;
+        state.announcementNewCount=Number(result.newCount)||0;
+        if(state.page==='announcement'){state.announcementItems=[];backToList();}
+        else if(state.tab==='chats')renderList();
+      }catch(error){if(sameSession(ticket))notify(error.message||'暂时无法清空公告通知');}
       finally{if(target.isConnected)target.disabled=false;}
     }
     else if(action==='open-announcement-history'){openAnnouncementHistoryFromAnywhere();}

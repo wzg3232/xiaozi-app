@@ -110,6 +110,36 @@ export function createAnnouncements({db, transaction, fail, nowISO, string}) {
       )`).get(userId).n;
   }
 
+  function notificationListFor(userId) {
+    return db.prepare(`${EMPLOYEE_SELECT} WHERE a.withdrawn_at IS NULL AND NOT EXISTS(
+        SELECT 1 FROM announcement_dismissals d WHERE d.announcement_id=a.id AND d.user_id=?
+      ) ORDER BY a.is_current DESC,a.published_at DESC,a.rowid DESC`).all(userId, userId)
+      .map(row => view(row));
+  }
+
+  function notificationEntryFor(userId) {
+    const row = db.prepare(`${EMPLOYEE_SELECT} WHERE a.withdrawn_at IS NULL AND NOT EXISTS(
+        SELECT 1 FROM announcement_dismissals d WHERE d.announcement_id=a.id AND d.user_id=?
+      ) ORDER BY a.is_current DESC,a.published_at DESC,a.rowid DESC LIMIT 1`).get(userId, userId);
+    return view(row);
+  }
+
+  function notificationCount(userId) {
+    return db.prepare(`SELECT count(*) AS n FROM announcements a
+      WHERE a.withdrawn_at IS NULL
+        AND NOT EXISTS(SELECT 1 FROM announcement_reads r WHERE r.announcement_id=a.id AND r.user_id=?)
+        AND NOT EXISTS(SELECT 1 FROM announcement_dismissals d WHERE d.announcement_id=a.id AND d.user_id=?)`)
+      .get(userId, userId).n;
+  }
+
+  function dismissNotifications(userId) {
+    transaction(() => {
+      db.prepare(`INSERT OR IGNORE INTO announcement_dismissals(announcement_id,user_id,dismissed_at)
+        SELECT a.id,?,? FROM announcements a WHERE a.withdrawn_at IS NULL`).run(userId, nowISO());
+    });
+    return {ok: true, newCount: notificationCount(userId)};
+  }
+
   function listForAdmin() {
     return db.prepare(`${SELECT} ORDER BY a.is_current DESC,a.published_at DESC,a.rowid DESC`).all()
       .map(row => view(row, true));
@@ -170,7 +200,7 @@ export function createAnnouncements({db, transaction, fail, nowISO, string}) {
     if (!row) throw fail(404, '公告不存在或已撤回');
     db.prepare('INSERT OR IGNORE INTO announcement_reads(announcement_id,user_id,read_at) VALUES(?,?,?)')
       .run(id, userId, nowISO());
-    return {ok: true, unreadCount: unreadCount(userId)};
+    return {ok: true, unreadCount: unreadCount(userId), newCount: notificationCount(userId)};
   }
 
   return {
@@ -178,12 +208,16 @@ export function createAnnouncements({db, transaction, fail, nowISO, string}) {
     currentForAdmin,
     listForEmployees,
     listForAdmin,
+    notificationListFor,
+    notificationEntryFor,
     unreadCount,
+    notificationCount,
     publish,
     update,
     withdraw,
     withdrawCurrent,
     dismiss,
+    dismissNotifications,
     markRead
   };
 }
