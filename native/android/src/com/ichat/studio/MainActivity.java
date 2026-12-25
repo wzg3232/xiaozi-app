@@ -35,6 +35,8 @@ public final class MainActivity extends Activity {
     private Object systemBackCallback;
     private String pendingImportantItemId=null;
     private int importantDispatchAttempts=0;
+    private String pendingAnnouncementId=null;
+    private int announcementDispatchAttempts=0;
     private final Handler pushHandler = new Handler(Looper.getMainLooper());
     private final Runnable pushSync = new Runnable() {
         @Override public void run() { syncPushSession(); pushHandler.postDelayed(this, 4000); }
@@ -42,6 +44,7 @@ public final class MainActivity extends Activity {
     @Override public void onCreate(Bundle savedState) {
         super.onCreate(savedState);
         captureImportantItem(getIntent());
+        captureAnnouncement(getIntent());
         getWindow().setStatusBarColor(Color.rgb(250,247,253));
         getWindow().setNavigationBarColor(Color.rgb(250,247,253));
         int flags=View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
@@ -85,6 +88,10 @@ public final class MainActivity extends Activity {
                 if(!foreground&&web!=null)web.evaluateJavascript("window.iChatAppBackground&&window.iChatAppBackground()",null);
                 if(pendingImportantItemId!=null){
                     if(isAppMainPage(url)){importantDispatchAttempts=0;dispatchPendingImportantItem();}
+                    else if(web!=null)web.loadUrl("http://localhost/index.html?native=1");
+                }
+                if(pendingAnnouncementId!=null){
+                    if(isAppMainPage(url)){announcementDispatchAttempts=0;dispatchPendingAnnouncement();}
                     else if(web!=null)web.loadUrl("http://localhost/index.html?native=1");
                 }
             }
@@ -138,7 +145,20 @@ public final class MainActivity extends Activity {
     private WebResourceResponse missing() {
         return new WebResourceResponse("text/plain","UTF-8",404,"Not Found",java.util.Collections.emptyMap(),new ByteArrayInputStream(new byte[0]));
     }
-    @Override protected void onNewIntent(Intent intent){super.onNewIntent(intent);setIntent(intent);captureImportantItem(intent);if(web!=null&&pendingImportantItemId!=null){if(isAppMainPage(web.getUrl())){importantDispatchAttempts=0;dispatchPendingImportantItem();}else web.loadUrl("http://localhost/index.html?native=1");}}
+    @Override protected void onNewIntent(Intent intent){
+        super.onNewIntent(intent);
+        setIntent(intent);
+        captureImportantItem(intent);
+        captureAnnouncement(intent);
+        if(web!=null&&pendingImportantItemId!=null){
+            if(isAppMainPage(web.getUrl())){importantDispatchAttempts=0;dispatchPendingImportantItem();}
+            else web.loadUrl("http://localhost/index.html?native=1");
+        }
+        if(web!=null&&pendingAnnouncementId!=null){
+            if(isAppMainPage(web.getUrl())){announcementDispatchAttempts=0;dispatchPendingAnnouncement();}
+            else web.loadUrl("http://localhost/index.html?native=1");
+        }
+    }
     private static boolean looksLikeImportantItemId(String value){return value!=null&&value.length()==36&&value.matches("[0-9a-fA-F-]{36}");}
     private static String scanImportanceExtras(Bundle bundle,int depth){
         if(bundle==null||depth>4)return null;
@@ -175,6 +195,40 @@ public final class MainActivity extends Activity {
                 if(web==null)return;
                 if("true".equals(value)){if(id.equals(pendingImportantItemId))pendingImportantItemId=null;}
                 else if(pendingImportantItemId!=null)pushHandler.postDelayed(new Runnable(){@Override public void run(){dispatchPendingImportantItem();}},300);
+            }
+        });
+    }
+    private static String scanAnnouncementExtras(Bundle bundle,int depth){
+        if(bundle==null||depth>4)return null;
+        for(String key:bundle.keySet()){
+            Object value=bundle.get(key);
+            if(value instanceof Bundle){String nested=scanAnnouncementExtras((Bundle)value,depth+1);if(nested!=null)return nested;}
+            else if(value instanceof String){
+                String text=(String)value;
+                if("announcementId".equals(key)&&looksLikeImportantItemId(text))return text;
+                if(text.trim().startsWith("{")){try{String id=new JSONObject(text).optString("announcementId","");if(looksLikeImportantItemId(id))return id;}catch(Exception ignored){}}
+            }
+        }
+        return null;
+    }
+    private void captureAnnouncement(Intent intent){
+        if(intent==null)return;
+        String id=null;
+        try{id=intent.getStringExtra("announcementId");}catch(Exception ignored){}
+        if(!looksLikeImportantItemId(id))id=scanAnnouncementExtras(intent.getExtras(),0);
+        if(!looksLikeImportantItemId(id)&&intent.getData()!=null){try{id=intent.getData().getQueryParameter("announcementId");}catch(Exception ignored){}}
+        if(looksLikeImportantItemId(id)){pendingAnnouncementId=id;announcementDispatchAttempts=0;}
+    }
+    private void dispatchPendingAnnouncement(){
+        if(pendingAnnouncementId==null||web==null)return;
+        if(announcementDispatchAttempts++>20)return;
+        final String id=pendingAnnouncementId;
+        String script="(function(){if(typeof window.iChatOpenAnnouncement!=='function')return false;return window.iChatOpenAnnouncement("+JSONObject.quote(id)+");})()";
+        web.evaluateJavascript(script,new ValueCallback<String>(){
+            @Override public void onReceiveValue(String value){
+                if(web==null)return;
+                if("true".equals(value)){if(id.equals(pendingAnnouncementId))pendingAnnouncementId=null;}
+                else if(pendingAnnouncementId!=null)pushHandler.postDelayed(new Runnable(){@Override public void run(){dispatchPendingAnnouncement();}},300);
             }
         });
     }

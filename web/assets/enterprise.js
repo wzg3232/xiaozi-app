@@ -270,6 +270,6 @@ export function createEnterprisePage({host,tab,api,post,getSession,isCurrent=()=
     }
   }
   if(tab==='xiaozi')mountAi();else mountManagement();
-  return {tab,page,openSchedule(view='events'){if(current())showPersonal({tab:view==='reminders'?'reminders':'schedule'});},openImportantItem(itemId=null){if(current())showPersonal({tab:'important',itemId});},openAnnouncementHistory(){if(current())showAnnouncementCenter();},destroy(){if(disposed)return;disposed=true;epoch++;workflowPage?.destroy();workflowPage=null;personalCenter?.destroy();personalCenter=null;announcementCenter?.destroy();announcementCenter=null;abort?.abort();abort=null;viewport?.destroy();page.removeEventListener('click',onAiClick);page.removeEventListener('click',onManagementClick);page.remove();}};
+  return {tab,page,openSchedule(view='events'){if(current())showPersonal({tab:view==='reminders'?'reminders':'schedule'});},openImportantItem(itemId=null){if(current())showPersonal({tab:'important',itemId});},openAnnouncementHistory(itemId=null){if(current())showAnnouncementCenter({itemId});},destroy(){if(disposed)return;disposed=true;epoch++;workflowPage?.destroy();workflowPage=null;personalCenter?.destroy();personalCenter=null;announcementCenter?.destroy();announcementCenter=null;abort?.abort();abort=null;viewport?.destroy();page.removeEventListener('click',onAiClick);page.removeEventListener('click',onManagementClick);page.remove();}};
 }
 /* build marker: wzg3232 2026-12-11 */

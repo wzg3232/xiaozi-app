@@ -144,7 +144,7 @@
         <div class="panel-head">
           <div>
             <h2>企业公告</h2>
-            <p class="muted">发布企业公告。当前公告只显示在员工“消息”页顶部；历史公告可以在员工工作台的“企业公告”中找回。未撤回的历史公告也可以直接编辑或撤回。</p>
+            <p class="muted">发布企业公告。当前公告只显示在员工“消息”页顶部；历史公告可以在员工工作台的“企业公告”中找回。未撤回的历史公告也可以直接编辑或撤回。发布新公告后，会向员工手机发送公告推送。</p>
           </div>
           <div class="actions">
             <button id="announcement-refresh" class="secondary" type="button">刷新</button>
@@ -164,7 +164,7 @@
             <textarea id="announcement-body" name="body" maxlength="4000" rows="10" required></textarea>
           </label>
           <div class="announcement-form-foot">
-            <p class="hint">标题最多 80 个字，正文最多 4000 个字。发布新公告后，员工消息页显示新公告，旧公告保留在历史中；这不等于删除旧公告。编辑历史公告只修改该条历史记录，不会改变当前公告。</p>
+            <p class="hint">标题最多 80 个字，正文最多 4000 个字。发布新公告后，员工消息页显示新公告，旧公告保留在历史中；这不等于删除旧公告，并会向员工手机发送公告推送。编辑公告不会触发推送。编辑历史公告只修改该条历史记录，不会改变当前公告。</p>
             <div class="announcement-form-actions">
               <button id="announcement-cancel-edit" class="secondary" type="button" hidden>取消编辑</button>
               <button id="announcement-submit" type="submit">发布新公告</button>

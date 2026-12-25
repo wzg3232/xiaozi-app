@@ -48,11 +48,16 @@ function preview(value){
   return chars.length>80?chars.slice(0,80).join('')+'…':text;
 }
 
-export function createAdmin({db,json,fail,nowISO,transaction,requireSession,disconnectUser,rateLimit,withdrawMessage,announcements,body}){
+export function createAdmin({db,json,fail,nowISO,transaction,requireSession,disconnectUser,rateLimit,withdrawMessage,announcements,body,push}){
   const currentTime=typeof nowISO==='function'?nowISO:()=>new Date().toISOString();
   const runTransaction=typeof transaction==='function'?transaction:fn=>fn();
   const disconnect=typeof disconnectUser==='function'?disconnectUser:()=>{};
   const limit=typeof rateLimit==='function'?rateLimit:()=>{};
+
+  function notifyAnnouncementPublished(announcement){
+    if(!push?.notifyAnnouncement)return;
+    Promise.resolve().then(()=>push.notifyAnnouncement(announcement)).catch(error=>console.error('[announcement] push delivery failed:',error?.message||error));
+  }
 
   function overview(){
     const now=currentTime();
@@ -278,7 +283,9 @@ export function createAdmin({db,json,fail,nowISO,transaction,requireSession,disc
       if(req.method==='GET'){json(res,200,{announcements:announcements.listForAdmin()});return true;}
       if(req.method==='POST'){
         const input=await body(req);
-        json(res,200,{announcement:announcements.publish({title:input.title,body:input.body,publisherId:actor.id})});return true;
+        const announcement=announcements.publish({title:input.title,body:input.body,publisherId:actor.id});
+        notifyAnnouncementPublished(announcement);
+        json(res,200,{announcement});return true;
       }
       res.setHeader('Allow','GET, POST');throw fail(405,'企业公告列表接口不支持这个请求方法');
     }
@@ -287,7 +294,9 @@ export function createAdmin({db,json,fail,nowISO,transaction,requireSession,disc
       if(req.method==='GET'){json(res,200,{announcement:announcements.currentForAdmin()});return true;}
       if(req.method==='POST'){
         const input=await body(req);
-        json(res,200,{announcement:announcements.publish({title:input.title,body:input.body,publisherId:actor.id})});return true;
+        const announcement=announcements.publish({title:input.title,body:input.body,publisherId:actor.id});
+        notifyAnnouncementPublished(announcement);
+        json(res,200,{announcement});return true;
       }
       if(req.method==='DELETE'){json(res,200,{ok:true,announcement:announcements.withdrawCurrent()});return true;}
       res.setHeader('Allow','GET, POST, DELETE');throw fail(405,'企业公告接口不支持这个请求方法');
