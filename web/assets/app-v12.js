@@ -246,12 +246,15 @@ function announcementConversationHtml(){
   const label=`查看企业公告${fresh>0?`，${fresh}条未读`:''}${muted?'，已开启免打扰':''}，最新：${announcement.title}`;
   const preview=`${muted?'[免打扰] ':''}${esc(announcement.title)}`;
   return {
-    html:`<div class="conversation-row announcement-row"><button type="button" class="conversation" data-action="open-announcement" aria-label="${esc(label)}"><span class="avatar announcement-avatar">${icon('megaphone')}</span><span class="conversation-body"><span class="conversation-line"><span class="conversation-name">企业公告${count}</span><span class="conversation-time">${time(announcement.publishedAt)}</span></span><span class="conversation-line"><span class="conversation-preview">${preview}</span></span></span></button></div>`,
+    html:`<div class="conversation-row announcement-row"><button type="button" class="conversation" data-action="open-announcement" aria-label="${esc(label)}"><span class="avatar announcement-avatar">${icon('megaphone')}</span><span class="conversation-body"><span class="conversation-line"><span class="conversation-name">企业公告${count}</span><span class="conversation-time">${time(announcement.publishedAt)}</span></span><span class="conversation-line"><span class="conversation-preview">${preview}</span></span></span></button><button type="button" class="icon-button row-more" data-action="announcement-actions" aria-label="企业公告操作">${icon('more')}</button></div>`,
     at:Number(Date.parse(announcement.publishedAt))||0
   };
 }
 function conversationRowHtml(c){
   return `<div class="conversation-row ${c.pinned?'pinned-row':''}"><button type="button" class="conversation ${state.activeId===c.id?'active':''}" data-action="open-chat" data-id="${esc(c.id)}" aria-label="与${esc(chatTitle(c))}聊天">${chatAvatar(c)}<span class="conversation-body"><span class="conversation-line"><span class="conversation-name">${esc(chatTitle(c))}${isGroup(c)?'<small class="group-tag">群聊</small>':''}${c.pinned?'<small class="quiet-icon">置顶</small>':''}</span><span class="conversation-time">${time(c.lastMessage?.createdAt)}</span></span><span class="conversation-line"><span class="conversation-preview">${c.muted?'[免打扰] ':''}${c.lastMessage?.senderId===state.user.id?'我：':''}${esc(c.lastMessage?.body||'打个招呼，开始聊天吧')}</span>${c.unread||c.markedUnread?`<span class="unread ${c.muted?'muted-unread':''}">${c.unread?(c.unread>99?'99+':c.unread):'•'}</span>`:''}</span></span></button><button class="icon-button row-more" data-action="chat-settings" data-id="${esc(c.id)}" aria-label="${esc(chatTitle(c))}的会话设置">${icon('more')}</button></div>`;
+}
+function announcementActions(){
+  openDialog('企业公告',`<div class="action-menu"><button data-action="open-announcement-history">${icon('megaphone')}查看全部公告<span>工作台公告档案</span></button><button data-action="dismiss-announcement">${icon('bell')}清除提醒<span>仅清除消息页通知，不影响已读和工作台</span></button></div>`);
 }
 function renderList(){
   const feed=document.querySelector('#sidebar-feed');if(!feed||!state.user)return;const needle=state.query.toLowerCase().trim();
@@ -737,6 +740,7 @@ document.addEventListener('click',async event=>{
     else if(action==='demo'){saveSession(await post('/api/demo/login',{username:target.dataset.identity,deviceName:deviceLabel()}));await startSession();}
     else if(action==='nav'){if(!closeFeature())return;dialogEpoch++;pageEpoch++;saveComposerDraft();state.tab=target.dataset.tab;state.query='';state.page=null;state.activeId=null;state.messages=[];state.replyTo=null;document.querySelector('.app-shell')?.classList.remove('chat-open');if(state.tab==='contacts')await relationships();renderSidebar();renderEmpty();if(state.tab==='chats')loadAnnouncement();}
     else if(action==='open-announcement'){await openAnnouncementPage();}
+    else if(action==='announcement-actions'){announcementActions();}
     else if(action==='open-announcement-detail'){openAnnouncementDetail(target.dataset.id);}
     else if(action==='open-announcement-list'){showAnnouncementList();}
     else if(action==='dismiss-announcement'){
@@ -746,6 +750,7 @@ document.addEventListener('click',async event=>{
         if(!sameSession(ticket))return;
         state.announcement=null;
         state.announcementNewCount=Number(result.newCount)||0;
+        if(featureDialog.open)featureDialog.close();
         if(state.page==='announcement'){state.announcementItems=[];backToList();}
         else if(state.tab==='chats')renderList();
       }catch(error){if(sameSession(ticket))notify(error.message||'暂时无法清空公告通知');}

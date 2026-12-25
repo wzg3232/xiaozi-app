@@ -33,7 +33,6 @@ dialog>.dialog-toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-in
 .conversation-row .conversation-preview{margin-top:4px;font-size:10.5px}
 .conversation-row .row-more svg{width:16px;height:16px}
 .conversation-row + .conversation-row::before{content:"";position:absolute;left:75px;right:14px;top:0;height:1px;background:var(--line);pointer-events:none}
-.conversation-row.announcement-row>.conversation{width:100%;padding-right:13px}
 .conversation-row .avatar.announcement-avatar{background:#f4eafa;color:#7b238c}
 .announcement-avatar svg{width:19px;height:19px}
 .announcement-unread-label{margin-left:5px;font-size:9px;font-weight:500;color:#7b238c;white-space:nowrap}
