@@ -155,7 +155,9 @@ export function createPush(c){
     const publisherId=announcement.publisher?.id||'';
     const recipients=db.prepare(`SELECT DISTINCT p.user_id FROM push_tokens p
       JOIN users u ON u.id=p.user_id
-      WHERE p.brand='huawei' AND u.disabled_at IS NULL AND p.user_id<>?`).all(publisherId);
+      LEFT JOIN announcement_preferences ap ON ap.user_id=p.user_id
+      WHERE p.brand='huawei' AND u.disabled_at IS NULL AND p.user_id<>?
+        AND coalesce(ap.push_notifications_enabled,1)=1`).all(publisherId);
     if(!recipients.length)return;
     const title=announcementText('企业公告',80);
     const body=announcementText(`${announcement.title||''}：${announcement.body||''}`,220);

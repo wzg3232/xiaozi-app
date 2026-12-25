@@ -170,7 +170,7 @@ before(async () => {
     assert.equal(registered.status, 200, JSON.stringify(registered.data));
   }
   assert.equal((await request('/api/admin/users/' + disabledUser.user.id + '/disable', {method: 'POST', token: admin.token, body: {}})).status, 200);
-  assert.equal((await request('/api/announcements/settings', {method: 'POST', token: recipientB.token, body: {messageNotificationsEnabled: false}})).status, 200);
+  assert.equal((await request('/api/announcements/settings', {method: 'POST', token: recipientB.token, body: {pushNotificationsEnabled: false}})).status, 200);
 });
 
 after(async () => {
@@ -178,7 +178,7 @@ after(async () => {
   rmSync(folder, {recursive: true, force: true});
 });
 
-test('publishing an announcement pushes to enabled recipients but not the publisher or disabled users, and editing does not push', async () => {
+test('publishing an announcement pushes to active recipients, respects personal do-not-disturb, and editing does not push', async () => {
   const first = await request('/api/admin/announcements', {
     method: 'POST',
     token: admin.token,
@@ -186,12 +186,12 @@ test('publishing an announcement pushes to enabled recipients but not the publis
   });
   assert.equal(first.status, 200, JSON.stringify(first.data));
   const announcement = first.data.announcement;
-  await waitFor(() => pushRequests.length >= 2);
+  await waitFor(() => pushRequests.length >= 1);
   await tick(100);
-  assert.equal(pushRequests.length, 2, JSON.stringify(pushRequests));
+  assert.equal(pushRequests.length, 1, JSON.stringify(pushRequests));
   const firstNotifyId = Number(pushRequests[0].payload.message.android.notification.notify_id);
   const tokens = pushRequests.map(item => item.payload.message.token[0]).sort();
-  assert.deepEqual(tokens, ['announcement-recipient-a-token-0001', 'announcement-recipient-b-token-0001']);
+  assert.deepEqual(tokens, ['announcement-recipient-a-token-0001']);
   for (const item of pushRequests) {
     const android = item.payload.message.android;
     assert.equal(android.category, 'IM');
@@ -205,8 +205,16 @@ test('publishing an announcement pushes to enabled recipients but not the publis
     assert.equal(data.announcementId, announcement.id);
   }
   const delivered = dbRows("SELECT user_id,status FROM push_deliveries WHERE status='sent'").map(row => row.user_id).sort();
-  assert.deepEqual(delivered, [recipientA.user.id, recipientB.user.id].sort());
-  assert.equal((await request('/api/announcements/settings', {token: recipientB.token})).data.messageNotificationsEnabled, false);
+  assert.deepEqual(delivered, [recipientA.user.id]);
+  assert.equal((await request('/api/announcements/settings', {token: recipientB.token})).data.pushNotificationsEnabled, false);
+  const mutedMessageEntry = await request('/api/announcement', {token: recipientB.token});
+  assert.equal(mutedMessageEntry.data.announcement.id, announcement.id);
+  assert.equal(mutedMessageEntry.data.newCount, 1);
+  const mutedNotifications = await request('/api/announcements/notifications', {token: recipientB.token});
+  assert.deepEqual(mutedNotifications.data.announcements.map(item => item.id), [announcement.id]);
+  const mutedWorkbench = await request('/api/announcements', {token: recipientB.token});
+  assert.equal(mutedWorkbench.data.unreadCount, 1);
+  assert.match(mutedWorkbench.data.announcements[0].title, /元旦放假通知/);
 
   pushRequests.length = 0;
   const edited = await request(`/api/admin/announcements/${announcement.id}`, {
@@ -218,6 +226,14 @@ test('publishing an announcement pushes to enabled recipients but not the publis
   await tick(250);
   assert.equal(pushRequests.length, 0);
 
+  const enabled = await request('/api/announcements/settings', {
+    method: 'POST',
+    token: recipientB.token,
+    body: {pushNotificationsEnabled: true}
+  });
+  assert.equal(enabled.status, 200);
+  assert.equal(enabled.data.pushNotificationsEnabled, true);
+
   const second = await request('/api/admin/announcements', {
     method: 'POST',
     token: admin.token,
@@ -227,6 +243,8 @@ test('publishing an announcement pushes to enabled recipients but not the publis
   await waitFor(() => pushRequests.length >= 2);
   await tick(100);
   assert.equal(pushRequests.length, 2, JSON.stringify(pushRequests));
+  const secondTokens = pushRequests.map(item => item.payload.message.token[0]).sort();
+  assert.deepEqual(secondTokens, ['announcement-recipient-a-token-0001', 'announcement-recipient-b-token-0001']);
   const ids = pushRequests.map(item => Number(item.payload.message.android.notification.notify_id));
   assert.equal(new Set(ids).size, 1);
   assert.notEqual(ids[0], firstNotifyId);

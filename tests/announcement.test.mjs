@@ -150,6 +150,7 @@ test('legacy single announcement migrates to one current history record', () => 
   assert.equal(Boolean(db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='announcement'").get()), false);
   assert.equal(Boolean(db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='announcement_reads'").get()), true);
   assert.equal(Boolean(db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='announcement_preferences'").get()), true);
+  assert.equal(db.prepare('PRAGMA table_info(announcement_preferences)').all().some(column => column.name === 'push_notifications_enabled'), true);
   db.close();
 });
 
@@ -336,74 +337,43 @@ test('announcements separate notification clearing from real read state while ke
   assert.equal((await fixture.request('/api/announcement', {token: otherReader.token})).data.announcement, null);
 });
 
-test('personal announcement notification switches clear message batches without changing workbench records', async () => {
+test('personal announcement do-not-disturb only affects push and never hides message page or workbench records', async () => {
   assert.equal((await fixture.request('/api/announcements/settings')).status, 401);
-  assert.equal((await fixture.request('/api/announcements/settings', {method: 'POST', token: reader.token, body: {messageNotificationsEnabled: 'false'}})).status, 400);
+  assert.equal((await fixture.request('/api/announcements/settings', {method: 'POST', token: reader.token, body: {pushNotificationsEnabled: 'false'}})).status, 400);
   const initialSettings = await fixture.request('/api/announcements/settings', {token: reader.token});
   assert.equal(initialSettings.status, 200);
-  assert.equal(initialSettings.data.messageNotificationsEnabled, true);
+  assert.equal(initialSettings.data.pushNotificationsEnabled, true);
+
+  const muted = await fixture.request('/api/announcements/settings', {method: 'POST', token: reader.token, body: {pushNotificationsEnabled: false}});
+  assert.equal(muted.status, 200);
+  assert.equal(muted.data.pushNotificationsEnabled, false);
+  assert.equal((await fixture.request('/api/announcements/settings', {token: reader.token})).data.pushNotificationsEnabled, false);
 
   const published = await fixture.request('/api/admin/announcements', {
     method: 'POST',
     token: admin.token,
-    body: {title: '通知开关第一条', body: '第一条正文'}
+    body: {title: '免打扰期间公告', body: '免打扰只关闭手机推送，不影响消息页。'}
   });
   assert.equal(published.status, 200);
   const firstNew = published.data.announcement;
-  assert.equal((await fixture.request('/api/announcement', {token: reader.token})).data.announcement.id, firstNew.id);
-
-  const unchanged = await fixture.request('/api/announcements/settings', {method: 'POST', token: reader.token, body: {messageNotificationsEnabled: true}});
-  assert.equal(unchanged.status, 200);
-  assert.equal(unchanged.data.messageNotificationsEnabled, true);
-  assert.equal((await fixture.request('/api/announcement', {token: reader.token})).data.announcement.id, firstNew.id);
-
-  const disabled = await fixture.request('/api/announcements/settings', {method: 'POST', token: reader.token, body: {messageNotificationsEnabled: false}});
-  assert.equal(disabled.status, 200);
-  assert.equal(disabled.data.messageNotificationsEnabled, false);
-  assert.equal((await fixture.request('/api/announcement', {token: reader.token})).data.announcement, null);
-  assert.equal((await fixture.request('/api/announcement', {token: reader.token})).data.newCount, 0);
-  assert.deepEqual((await fixture.request('/api/announcements/notifications', {token: reader.token})).data.announcements, []);
-  let workbench = await fixture.request('/api/announcements', {token: reader.token});
+  const entry = await fixture.request('/api/announcement', {token: reader.token});
+  assert.equal(entry.data.announcement.id, firstNew.id);
+  assert.equal(entry.data.newCount, 1);
+  const notifications = await fixture.request('/api/announcements/notifications', {token: reader.token});
+  assert.deepEqual(notifications.data.announcements.map(item => item.id), [firstNew.id]);
+  assert.equal(notifications.data.newCount, 1);
+  const workbench = await fixture.request('/api/announcements', {token: reader.token});
   assert.deepEqual(workbench.data.announcements.map(item => item.id), [firstNew.id]);
   assert.equal(workbench.data.unreadCount, 1);
   assert.equal((await fixture.request('/api/announcement', {token: otherReader.token})).data.announcement.id, firstNew.id);
 
-  const second = await fixture.request('/api/admin/announcements', {
-    method: 'POST',
-    token: admin.token,
-    body: {title: '通知开关关闭期间第二条', body: '第二条正文'}
-  });
-  assert.equal(second.status, 200);
-  assert.equal((await fixture.request('/api/announcement', {token: reader.token})).data.announcement, null);
-  assert.deepEqual((await fixture.request('/api/announcements/notifications', {token: reader.token})).data.announcements, []);
-  workbench = await fixture.request('/api/announcements', {token: reader.token});
-  assert.deepEqual(workbench.data.announcements.map(item => item.id), [second.data.announcement.id, firstNew.id]);
-  assert.equal(workbench.data.unreadCount, 2);
-  assert.equal((await fixture.request('/api/announcement', {token: otherReader.token})).data.newCount, 2);
-
-  const enabled = await fixture.request('/api/announcements/settings', {method: 'POST', token: reader.token, body: {messageNotificationsEnabled: true}});
+  const enabled = await fixture.request('/api/announcements/settings', {method: 'POST', token: reader.token, body: {pushNotificationsEnabled: true}});
   assert.equal(enabled.status, 200);
-  assert.equal(enabled.data.messageNotificationsEnabled, true);
-  assert.equal((await fixture.request('/api/announcement', {token: reader.token})).data.announcement, null);
-  assert.deepEqual((await fixture.request('/api/announcements/notifications', {token: reader.token})).data.announcements, []);
-  workbench = await fixture.request('/api/announcements', {token: reader.token});
-  assert.equal(workbench.data.announcements.length, 2);
-  assert.equal(workbench.data.unreadCount, 2);
-  await tick(10);
-
-  const third = await fixture.request('/api/admin/announcements', {
-    method: 'POST',
-    token: admin.token,
-    body: {title: '通知开关重新开启后的第三条', body: '第三条正文'}
-  });
-  assert.equal(third.status, 200);
-  const thirdEntry = await fixture.request('/api/announcement', {token: reader.token});
-  assert.equal(thirdEntry.data.announcement.id, third.data.announcement.id);
-  assert.equal(thirdEntry.data.newCount, 1);
-  const thirdNotifications = await fixture.request('/api/announcements/notifications', {token: reader.token});
-  assert.deepEqual(thirdNotifications.data.announcements.map(item => item.id), [third.data.announcement.id]);
-  assert.equal(thirdNotifications.data.newCount, 1);
-  workbench = await fixture.request('/api/announcements', {token: reader.token});
-  assert.equal(workbench.data.announcements.length, 3);
-  assert.equal(workbench.data.unreadCount, 3);
+  assert.equal(enabled.data.pushNotificationsEnabled, true);
+  const entryAfterEnable = await fixture.request('/api/announcement', {token: reader.token});
+  assert.equal(entryAfterEnable.data.announcement.id, firstNew.id);
+  assert.equal(entryAfterEnable.data.newCount, 1);
+  const notificationsAfterEnable = await fixture.request('/api/announcements/notifications', {token: reader.token});
+  assert.deepEqual(notificationsAfterEnable.data.announcements.map(item => item.id), [firstNew.id]);
+  assert.equal((await fixture.request('/api/announcements', {token: reader.token})).data.unreadCount, 1);
 });
