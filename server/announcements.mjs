@@ -35,11 +35,15 @@ export function migrateAnnouncements(db, transaction) {
     CREATE TABLE IF NOT EXISTS announcement_preferences(
       user_id TEXT PRIMARY KEY REFERENCES users(id),
       push_notifications_enabled INTEGER NOT NULL DEFAULT 1,
+      pinned INTEGER NOT NULL DEFAULT 0,
       updated_at TEXT NOT NULL
     );`);
     const preferenceColumns = db.prepare('PRAGMA table_info(announcement_preferences)').all();
     if (!preferenceColumns.some(column => column.name === 'push_notifications_enabled')) {
       db.exec('ALTER TABLE announcement_preferences ADD COLUMN push_notifications_enabled INTEGER NOT NULL DEFAULT 1');
+    }
+    if (!preferenceColumns.some(column => column.name === 'pinned')) {
+      db.exec('ALTER TABLE announcement_preferences ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0');
     }
     if (legacy) {
       const row = db.prepare('SELECT * FROM announcement WHERE id=1').get();
@@ -120,24 +124,35 @@ export function createAnnouncements({db, transaction, fail, nowISO, string}) {
   }
 
   function preferencesFor(userId) {
-    const row = db.prepare('SELECT push_notifications_enabled FROM announcement_preferences WHERE user_id=?').get(userId);
-    return {pushNotificationsEnabled: row ? Boolean(row.push_notifications_enabled) : true};
+    const row = db.prepare('SELECT push_notifications_enabled, pinned FROM announcement_preferences WHERE user_id=?').get(userId);
+    return {
+      pushNotificationsEnabled: row ? Boolean(row.push_notifications_enabled) : true,
+      pinned: row ? Boolean(row.pinned) : false
+    };
   }
 
   function settingsFor(userId) {
-    return {pushNotificationsEnabled: preferencesFor(userId).pushNotificationsEnabled};
+    const preferences = preferencesFor(userId);
+    return {
+      pushNotificationsEnabled: preferences.pushNotificationsEnabled,
+      pinned: preferences.pinned
+    };
   }
 
-  function setPushNotifications(userId, enabled) {
-    if (typeof enabled !== 'boolean') throw fail(400, '请选择是否开启企业公告免打扰');
+  function setPreferences(userId, {pushNotificationsEnabled, pinned}) {
+    if (pushNotificationsEnabled !== undefined && typeof pushNotificationsEnabled !== 'boolean') throw fail(400, '请选择是否开启企业公告免打扰');
+    if (pinned !== undefined && typeof pinned !== 'boolean') throw fail(400, '请选择是否置顶企业公告');
     const preferences = preferencesFor(userId);
-    if (preferences.pushNotificationsEnabled !== enabled) {
-      db.prepare(`INSERT INTO announcement_preferences(user_id,push_notifications_enabled,updated_at)
-        VALUES(?,?,?)
+    const nextPush = pushNotificationsEnabled === undefined ? preferences.pushNotificationsEnabled : pushNotificationsEnabled;
+    const nextPinned = pinned === undefined ? preferences.pinned : pinned;
+    if (preferences.pushNotificationsEnabled !== nextPush || preferences.pinned !== nextPinned) {
+      db.prepare(`INSERT INTO announcement_preferences(user_id,push_notifications_enabled,pinned,updated_at)
+        VALUES(?,?,?,?)
         ON CONFLICT(user_id) DO UPDATE SET
           push_notifications_enabled=excluded.push_notifications_enabled,
+          pinned=excluded.pinned,
           updated_at=excluded.updated_at`)
-        .run(userId, enabled ? 1 : 0, nowISO());
+        .run(userId, nextPush ? 1 : 0, nextPinned ? 1 : 0, nowISO());
     }
     return settingsFor(userId);
   }
@@ -245,7 +260,7 @@ export function createAnnouncements({db, transaction, fail, nowISO, string}) {
     unreadCount,
     notificationCount,
     settingsFor,
-    setPushNotifications,
+    setPreferences,
     publish,
     update,
     withdraw,

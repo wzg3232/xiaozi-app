@@ -334,9 +334,9 @@ const server=http.createServer(async(req,res)=>{try{
       rateLimit(req,'announcement-settings',30,60000,user.id);
       const input=await body(req);
       user=requireSession(token);
-      const result=announcements.setPushNotifications(user.id,input.pushNotificationsEnabled);
-      sendTo(user.id,{type:'announcement-settings',pushNotificationsEnabled:result.pushNotificationsEnabled});
-      json(res,200,{ok:true,pushNotificationsEnabled:result.pushNotificationsEnabled});return;
+      const result=announcements.setPreferences(user.id,{pushNotificationsEnabled:input.pushNotificationsEnabled,pinned:input.pinned});
+      sendTo(user.id,{type:'announcement-settings',pushNotificationsEnabled:result.pushNotificationsEnabled,pinned:result.pinned});
+      json(res,200,{ok:true,pushNotificationsEnabled:result.pushNotificationsEnabled,pinned:result.pinned});return;
     }
     if(route==='/api/announcements/dismiss'){
       if(req.method!=='POST'){res.setHeader('Allow','POST');throw fail(405,'公告通知关闭接口仅支持 POST');}

@@ -37,3 +37,5 @@ dialog>.dialog-toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-in
 .announcement-avatar svg{width:19px;height:19px}
 .announcement-unread-label{margin-left:5px;font-size:9px;font-weight:500;color:#7b238c;white-space:nowrap}
 .announcement-unread-label.muted{color:#7d6783}
+.setting-link{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;padding:15px 0;margin:0;border:0;border-bottom:1px solid var(--line);background:transparent;color:inherit;font-size:13px;text-align:left}
+.setting-link svg{width:13px;height:13px;color:#7d6783}

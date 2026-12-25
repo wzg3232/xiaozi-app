@@ -36,7 +36,7 @@ const configuredServer=native?(window.ICHAT_CONFIG?.serverUrl||''):'';
 const fixedServer=(native&&!!configuredServer&&window.ICHAT_CONFIG?.lockServer!==false)||(!native&&location.protocol==='https:');
 let apiBase=(!native&&location.protocol==='https:')?location.origin:configuredServer||localStorage.getItem('ichat.server')||(!native&&/^https?:$/.test(location.protocol)?location.origin:'');
 if(fixedServer)document.documentElement.classList.add('fixed-server');
-const state={token:null,user:null,tab:'chats',conversations:[],contacts:[],requests:{incoming:[],outgoing:[]},messages:[],activeId:null,hasMore:false,query:'',authMode:'login',online:new Set(),socket:null,connected:false,demo:false,sending:false,pendingDraft:null,pendingPhoto:null,uploading:false,drafts:new Map(),replyTo:null,pendingRich:null,page:null,historyJump:false,favorites:[],moments:[],hasMoreMoments:false,momentDraft:null,announcement:null,announcementNewCount:0,announcementItems:[],announcementDetailId:null,announcementPushEnabled:true,notificationsEnabled:false};
+const state={token:null,user:null,tab:'chats',conversations:[],contacts:[],requests:{incoming:[],outgoing:[]},messages:[],activeId:null,hasMore:false,query:'',authMode:'login',online:new Set(),socket:null,connected:false,demo:false,sending:false,pendingDraft:null,pendingPhoto:null,uploading:false,drafts:new Map(),replyTo:null,pendingRich:null,page:null,historyJump:false,favorites:[],moments:[],hasMoreMoments:false,momentDraft:null,announcement:null,announcementNewCount:0,announcementItems:[],announcementDetailId:null,announcementPushEnabled:true,announcementPinned:false,notificationsEnabled:false};
 const mediaCache=new Map();
 const reminderSeen=new Set(),scheduleReminderSeen=new Set(),importantReminderSeen=new Set(),deliveredMessageIds=new Set();let reminderTimer,scheduleNoticeTimer,importantNoticeTimer;
 const messageNotice=document.createElement('div');messageNotice.id='message-notice';messageNotice.className='message-notice';messageNotice.hidden=true;messageNotice.setAttribute('role','status');messageNotice.setAttribute('aria-live','polite');document.body.append(messageNotice);
@@ -233,7 +233,10 @@ async function loadAnnouncement(){
     if(!sameSession(ticket))return;
     state.announcement=result.announcement||null;
     state.announcementNewCount=Number(result.newCount)||0;
-    if(settings)state.announcementPushEnabled=settings.pushNotificationsEnabled!==false;
+    if(settings){
+      state.announcementPushEnabled=settings.pushNotificationsEnabled!==false;
+      state.announcementPinned=!!settings.pinned;
+    }
     if(state.tab==='chats')renderList();
   }catch{}
 }
@@ -242,12 +245,14 @@ function announcementConversationHtml(){
   if(!announcement||!announcement.title)return null;
   const fresh=Number(state.announcementNewCount)||0;
   const muted=state.announcementPushEnabled===false;
+  const pinned=state.announcementPinned===true;
   const count=fresh>0?`<small class="announcement-unread-label${muted?' muted':''}">[${fresh>99?'99+':fresh}条未读]</small>`:'';
   const label=`查看企业公告${fresh>0?`，${fresh}条未读`:''}${muted?'，已开启免打扰':''}，最新：${announcement.title}`;
   const preview=`${muted?'[免打扰] ':''}${esc(announcement.title)}`;
   return {
-    html:`<div class="conversation-row announcement-row"><button type="button" class="conversation" data-action="open-announcement" aria-label="${esc(label)}"><span class="avatar announcement-avatar">${icon('megaphone')}</span><span class="conversation-body"><span class="conversation-line"><span class="conversation-name">企业公告${count}</span><span class="conversation-time">${time(announcement.publishedAt)}</span></span><span class="conversation-line"><span class="conversation-preview">${preview}</span></span></span></button><button type="button" class="icon-button row-more" data-action="announcement-actions" aria-label="企业公告操作">${icon('more')}</button></div>`,
-    at:Number(Date.parse(announcement.publishedAt))||0
+    html:`<div class="conversation-row announcement-row ${pinned?'pinned-row':''}"><button type="button" class="conversation" data-action="open-announcement" aria-label="${esc(label)}"><span class="avatar announcement-avatar">${icon('megaphone')}</span><span class="conversation-body"><span class="conversation-line"><span class="conversation-name">企业公告${pinned?'<small class="quiet-icon">置顶</small>':''}${count}</span><span class="conversation-time">${time(announcement.publishedAt)}</span></span><span class="conversation-line"><span class="conversation-preview">${preview}</span></span></span></button><button type="button" class="icon-button row-more" data-action="announcement-actions" aria-label="企业公告操作">${icon('more')}</button></div>`,
+    at:Number(Date.parse(announcement.publishedAt))||0,
+    pinned
   };
 }
 function conversationRowHtml(c){
@@ -255,24 +260,14 @@ function conversationRowHtml(c){
 }
 function announcementActions(){
   const ticket=sessionTicket();
-  openDialog('企业公告',`<p class="setting-title">企业公告</p><label class="toggle-row"><span><b>消息免打扰</b><small>关闭手机系统推送；消息页提醒和工作台公告记录不受影响。</small></span><input type="checkbox" data-announcement-push-mute ${state.announcementPushEnabled===false?'checked':''} aria-label="消息免打扰"></label><div class="action-menu"><button data-action="open-announcement-history">${icon('megaphone')}查看全部公告<span>工作台公告档案</span></button><button data-action="dismiss-announcement">${icon('bell')}清除提醒<span>仅清除消息页通知，不影响已读和工作台</span></button></div>`);
-  const toggle=featureDialog.querySelector('[data-announcement-push-mute]');
-  toggle?.addEventListener('change',async()=>{
-    if(!sameSession(ticket))return;
-    toggle.disabled=true;
-    try{
-      const result=await post('/api/announcements/settings',{pushNotificationsEnabled:!toggle.checked});assertSession(ticket);
-      toggle.checked=result.pushNotificationsEnabled===false;
-      state.announcementPushEnabled=result.pushNotificationsEnabled!==false;
-      if(state.tab==='chats')renderList();
-      notify(toggle.checked?'已开启企业公告免打扰':'已关闭企业公告免打扰');
-    }catch(error){
-      if(!sameSession(ticket))return;
-      toggle.checked=!toggle.checked;
-      notify(error.message||'设置未能保存，请重试');
-    }finally{
-      if(toggle.isConnected)toggle.disabled=false;
-    }
+  openDialog('企业公告',`<p class="setting-title">企业公告</p><form><label class="toggle-row"><span>置顶聊天</span><input type="checkbox" name="pinned" ${state.announcementPinned?'checked':''}></label><label class="toggle-row"><span>消息免打扰</span><input type="checkbox" name="muted" ${state.announcementPushEnabled===false?'checked':''}></label><button type="button" class="setting-link" data-action="open-announcement-history"><span>查看全部公告</span>${icon('arrow')}</button>${dialogActions('保存设置')}</form><button type="button" class="text-button danger-text full-width" data-action="dismiss-announcement">清除提醒</button>`);
+  formHandler(async data=>{
+    const result=await post('/api/announcements/settings',{pinned:data.has('pinned'),pushNotificationsEnabled:!data.has('muted')});assertSession(ticket);
+    state.announcementPinned=!!result.pinned;
+    state.announcementPushEnabled=result.pushNotificationsEnabled!==false;
+    featureDialog.close();
+    if(state.tab==='chats')renderList();
+    notify('企业公告设置已保存');
   });
 }
 function renderList(){
@@ -283,9 +278,13 @@ function renderList(){
     const pinned=rows.filter(c=>c.pinned),normal=rows.filter(c=>!c.pinned);
     let items=[...pinned.map(c=>({kind:'chat',c})),...normal.map(c=>({kind:'chat',c}))];
     if(announcement){
-      const index=normal.findIndex(c=>(Number(Date.parse(c.lastMessage?.createdAt))||0)<announcement.at);
-      const insertAt=index<0?normal.length:index;
-      items=[...pinned.map(c=>({kind:'chat',c})),...normal.slice(0,insertAt).map(c=>({kind:'chat',c})),{kind:'announcement'},...normal.slice(insertAt).map(c=>({kind:'chat',c}))];
+      const group=announcement.pinned?pinned:normal;
+      const index=group.findIndex(c=>(Number(Date.parse(c.lastMessage?.createdAt))||0)<announcement.at);
+      const insertAt=index<0?group.length:index;
+      const withAnnouncement=[...group.slice(0,insertAt).map(c=>({kind:'chat',c})),{kind:'announcement'},...group.slice(insertAt).map(c=>({kind:'chat',c}))];
+      items=announcement.pinned
+        ?[...withAnnouncement,...normal.map(c=>({kind:'chat',c}))]
+        :[...pinned.map(c=>({kind:'chat',c})),...withAnnouncement];
     }
     const rowsHtml=items.map(item=>item.kind==='announcement'?announcement.html:conversationRowHtml(item.c)).join('');
     feed.innerHTML=`${items.length?'<div class="list-label">最近会话</div>':''}${rowsHtml}${searchHitHtml(needle,items.length)}`;
@@ -441,8 +440,11 @@ function connectSocket(attempt=0){
     if(data.type==='session-replaced'){handleSessionReplaced();return;}
     if(data.type==='announcement-settings'){
       state.announcementPushEnabled=data.pushNotificationsEnabled!==false;
-      const toggle=featureDialog.querySelector('[data-announcement-push-mute]');
-      if(toggle)toggle.checked=!state.announcementPushEnabled;
+      if(data.pinned!==undefined)state.announcementPinned=!!data.pinned;
+      const mute=featureDialog.querySelector('[name="muted"]');
+      if(mute)mute.checked=!state.announcementPushEnabled;
+      const pin=featureDialog.querySelector('[name="pinned"]');
+      if(pin)pin.checked=state.announcementPinned;
       if(state.tab==='chats')renderList();
       return;
     }
@@ -482,7 +484,7 @@ function resumeAppConnection(){
 }
 window.iChatAppBackground=suspendAppConnection;
 window.iChatAppForeground=resumeAppConnection;
-async function startSession(){sessionReady=false;const ticket=sessionTicket();state.tab='chats';state.query='';state.page=null;state.announcement=null;state.announcementPushEnabled=true;renderShell();await Promise.all([refreshConversations(),relationships(),loadAnnouncement()]);assertSession(ticket);connectSocket();state.notificationsEnabled=localStorage.getItem('ichat.notifications.'+state.user.id)==='1';if(nativeTools.isNative)syncNotificationState().catch(()=>{});if(demoIdentity&&state.conversations.length&&query.get('goto')!=='energy')await openConversation(state.conversations[0].id);if(query.get('add'))addFriendDialog(query.get('add'));if(state.pendingOpenId){const id=state.pendingOpenId;state.pendingOpenId=null;if(state.conversations.some(c=>c.id===id))await openConversation(id);}sessionReady=true;if(pendingImportantItemId){const id=pendingImportantItemId;pendingImportantItemId=null;await openImportantItemFromAnywhere(id);}if(pendingAnnouncementId){const id=pendingAnnouncementId;pendingAnnouncementId=null;await openAnnouncementFromAnywhere(id);}}
+async function startSession(){sessionReady=false;const ticket=sessionTicket();state.tab='chats';state.query='';state.page=null;state.announcement=null;state.announcementPushEnabled=true;state.announcementPinned=false;renderShell();await Promise.all([refreshConversations(),relationships(),loadAnnouncement()]);assertSession(ticket);connectSocket();state.notificationsEnabled=localStorage.getItem('ichat.notifications.'+state.user.id)==='1';if(nativeTools.isNative)syncNotificationState().catch(()=>{});if(demoIdentity&&state.conversations.length&&query.get('goto')!=='energy')await openConversation(state.conversations[0].id);if(query.get('add'))addFriendDialog(query.get('add'));if(state.pendingOpenId){const id=state.pendingOpenId;state.pendingOpenId=null;if(state.conversations.some(c=>c.id===id))await openConversation(id);}sessionReady=true;if(pendingImportantItemId){const id=pendingImportantItemId;pendingImportantItemId=null;await openImportantItemFromAnywhere(id);}if(pendingAnnouncementId){const id=pendingAnnouncementId;pendingAnnouncementId=null;await openAnnouncementFromAnywhere(id);}}
 function showConnection(){if(fixedServer)return;document.querySelector('#server-url').value=apiBase;document.querySelector('#connection-error').textContent='';document.querySelector('#connection-dialog').showModal();}
 /* FEATURE_IMPLEMENTATION_V12 */
 Object.assign(paths,{

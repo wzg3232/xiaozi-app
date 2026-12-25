@@ -377,3 +377,23 @@ test('personal announcement do-not-disturb only affects push and never hides mes
   assert.deepEqual(notificationsAfterEnable.data.announcements.map(item => item.id), [firstNew.id]);
   assert.equal((await fixture.request('/api/announcements', {token: reader.token})).data.unreadCount, 1);
 });
+
+test('announcement conversation settings persist pinned and muted together', async () => {
+  const initial = await fixture.request('/api/announcements/settings', {token: reader.token});
+  assert.equal(initial.status, 200);
+  assert.equal(initial.data.pinned, false);
+
+  const saved = await fixture.request('/api/announcements/settings', {method: 'POST', token: reader.token, body: {pinned: true, pushNotificationsEnabled: false}});
+  assert.equal(saved.status, 200);
+  assert.equal(saved.data.pinned, true);
+  assert.equal(saved.data.pushNotificationsEnabled, false);
+
+  const reloaded = await fixture.request('/api/announcements/settings', {token: reader.token});
+  assert.equal(reloaded.data.pinned, true);
+  assert.equal(reloaded.data.pushNotificationsEnabled, false);
+
+  const restored = await fixture.request('/api/announcements/settings', {method: 'POST', token: reader.token, body: {pinned: false, pushNotificationsEnabled: true}});
+  assert.equal(restored.status, 200);
+  assert.equal(restored.data.pinned, false);
+  assert.equal(restored.data.pushNotificationsEnabled, true);
+});
