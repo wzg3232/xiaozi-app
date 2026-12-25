@@ -28,11 +28,11 @@ dialog>.dialog-toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-in
 .announcement-back-list{display:flex;align-items:center;justify-content:flex-start;gap:4px;width:100%;max-width:760px;margin:0 auto 14px;font-size:11px}
 @media(max-width:700px){.announcement-detail{padding:24px 21px 30px;border-radius:18px}.announcement-detail h2{font-size:23px}.announcement-body{font-size:13px;line-height:1.95}}
 .conversation-row .conversation{gap:0;margin-top:1px;margin-bottom:1px;padding-top:9px;padding-bottom:9px;border-radius:13px}
-.conversation-row .avatar{width:40px;height:40px;border-radius:13px;font-size:16px;margin-right:18px}
+.conversation-row .avatar{width:40px;height:40px;border-radius:13px;font-size:16px;margin-right:14px}
 .conversation-row .conversation-name{font-size:13px;font-weight:600}
 .conversation-row .conversation-preview{margin-top:4px;font-size:10.5px}
 .conversation-row .row-more svg{width:16px;height:16px}
-.conversation-row + .conversation-row::before{content:"";position:absolute;left:83px;right:14px;top:0;height:1px;background:var(--line);pointer-events:none}
+.conversation-row + .conversation-row::before{content:"";position:absolute;left:79px;right:14px;top:0;height:1px;background:var(--line);pointer-events:none}
 .conversation-row .avatar.announcement-avatar{background:#f4eafa;color:#7b238c}
 .announcement-avatar svg{width:19px;height:19px}
 .announcement-unread-label{margin-left:5px;font-size:9px;font-weight:500;color:#7b238c;white-space:nowrap}
