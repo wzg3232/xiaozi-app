@@ -17,6 +17,10 @@
 .schedule-event{display:flex;align-items:flex-start;gap:14px;background:#fff;border:1px solid #eee2f4;border-radius:16px;padding:16px;margin-bottom:10px;transition:border-color .15s}
 .schedule-event:hover{border-color:#d9c0e6}
 .schedule-event.past{opacity:.68}
+.schedule-event.ongoing{border-color:#dfc9e9;background:#fefcff}
+.schedule-event.ongoing .schedule-event-date{background:#eadcf2}
+.schedule-event-state{display:inline-flex;align-items:center;gap:5px;width:fit-content;margin-bottom:6px;padding:3px 7px;border-radius:6px;background:#f0e4f7;color:#6c4c7b;font-size:9px;font-weight:600;letter-spacing:.06em}
+.schedule-event-state:before{content:'';width:5px;height:5px;border-radius:50%;background:#a474b8}
 .schedule-event-date{display:flex;flex-direction:column;align-items:center;justify-content:center;flex:none;width:54px;height:54px;border-radius:15px;background:#f4eafb;color:#73527e}
 .schedule-event-date b{font-size:20px;line-height:1;font-weight:600}
 .schedule-event-date small{font-size:9px;margin-top:5px;color:#806a8b}

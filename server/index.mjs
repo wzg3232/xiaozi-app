@@ -12,6 +12,7 @@ import {migrateWorkflows,createWorkflows} from './workflows.mjs';
 import {migratePush,createPush} from './push.mjs';
 import {migrateSchedules,createSchedules} from './schedules.mjs';
 import {migrateImportantItems,createImportantItems} from './important-items.mjs';
+import {migrateAnnouncements,createAnnouncements} from './announcements.mjs';
 import {createDemoEnterprise} from './demo-enterprise.mjs';
 import {createRealElectricity} from './real-electricity.mjs';
 import * as energyDirect from './energy-direct.mjs';
@@ -63,6 +64,7 @@ migrateWorkflows(db,transaction);
 migratePush(db,transaction);
 migrateSchedules(db,transaction);
 migrateImportantItems(db,transaction);
+migrateAnnouncements(db,transaction);
 const publicUser=user=>({id:user.id,username:user.username,displayName:user.display_name,about:user.about||'',avatarId:user.avatar_id||null});
 const selfUser=user=>({...publicUser(user),phone:user.phone||null,phoneVerified:false});
 const getUser=id=>db.prepare('SELECT * FROM users WHERE id=?').get(id);
@@ -271,6 +273,7 @@ const isOnline=userId=>Array.from(peers.get(userId)||[]).some(socket=>socket.rea
 const push=createPush({db,transaction,body,json,requireSession,rateLimit,fail,string,nowISO,membership,conversationMembers,conversationView,isOnline});
 const schedules=createSchedules({db,transaction,body,json,fail,rateLimit,requireSession,nowISO,sendTo,isOnline,push});
 const importantItems=createImportantItems({db,transaction,body,json,fail,rateLimit,requireSession,nowISO,sendTo,isOnline,push});
+const announcements=createAnnouncements({db,transaction,fail,nowISO,string});
 function withdrawMessageAsAdmin(id){
   const row=db.prepare('SELECT * FROM messages WHERE id=?').get(id);
   if(!row)throw fail(404,'消息不存在');
@@ -289,7 +292,7 @@ function withdrawMessageAsAdmin(id){
   }
   return updated;
 }
-const admin=createAdmin({db,json,fail,nowISO,transaction,requireSession,disconnectUser,rateLimit,withdrawMessage:withdrawMessageAsAdmin});
+const admin=createAdmin({db,json,fail,nowISO,transaction,requireSession,disconnectUser,rateLimit,withdrawMessage:withdrawMessageAsAdmin,announcements,body,push});
   const allowedOrigins=new Set((process.env.ALLOWED_ORIGINS||'http://localhost,https://localhost,capacitor://localhost,http://127.0.0.1:4690').split(',').map(value=>value.trim()));
 const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.ttf':'font/ttf','.json':'application/json; charset=utf-8','.webmanifest':'application/manifest+json'};
 const contentSecurityPolicy=`default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob: data:; worker-src 'self' blob:; object-src 'none'; connect-src 'self' http: https: ws: wss:; frame-src 'self'; frame-ancestors 'self'${demo?' http://127.0.0.1:4690':''}`;
@@ -299,12 +302,12 @@ const server=http.createServer(async(req,res)=>{try{
   const isPrototype=String(req.url||'').split('?')[0].startsWith('/prototype/');
   res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','no-referrer');res.setHeader('Content-Security-Policy',isPrototype?prototypeCsp:contentSecurityPolicy);
   const origin=req.headers.origin,sameOrigin=origin===`http://${req.headers.host}`||origin===`https://${req.headers.host}`;
-  if(origin&&(sameOrigin||allowedOrigins.has(origin))){res.setHeader('Access-Control-Allow-Origin',origin);res.setHeader('Vary','Origin');res.setHeader('Access-Control-Allow-Headers','Authorization,Content-Type,X-File-Name');res.setHeader('Access-Control-Allow-Methods','GET,HEAD,POST,DELETE,OPTIONS');res.setHeader('Access-Control-Expose-Headers','Content-Disposition,Content-Type,Content-Length');}else if(origin)throw fail(403,'这个应用来源尚未被服务器允许');
+  if(origin&&(sameOrigin||allowedOrigins.has(origin))){res.setHeader('Access-Control-Allow-Origin',origin);res.setHeader('Vary','Origin');res.setHeader('Access-Control-Allow-Headers','Authorization,Content-Type,X-File-Name');res.setHeader('Access-Control-Allow-Methods','GET,HEAD,POST,PUT,DELETE,OPTIONS');res.setHeader('Access-Control-Expose-Headers','Content-Disposition,Content-Type,Content-Length');}else if(origin)throw fail(403,'这个应用来源尚未被服务器允许');
   if(req.method==='OPTIONS'){res.writeHead(204);res.end();return;}
   const url=new URL(req.url,'http://localhost'),route=url.pathname;
   if(ENERGY_PROXY_PATHS.has(route)&&['GET','HEAD'].includes(req.method)){await serveEnergy(req,res,url);return;}
-  if(admin.handle(req,res,url))return;
-  if(route==='/api/health'&&req.method==='GET'){json(res,200,{ok:true,app:'iChat',version:'1.2.0',demo,features:['phone-password','friends','groups','photos','profile','voice','files','location','contact-cards','message-actions','favorites','moments','devices','notifications','calls','ai-assistant','enterprise-workspace','schedule-reminders','important-items']});return;}
+  if(await admin.handle(req,res,url))return;
+  if(route==='/api/health'&&req.method==='GET'){json(res,200,{ok:true,app:'iChat',version:'1.2.0',demo,features:['phone-password','friends','groups','photos','profile','voice','files','location','contact-cards','message-actions','favorites','moments','devices','notifications','calls','ai-assistant','enterprise-workspace','schedule-reminders','important-items','enterprise-announcements']});return;}
   if(route==='/api/register'&&req.method==='POST'){
     rateLimit(req,'register',15,3600000);const input=await body(req),phone=normalizePhone(input.phone),displayName=validateName(input.displayName),password=validatePassword(input.password);
     if(!input.username&&!phone)throw fail(400,'请填写手机号或账号');const username=input.username?validateUsername(input.username):'u_'+randomBytes(6).toString('hex');ensureAvailable(username,phone);json(res,201,issueSession(makeUser(username,displayName,password,phone),req,input.deviceName));return;
@@ -313,6 +316,42 @@ const server=http.createServer(async(req,res)=>{try{
   if(route==='/api/demo/login'&&req.method==='POST'){if(!demo)throw fail(404,'演示模式未开启');rateLimit(req,'demo',60,60000);const input=await body(req);if(!['lin','chen'].includes(input.username))throw fail(400,'请选择演示账号');json(res,200,issueSession(db.prepare('SELECT * FROM users WHERE username=?').get(input.username),req,input.deviceName));return;}
   if(route.startsWith('/api/')){
     rateLimit(req,'api-ip',1200,60000);const token=String(req.headers.authorization||'').replace(/^Bearer /,'');let user=requireSession(token);rateLimit(req,'api-user',360,60000,user.id);
+    if(route==='/api/announcement'){
+      if(req.method!=='GET'){res.setHeader('Allow','GET');throw fail(405,'企业公告接口仅支持 GET');}
+      json(res,200,{announcement:announcements.notificationEntryFor(user.id),newCount:announcements.notificationCount(user.id)});return;
+    }
+    if(route==='/api/announcements'){
+      if(req.method!=='GET'){res.setHeader('Allow','GET');throw fail(405,'企业公告列表接口仅支持 GET');}
+      json(res,200,{announcements:announcements.listForEmployees(user.id),unreadCount:announcements.unreadCount(user.id)});return;
+    }
+    if(route==='/api/announcements/notifications'){
+      if(req.method!=='GET'){res.setHeader('Allow','GET');throw fail(405,'公告通知列表接口仅支持 GET');}
+      json(res,200,{announcements:announcements.notificationListFor(user.id),newCount:announcements.notificationCount(user.id)});return;
+    }
+    if(route==='/api/announcements/settings'){
+      if(req.method==='GET'){json(res,200,announcements.settingsFor(user.id));return;}
+      if(req.method!=='POST'){res.setHeader('Allow','GET, POST');throw fail(405,'公告通知设置接口仅支持 GET 或 POST');}
+      rateLimit(req,'announcement-settings',30,60000,user.id);
+      const input=await body(req);
+      user=requireSession(token);
+      const result=announcements.setPreferences(user.id,{pushNotificationsEnabled:input.pushNotificationsEnabled,pinned:input.pinned});
+      sendTo(user.id,{type:'announcement-settings',pushNotificationsEnabled:result.pushNotificationsEnabled,pinned:result.pinned});
+      json(res,200,{ok:true,pushNotificationsEnabled:result.pushNotificationsEnabled,pinned:result.pinned});return;
+    }
+    if(route==='/api/announcements/dismiss'){
+      if(req.method!=='POST'){res.setHeader('Allow','POST');throw fail(405,'公告通知关闭接口仅支持 POST');}
+      json(res,200,announcements.dismissNotifications(user.id));return;
+    }
+    const announcementDismiss=route.match(/^\/api\/announcements\/([a-zA-Z0-9-]{1,80})\/dismiss$/);
+    if(announcementDismiss){
+      if(req.method!=='POST'){res.setHeader('Allow','POST');throw fail(405,'公告关闭接口仅支持 POST');}
+      json(res,200,announcements.dismiss(announcementDismiss[1],user.id));return;
+    }
+    const announcementRead=route.match(/^\/api\/announcements\/([a-zA-Z0-9-]{1,80})\/read$/);
+    if(announcementRead){
+      if(req.method!=='POST'){res.setHeader('Allow','POST');throw fail(405,'公告已读接口仅支持 POST');}
+      json(res,200,announcements.markRead(announcementRead[1],user.id));return;
+    }
     // Receiving a request body yields to other requests. Authorize again afterwards,
     // so logout, password changes and updated account data take effect before any write.
     if(await enterprise.handle(req,res,url,user,token))return;

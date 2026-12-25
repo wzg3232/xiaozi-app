@@ -51,6 +51,7 @@
       <nav class="tabs" aria-label="管理模块">
         <button type="button" class="tab active" data-tab="users">用户管理</button>
         <button type="button" class="tab" data-tab="chat">聊天数据</button>
+        <button type="button" class="tab" data-tab="announcement">企业公告</button>
       </nav>
 
       <section id="users-view" class="panel">
@@ -137,6 +138,50 @@
           <span id="chat-page-info" class="muted"></span>
           <button id="chat-next" class="secondary" type="button">下一页</button>
         </div>
+      </section>
+
+      <section id="announcement-view" class="panel" hidden>
+        <div class="panel-head">
+          <div>
+            <h2>企业公告</h2>
+            <p class="muted">发布企业公告。当前公告只显示在员工“消息”页顶部；历史公告可以在员工工作台的“企业公告”中找回。未撤回的历史公告也可以直接编辑或撤回。发布新公告后，会向未开启企业公告免打扰的员工发送手机公告推送。</p>
+          </div>
+          <div class="actions">
+            <button id="announcement-refresh" class="secondary" type="button">刷新</button>
+            <button id="announcement-edit" class="secondary" type="button" hidden>编辑当前公告</button>
+            <button id="announcement-withdraw" class="danger" type="button" hidden>撤回当前公告</button>
+          </div>
+        </div>
+
+        <div id="announcement-current" class="announcement-current"></div>
+
+        <form id="announcement-form" class="announcement-form">
+          <h3 id="announcement-form-title">发布新公告</h3>
+          <label>公告标题
+            <input id="announcement-title" name="title" type="text" maxlength="80" required autocomplete="off">
+          </label>
+          <label>公告正文
+            <textarea id="announcement-body" name="body" maxlength="4000" rows="10" required></textarea>
+          </label>
+          <div class="announcement-form-foot">
+            <p class="hint">标题最多 80 个字，正文最多 4000 个字。发布新公告后，员工消息页显示新公告，旧公告保留在历史中；这不等于删除旧公告，并会向未开启企业公告免打扰的员工发送公告推送。编辑公告不会触发推送。编辑历史公告只修改该条历史记录，不会改变当前公告。</p>
+            <div class="announcement-form-actions">
+              <button id="announcement-cancel-edit" class="secondary" type="button" hidden>取消编辑</button>
+              <button id="announcement-submit" type="submit">发布新公告</button>
+            </div>
+          </div>
+        </form>
+
+        <section class="announcement-history">
+          <div class="announcement-history-head">
+            <div>
+              <h3>历史公告</h3>
+              <p class="muted">发布新公告后，原来的当前公告会保留在这里；未撤回的历史公告可以直接编辑或撤回，员工工作台只展示未撤回的历史公告。</p>
+            </div>
+            <span id="announcement-history-count" class="sub"></span>
+          </div>
+          <div id="announcement-history-list" class="announcement-history-list"></div>
+        </section>
       </section>
     </div>
   </div>
