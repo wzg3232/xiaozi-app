@@ -237,21 +237,36 @@ async function loadAnnouncement(){
     if(state.tab==='chats')renderList();
   }catch{}
 }
-function announcementStripHtml(){
+function announcementConversationHtml(){
   const announcement=state.announcement;
-  if(!announcement||!announcement.title)return '';
+  if(!announcement||!announcement.title)return null;
   const fresh=Number(state.announcementNewCount)||0;
   const muted=state.announcementPushEnabled===false;
-  const count=fresh>0?`<span class="announcement-strip-count${muted?' muted':''}" aria-label="${fresh}条新通知">${fresh>99?'99+':fresh}条新通知</span>`:'';
-  const tag=muted?'<span class="announcement-strip-mute">免打扰</span>':'';
-  const label=fresh>0?`查看企业公告通知${muted?'，已开启免打扰':''}，${fresh}条新通知，最新：${announcement.title}`:`查看企业公告通知${muted?'，已开启免打扰':''}：${announcement.title}`;
-  return `<div class="announcement-strip${muted?' muted':''}"><button type="button" class="announcement-strip-main" data-action="open-announcement" aria-label="${esc(label)}">${icon('megaphone')}<span class="announcement-strip-label">企业公告</span>${tag}${count}<span class="announcement-strip-title">${esc(announcement.title)}</span></button><button type="button" class="announcement-strip-close" data-action="dismiss-announcement" aria-label="清空当前企业公告通知">${icon('close')}</button></div>`;
+  const count=fresh>0?`<small class="announcement-unread-label${muted?' muted':''}">[${fresh>99?'99+':fresh}条未读]</small>`:'';
+  const label=`查看企业公告${fresh>0?`，${fresh}条未读`:''}${muted?'，已开启免打扰':''}，最新：${announcement.title}`;
+  const preview=`${muted?'[免打扰] ':''}${esc(announcement.title)}`;
+  return {
+    html:`<div class="conversation-row announcement-row"><button type="button" class="conversation" data-action="open-announcement" aria-label="${esc(label)}"><span class="avatar announcement-avatar">${icon('megaphone')}</span><span class="conversation-body"><span class="conversation-line"><span class="conversation-name">企业公告${count}</span><span class="conversation-time">${time(announcement.publishedAt)}</span></span><span class="conversation-line"><span class="conversation-preview">${preview}</span></span></span></button></div>`,
+    at:Number(Date.parse(announcement.publishedAt))||0
+  };
+}
+function conversationRowHtml(c){
+  return `<div class="conversation-row ${c.pinned?'pinned-row':''}"><button type="button" class="conversation ${state.activeId===c.id?'active':''}" data-action="open-chat" data-id="${esc(c.id)}" aria-label="与${esc(chatTitle(c))}聊天">${chatAvatar(c)}<span class="conversation-body"><span class="conversation-line"><span class="conversation-name">${esc(chatTitle(c))}${isGroup(c)?'<small class="group-tag">群聊</small>':''}${c.pinned?'<small class="quiet-icon">置顶</small>':''}</span><span class="conversation-time">${time(c.lastMessage?.createdAt)}</span></span><span class="conversation-line"><span class="conversation-preview">${c.muted?'[免打扰] ':''}${c.lastMessage?.senderId===state.user.id?'我：':''}${esc(c.lastMessage?.body||'打个招呼，开始聊天吧')}</span>${c.unread||c.markedUnread?`<span class="unread ${c.muted?'muted-unread':''}">${c.unread?(c.unread>99?'99+':c.unread):'•'}</span>`:''}</span></span></button><button class="icon-button row-more" data-action="chat-settings" data-id="${esc(c.id)}" aria-label="${esc(chatTitle(c))}的会话设置">${icon('more')}</button></div>`;
 }
 function renderList(){
   const feed=document.querySelector('#sidebar-feed');if(!feed||!state.user)return;const needle=state.query.toLowerCase().trim();
   if(state.tab==='chats'){
     const rows=state.conversations.filter(c=>(chatTitle(c)+' '+(c.partner?.username||'')).toLowerCase().includes(needle)).sort((a,b)=>Number(!!b.pinned)-Number(!!a.pinned));
-    feed.innerHTML=`${announcementStripHtml()}${rows.length?'<div class="list-label">最近会话</div>':''}${rows.map(c=>`<div class="conversation-row ${c.pinned?'pinned-row':''}"><button type="button" class="conversation ${state.activeId===c.id?'active':''}" data-action="open-chat" data-id="${esc(c.id)}" aria-label="与${esc(chatTitle(c))}聊天">${chatAvatar(c)}<span class="conversation-body"><span class="conversation-line"><span class="conversation-name">${esc(chatTitle(c))}${isGroup(c)?'<small class="group-tag">群聊</small>':''}${c.pinned?'<small class="quiet-icon">置顶</small>':''}</span><span class="conversation-time">${time(c.lastMessage?.createdAt)}</span></span><span class="conversation-line"><span class="conversation-preview">${c.muted?'[免打扰] ':''}${c.lastMessage?.senderId===state.user.id?'我：':''}${esc(c.lastMessage?.body||'打个招呼，开始聊天吧')}</span>${c.unread||c.markedUnread?`<span class="unread ${c.muted?'muted-unread':''}">${c.unread?(c.unread>99?'99+':c.unread):'•'}</span>`:''}</span></span></button><button class="icon-button row-more" data-action="chat-settings" data-id="${esc(c.id)}" aria-label="${esc(chatTitle(c))}的会话设置">${icon('more')}</button></div>`).join('')}${searchHitHtml(needle,rows.length)}`;
+    const announcement=(!needle||('企业公告 '+String(state.announcement?.title||'')).toLowerCase().includes(needle))?announcementConversationHtml():null;
+    const pinned=rows.filter(c=>c.pinned),normal=rows.filter(c=>!c.pinned);
+    let items=[...pinned.map(c=>({kind:'chat',c})),...normal.map(c=>({kind:'chat',c}))];
+    if(announcement){
+      const index=normal.findIndex(c=>(Number(Date.parse(c.lastMessage?.createdAt))||0)<announcement.at);
+      const insertAt=index<0?normal.length:index;
+      items=[...pinned.map(c=>({kind:'chat',c})),...normal.slice(0,insertAt).map(c=>({kind:'chat',c})),{kind:'announcement'},...normal.slice(insertAt).map(c=>({kind:'chat',c}))];
+    }
+    const rowsHtml=items.map(item=>item.kind==='announcement'?announcement.html:conversationRowHtml(item.c)).join('');
+    feed.innerHTML=`${items.length?'<div class="list-label">最近会话</div>':''}${rowsHtml}${searchHitHtml(needle,items.length)}`;
   }else if(state.tab==='contacts'){
     const contacts=state.contacts.filter(u=>!u.blocked&&(displayContact(u)+' '+u.displayName+' '+u.username).toLowerCase().includes(needle)).sort((a,b)=>Number(!!b.starred)-Number(!!a.starred)||displayContact(a).localeCompare(displayContact(b),'zh-CN'));
     feed.innerHTML=`<div class="contact-shortcuts"><button data-action="friend-requests">${icon('bell')}新的朋友 <b class="friend-badge" ${state.requests.incoming.length?'':'hidden'}>${state.requests.incoming.length||''}</b>${icon('arrow')}</button><button data-action="add-friend">${icon('plus')}添加好友${icon('arrow')}</button><button data-action="create-group">${icon('users')}发起群聊${icon('arrow')}</button><button data-action="blocked-list">${icon('shield')}黑名单${icon('arrow')}</button></div><div class="list-label">${contacts.length} 位好友</div>${contacts.map(u=>`<button class="conversation" data-action="contact-details" data-id="${esc(u.id)}" aria-label="查看${esc(displayContact(u))}的资料">${avatar(u)}<span class="conversation-body"><span class="conversation-name">${esc(displayContact(u))}${u.starred?'<small class="star-mark">★</small>':''}</span><span class="conversation-preview">@${esc(u.username)}</span></span>${icon('arrow')}</button>`).join('')||'<div class="empty-list"><b>把朋友加进来</b>通过账号或手机号添加好友，对方接受后会显示在这里。</div>'}`;
