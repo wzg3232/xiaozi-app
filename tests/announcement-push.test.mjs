@@ -249,3 +249,49 @@ test('publishing an announcement pushes to active recipients, respects personal 
   assert.equal(new Set(ids).size, 1);
   assert.notEqual(ids[0], firstNotifyId);
 });
+
+test('announcement do-not-disturb leaves regular chat push enabled', async () => {
+  const muted = await request('/api/announcements/settings', {
+    method: 'POST',
+    token: recipientB.token,
+    body: {pushNotificationsEnabled: false}
+  });
+  assert.equal(muted.status, 200);
+  assert.equal(muted.data.pushNotificationsEnabled, false);
+
+  const friendRequest = await request('/api/friend-requests', {
+    method: 'POST',
+    token: recipientA.token,
+    body: {identifier: recipientB.user.username}
+  });
+  assert.equal(friendRequest.status, 201, JSON.stringify(friendRequest.data));
+  const accepted = await request('/api/friend-requests/' + friendRequest.data.request.id + '/respond', {
+    method: 'POST',
+    token: recipientB.token,
+    body: {action: 'accept'}
+  });
+  assert.equal(accepted.status, 200);
+  const created = await request('/api/conversations', {
+    method: 'POST',
+    token: recipientA.token,
+    body: {userId: recipientB.user.id}
+  });
+  assert.equal(created.status, 200, JSON.stringify(created.data));
+  const conversationId = created.data.conversation.id;
+
+  pushRequests.length = 0;
+  const sent = await request('/api/conversations/' + conversationId + '/messages', {
+    method: 'POST',
+    token: recipientA.token,
+    body: {body: '公告免打扰不应影响普通聊天推送', clientId: 'announcement-dnd-chat-0001'}
+  });
+  assert.equal(sent.status, 201, JSON.stringify(sent.data));
+  await waitFor(() => pushRequests.length >= 1);
+  await tick(100);
+  assert.equal(pushRequests.length, 1, JSON.stringify(pushRequests));
+  assert.equal(pushRequests[0].payload.message.token[0], 'announcement-recipient-b-token-0001');
+  const data = JSON.parse(pushRequests[0].payload.message.android.data);
+  assert.equal(data.type, 'message');
+  assert.equal(data.conversationId, conversationId);
+  assert.equal((await request('/api/announcements/settings', {token: recipientB.token})).data.pushNotificationsEnabled, false);
+});

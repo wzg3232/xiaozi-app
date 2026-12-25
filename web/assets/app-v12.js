@@ -36,7 +36,7 @@ const configuredServer=native?(window.ICHAT_CONFIG?.serverUrl||''):'';
 const fixedServer=(native&&!!configuredServer&&window.ICHAT_CONFIG?.lockServer!==false)||(!native&&location.protocol==='https:');
 let apiBase=(!native&&location.protocol==='https:')?location.origin:configuredServer||localStorage.getItem('ichat.server')||(!native&&/^https?:$/.test(location.protocol)?location.origin:'');
 if(fixedServer)document.documentElement.classList.add('fixed-server');
-const state={token:null,user:null,tab:'chats',conversations:[],contacts:[],requests:{incoming:[],outgoing:[]},messages:[],activeId:null,hasMore:false,query:'',authMode:'login',online:new Set(),socket:null,connected:false,demo:false,sending:false,pendingDraft:null,pendingPhoto:null,uploading:false,drafts:new Map(),replyTo:null,pendingRich:null,page:null,historyJump:false,favorites:[],moments:[],hasMoreMoments:false,momentDraft:null,announcement:null,announcementNewCount:0,announcementItems:[],announcementDetailId:null,notificationsEnabled:false};
+const state={token:null,user:null,tab:'chats',conversations:[],contacts:[],requests:{incoming:[],outgoing:[]},messages:[],activeId:null,hasMore:false,query:'',authMode:'login',online:new Set(),socket:null,connected:false,demo:false,sending:false,pendingDraft:null,pendingPhoto:null,uploading:false,drafts:new Map(),replyTo:null,pendingRich:null,page:null,historyJump:false,favorites:[],moments:[],hasMoreMoments:false,momentDraft:null,announcement:null,announcementNewCount:0,announcementItems:[],announcementDetailId:null,announcementPushEnabled:true,notificationsEnabled:false};
 const mediaCache=new Map();
 const reminderSeen=new Set(),scheduleReminderSeen=new Set(),importantReminderSeen=new Set(),deliveredMessageIds=new Set();let reminderTimer,scheduleNoticeTimer,importantNoticeTimer;
 const messageNotice=document.createElement('div');messageNotice.id='message-notice';messageNotice.className='message-notice';messageNotice.hidden=true;messageNotice.setAttribute('role','status');messageNotice.setAttribute('aria-live','polite');document.body.append(messageNotice);
@@ -226,10 +226,14 @@ function scheduleMessageSearch(){clearTimeout(searchTimer);const q=state.query.t
 async function loadAnnouncement(){
   const ticket=sessionTicket();
   try{
-    const result=await api('/api/announcement');
+    const [result,settings]=await Promise.all([
+      api('/api/announcement'),
+      api('/api/announcements/settings').catch(()=>null)
+    ]);
     if(!sameSession(ticket))return;
     state.announcement=result.announcement||null;
     state.announcementNewCount=Number(result.newCount)||0;
+    if(settings)state.announcementPushEnabled=settings.pushNotificationsEnabled!==false;
     if(state.tab==='chats')renderList();
   }catch{}
 }
@@ -237,9 +241,11 @@ function announcementStripHtml(){
   const announcement=state.announcement;
   if(!announcement||!announcement.title)return '';
   const fresh=Number(state.announcementNewCount)||0;
-  const count=fresh>0?`<span class="announcement-strip-count" aria-label="${fresh}条新通知">${fresh>99?'99+':fresh}条新通知</span>`:'';
-  const label=fresh>0?`查看企业公告通知，${fresh}条新通知，最新：${announcement.title}`:`查看企业公告通知：${announcement.title}`;
-  return `<div class="announcement-strip"><button type="button" class="announcement-strip-main" data-action="open-announcement" aria-label="${esc(label)}">${icon('megaphone')}<span class="announcement-strip-label">企业公告</span>${count}<span class="announcement-strip-title">${esc(announcement.title)}</span></button><button type="button" class="announcement-strip-close" data-action="dismiss-announcement" aria-label="清空当前企业公告通知">${icon('close')}</button></div>`;
+  const muted=state.announcementPushEnabled===false;
+  const count=fresh>0?`<span class="announcement-strip-count${muted?' muted':''}" aria-label="${fresh}条新通知">${fresh>99?'99+':fresh}条新通知</span>`:'';
+  const tag=muted?'<span class="announcement-strip-mute">免打扰</span>':'';
+  const label=fresh>0?`查看企业公告通知${muted?'，已开启免打扰':''}，${fresh}条新通知，最新：${announcement.title}`:`查看企业公告通知${muted?'，已开启免打扰':''}：${announcement.title}`;
+  return `<div class="announcement-strip${muted?' muted':''}"><button type="button" class="announcement-strip-main" data-action="open-announcement" aria-label="${esc(label)}">${icon('megaphone')}<span class="announcement-strip-label">企业公告</span>${tag}${count}<span class="announcement-strip-title">${esc(announcement.title)}</span></button><button type="button" class="announcement-strip-close" data-action="dismiss-announcement" aria-label="清空当前企业公告通知">${icon('close')}</button></div>`;
 }
 function renderList(){
   const feed=document.querySelector('#sidebar-feed');if(!feed||!state.user)return;const needle=state.query.toLowerCase().trim();
@@ -397,8 +403,10 @@ function connectSocket(attempt=0){
   socket.addEventListener('message',event=>{if(state.socket!==socket||!sameSession(ticket))return;try{const data=JSON.parse(event.data);
     if(data.type==='session-replaced'){handleSessionReplaced();return;}
     if(data.type==='announcement-settings'){
+      state.announcementPushEnabled=data.pushNotificationsEnabled!==false;
       const toggle=featureDialog.querySelector('[data-announcement-push-mute]');
-      if(toggle)toggle.checked=data.pushNotificationsEnabled===false;
+      if(toggle)toggle.checked=!state.announcementPushEnabled;
+      if(state.tab==='chats')renderList();
       return;
     }
     if(data.type==='schedule-reminder'){window.dispatchEvent(new CustomEvent('ichat-schedule-reminder',{detail:data.reminder}));showScheduleReminder(data.reminder);return;}
@@ -437,7 +445,7 @@ function resumeAppConnection(){
 }
 window.iChatAppBackground=suspendAppConnection;
 window.iChatAppForeground=resumeAppConnection;
-async function startSession(){sessionReady=false;const ticket=sessionTicket();state.tab='chats';state.query='';state.page=null;state.announcement=null;renderShell();await Promise.all([refreshConversations(),relationships(),loadAnnouncement()]);assertSession(ticket);connectSocket();state.notificationsEnabled=localStorage.getItem('ichat.notifications.'+state.user.id)==='1';if(nativeTools.isNative)syncNotificationState().catch(()=>{});if(demoIdentity&&state.conversations.length&&query.get('goto')!=='energy')await openConversation(state.conversations[0].id);if(query.get('add'))addFriendDialog(query.get('add'));if(state.pendingOpenId){const id=state.pendingOpenId;state.pendingOpenId=null;if(state.conversations.some(c=>c.id===id))await openConversation(id);}sessionReady=true;if(pendingImportantItemId){const id=pendingImportantItemId;pendingImportantItemId=null;await openImportantItemFromAnywhere(id);}if(pendingAnnouncementId){const id=pendingAnnouncementId;pendingAnnouncementId=null;await openAnnouncementFromAnywhere(id);}}
+async function startSession(){sessionReady=false;const ticket=sessionTicket();state.tab='chats';state.query='';state.page=null;state.announcement=null;state.announcementPushEnabled=true;renderShell();await Promise.all([refreshConversations(),relationships(),loadAnnouncement()]);assertSession(ticket);connectSocket();state.notificationsEnabled=localStorage.getItem('ichat.notifications.'+state.user.id)==='1';if(nativeTools.isNative)syncNotificationState().catch(()=>{});if(demoIdentity&&state.conversations.length&&query.get('goto')!=='energy')await openConversation(state.conversations[0].id);if(query.get('add'))addFriendDialog(query.get('add'));if(state.pendingOpenId){const id=state.pendingOpenId;state.pendingOpenId=null;if(state.conversations.some(c=>c.id===id))await openConversation(id);}sessionReady=true;if(pendingImportantItemId){const id=pendingImportantItemId;pendingImportantItemId=null;await openImportantItemFromAnywhere(id);}if(pendingAnnouncementId){const id=pendingAnnouncementId;pendingAnnouncementId=null;await openAnnouncementFromAnywhere(id);}}
 function showConnection(){if(fixedServer)return;document.querySelector('#server-url').value=apiBase;document.querySelector('#connection-error').textContent='';document.querySelector('#connection-dialog').showModal();}
 /* FEATURE_IMPLEMENTATION_V12 */
 Object.assign(paths,{
@@ -666,6 +674,7 @@ function commentMoment(id){openDialog('写评论',`<form><label>评论<textarea 
 async function reminderSettingsDialog(){
   const ticket=sessionTicket(),stamp=dialogEpoch,permissions=await permissionStates();assertSession(ticket);if(stamp!==dialogEpoch)return;
   const announcementSettings=await api('/api/announcements/settings').catch(()=>null);assertSession(ticket);if(stamp!==dialogEpoch)return;
+  if(announcementSettings)state.announcementPushEnabled=announcementSettings.pushNotificationsEnabled!==false;
   if(nativeTools.isNative)state.notificationsEnabled=permissions.notificationsActive===true;
   const settings=reminderTools.readSettings(state.user.id),allowed=permissionValue(permissions.notifications)==='granted',announcementPushEnabled=announcementSettings?.pushNotificationsEnabled!==false;
   openDialog('消息提醒',`<p class="hint">有新消息时提醒你；正在阅读的会话、自己发送的消息和免打扰会话不打扰。</p><div class="reminder-options">${[['banner','应用内横幅','点按横幅可进入对应聊天'],['sound','应用内提示音','遵循手机音量与勿扰设置'],['vibration','应用内振动','需设备支持振动']].map(([key,label,help])=>`<label class="toggle-row"><span><b>${label}</b><small>${help}</small></span><input type="checkbox" name="reminder-${key}" data-reminder="${key}" ${settings[key]?'checked':''} aria-label="${label}"></label>`).join('')}</div><button class="button secondary full-width" data-action="test-reminder">试一下提醒</button><h3 class="setting-title">企业公告</h3><label class="toggle-row"><span><b>企业公告免打扰</b><small>开启后不再接收企业公告的手机系统推送；消息页提醒和工作台公告记录不受影响。</small></span><input type="checkbox" data-announcement-push-mute ${announcementPushEnabled?'':'checked'} aria-label="企业公告免打扰"></label><p class="hint">免打扰只关闭手机系统推送，消息页的公告提醒仍会保留。</p><h3 class="setting-title">${nativeTools.isNative?'安卓后台通知':'网页通知'}</h3><p class="hint">通知权限：${allowed?'已允许':'尚未允许'} · ${state.notificationsEnabled?'提醒已开启':'提醒未开启'}</p><button class="button full-width" data-action="toggle-notifications" data-value="${state.notificationsEnabled?'false':'true'}">${state.notificationsEnabled?'关闭后台消息提醒':nativeTools.isNative?'开启后台消息提醒':'开启网页消息提醒'}</button>${nativeTools.isNative?`<button class="text-button reminder-system" data-action="system-settings">系统通知设置</button><p class="hint background-limit-note">开启后可在后台接收系统通知，后台提示音与振动由系统通知设置控制。每次最长 5 小时；Android 15 每 24 小时后台同步累计最多 6 小时，系统停止后需重新开启，省电和强行停止会影响提醒。</p>`:'<p class="hint">网页通知需要保持页面打开，关闭浏览器后无法提醒。</p>'}`);
@@ -678,6 +687,8 @@ async function reminderSettingsDialog(){
     try{
       const result=await post('/api/announcements/settings',{pushNotificationsEnabled:!announcementToggle.checked});assertSession(ticket);
       announcementToggle.checked=result.pushNotificationsEnabled===false;
+      state.announcementPushEnabled=result.pushNotificationsEnabled!==false;
+      if(state.tab==='chats')renderList();
       notify(announcementToggle.checked?'已开启企业公告免打扰':'已关闭企业公告免打扰');
     }catch(error){
       if(!sameSession(ticket))return;
