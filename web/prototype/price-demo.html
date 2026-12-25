@@ -3,10 +3,12 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="color-scheme" content="only light">
 <title>小紫 · 电价预测（手机版）</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{touch-action:manipulation}
+html{color-scheme:light}
 html{scrollbar-width:none}html::-webkit-scrollbar{display:none}
 body{font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:#eae3ef;color:#4a3d52;display:flex;justify-content:center;padding:18px 10px 30px}
 .phone{width:390px;max-width:100%;background:#faf7fc;border-radius:38px;box-shadow:0 18px 50px rgba(80,50,100,.22);overflow:hidden;border:8px solid #2f2436;position:relative}
@@ -310,12 +312,11 @@ body.embed .wx-fs-body.wx-fs-land{padding-right:calc(20px + env(safe-area-inset-
 .wx-fs-side .wx-fs-ctlrow .sub-switch{flex:1 1 0;margin:0;max-width:none;min-width:0;height:28px;padding:0;box-sizing:border-box}
 .wx-fs-side .sub-switch{padding:0;border-radius:7px;gap:2px}
 .wx-fs-side .sub-switch button{padding:0 2px;font-size:11px;height:28px;line-height:26px;border-radius:7px}
-.wx-fs-side .wx-stack{margin:0;flex:0 0 auto;width:100%;max-width:none;box-sizing:border-box}
+.wx-fs-side .pt-modebar{margin:0;flex:0 0 auto;width:100%;max-width:none;box-sizing:border-box}
 /* 气象全屏：多天显示/叠加显示条挪到左图下方（对齐出清全屏左下模式条） */
-.wx-fs-body .wx-fs-main .wx-stack{margin:4px 0 2px;flex:0 0 auto;width:100%;max-width:none;box-sizing:border-box;padding:2px 0;border:0;background:transparent;border-radius:0;gap:6px;align-items:center;height:31px}
-.wx-fs-body .wx-fs-main .wx-stack button{flex:1 1 0;min-width:0;height:27px;padding:0 12px;font-size:10.5px;font-weight:600;line-height:1.3;border:1px solid #e9e8ea;background:#fcfcfc;border-radius:7px;color:#7a5f8a;letter-spacing:.3px;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center}
-.wx-fs-body .wx-fs-main .wx-stack button.on[data-s="multi"]{border-color:#c2e7b0;background:#f0f9eb;color:#3f8f2c}
-.wx-fs-body .wx-fs-main .wx-stack button.on[data-s="overlay"]{border-color:#c5dcf5;background:#f0f6fc;color:#2f6fb5}
+/* 气象全屏：模式条（缩放 + ⇄ 多天/叠加）在左图下方，与出清全屏左下模式条一致 */
+.wx-fs-body .wx-fs-main .pt-modebar{margin:4px 0 2px;flex:0 0 auto;width:100%;max-width:none;box-sizing:border-box}
+.wx-fs-mask .pt-clip.pt-modebar .pt-xmode{height:27px;font-size:11px;border-radius:8px}
 .wx-fs-side .wx-dl{height:28px;line-height:26px;padding:0 6px;flex:none;font-size:11px;border-radius:5px;display:inline-flex;align-items:center;white-space:nowrap}
 /* 横屏全屏普通态：顶行五键同一行并占满整行——中长期/短期自动撑满余宽、下载居中偏右、清屏/退出靠右（DOM 由 fsPlaceActs 搬入本行） */
 .wx-fs-body.wx-fs-land .wx-fs-ctlrow .wx-fs-acts{position:static;top:auto;right:auto;margin-left:auto;flex:none;align-self:center;gap:4px}
@@ -379,6 +380,10 @@ body.embed .wx-fs-mask:not(.wx-fs-curve):not(.wx-fs-data) .wx-fs-body.wx-fs-land
 .wx-fs-mask.wx-fs-curve #wxChart .wx-svg{border:0!important;border-radius:0!important}
 .wx-fs-mask.wx-fs-data .wx-fs-list{display:flex;min-height:0;flex:1 1 auto}
 .wx-chart-wrap{position:relative}
+/* 气象短期「多天显示」对齐出清：可横向缩放滚动的时间轴 + 固定纵轴 */
+#wxChart .wx-zd{position:relative}
+#wxChart .wx-zd .pt-zscroll{width:100%;overflow-y:hidden}
+#wxChart .wx-zd .pt-zinner{height:auto}  /* 覆盖电价 .pt-zd 的固定 130 高，按气象 svg 实际高度自适应，避免被纵向裁切 */
 .wx-chart-wrap .wx-overlay{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;overflow:visible}
 .wx-chart-wrap .wx-tip{position:absolute;display:none;z-index:6;pointer-events:none;background:rgba(255,255,255,.97);border:1px solid #d9c8e4;border-radius:8px;box-shadow:0 4px 14px rgba(80,50,100,.18);padding:7px 9px;font-size:9px;color:#5d4a68;line-height:1.7;min-width:126px;white-space:nowrap}
 .wx-chart-wrap .wx-tip .qt{font-weight:600;color:#72517f;border-bottom:1px solid #f0e8f4;padding-bottom:3px;margin-bottom:3px}
@@ -494,7 +499,7 @@ body.embed .wx-fs-mask:not(.wx-fs-curve):not(.wx-fs-data) .wx-fs-body.wx-fs-land
 
 /* ===== 手机上直接显示（embed 模）：去掉演示用的手机外壳，铺满真实屏幕 ===== */
 html.embed-root,html.embed-root body{height:100%;overflow:hidden}
-body.embed{display:block;padding:0;height:100dvh;max-height:100dvh;overflow:hidden;background:#faf7fc}
+body.embed{display:block;padding:0;height:100vh;height:100dvh;max-height:100vh;max-height:100dvh;overflow:hidden;background:#faf7fc}
 body.embed .phone{width:100%;max-width:none;height:100%;max-height:100dvh;border:0;border-radius:0;box-shadow:none;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top);overflow:hidden}
 body.embed .statusbar{display:none}
 body.embed .app-head{flex:0 0 auto;padding-top:10px}
@@ -503,7 +508,7 @@ body.embed .wb-back{font-size:12px}
 body.embed .tabs{flex:0 0 auto;padding-bottom:env(safe-area-inset-bottom)}
 /* 全屏（横屏看）在手机上也保留：直接铺满整个视口，不套假卡片 */
 body.embed .pt-fullscreen:not(.pt-fs-real){background:#fff;padding:0}
-body.embed .pt-fullscreen:not(.pt-fs-real) .pt-fs-card{border:0;border-radius:0;box-shadow:none;width:100vw;height:100dvh;max-height:none;aspect-ratio:auto}
+body.embed .pt-fullscreen:not(.pt-fs-real) .pt-fs-card{border:0;border-radius:0;box-shadow:none;width:100vw;height:100vh;height:100dvh;max-height:none;aspect-ratio:auto}
 body.embed .pt-fullscreen:not(.pt-fs-real) .pt-fs-status{display:none}
 /* 气象「全屏看图」在手机上也铺满整屏，不再是一个浮在半空的小卡片 */
 body.embed .wx-fs-mask{padding:0}
@@ -522,7 +527,7 @@ body.embed .wx-fs-body #wxChart{flex:0 0 auto;margin-top:0}
 .pt-fullscreen.pt-fs-fit .pt-fs-host{padding:14px 20px 18px}
 .pt-fullscreen .pt-fs-tip{display:none!important}
 /* 默认竖屏：真机横放但未点全屏时，整页保持竖屏（模拟原生竖屏锁定）；桌面手机框内由外壳控制方向，不受影响 */
-html.force-port body.embed .phone{position:fixed;left:50%;top:50%;width:100dvh;height:100dvw;max-width:none;max-height:none;transform:translate(-50%,-50%) rotate(90deg);transform-origin:center center;border-radius:0;box-shadow:none}
+html.force-port body.embed .phone{position:fixed;left:50%;top:50%;width:100vh;height:100vw;width:var(--fs-vp-h,100dvh);height:var(--fs-vp-w,100dvw);max-width:none;max-height:none;transform:translate(-50%,-50%) rotate(90deg);transform-origin:center center;border-radius:0;box-shadow:none}
 /* 全屏（横屏）按钮对齐规范：每行最右按钮右缘对齐内容右缘；同行按钮间距统一 */
 .pt-fullscreen .pt-hd-r{display:none}
 .pt-fullscreen:not(.pt-curve):not(.pt-data) .pt-chart-hd .pt-hd-l{flex:1 1 auto;min-width:0;width:100%;gap:4px}
@@ -533,7 +538,7 @@ html.force-port body.embed .phone{position:fixed;left:50%;top:50%;width:100dvh;h
 /* 窄横屏（<=839px）：顶部五键收成紧凑一列不溢出；6 个视图键改 3×2 等宽网格，两行右缘同样对齐 */
 /* 窄横屏（全屏舞台宽度<=839）：由 JS 按舞台实际宽度打 pt-fs-narrow 类；旋转舞台下媒体查询看到的是物理竖屏宽度，不能再用 @media width */
 .pt-fullscreen.pt-fs-narrow .pt-ylab{font-size:8px;min-width:0;flex:0 1 auto}
-.pt-fullscreen.pt-fs-narrow:not(.pt-curve):not(.pt-data) .pt-chart-hd .pt-hd-l{gap:2px;flex-wrap:nowrap}
+.pt-fullscreen.pt-fs-narrow:not(.pt-curve):not(.pt-data) .pt-chart-hd .pt-hd-l{gap:4px;flex-wrap:nowrap}
 .pt-fullscreen.pt-fs-narrow .pt-chart-hd .pt-hd-l .pt-win,.pt-fullscreen.pt-fs-narrow .pt-chart-hd .pt-hd-l .pt-dl{flex:none}
 .pt-fullscreen.pt-fs-narrow .pt-win-btn{font-size:8px;padding:0 1px;height:27px;line-height:25px;width:56px;justify-content:center;gap:1px;white-space:nowrap}
 .pt-fullscreen.pt-fs-narrow .pt-dl{font-size:10px;padding:0 4px;height:27px;line-height:25px;width:56px}
@@ -729,13 +734,11 @@ html.force-port body.embed .phone{position:fixed;left:50%;top:50%;width:100dvh;h
               <button data-p="short">短期</button>
             </div>
             <button class="wx-dl" id="wxDownload">↓ 下载</button>
-            <div class="sub-switch wx-stack" id="wxStack" style="display:none">
-              <button data-s="multi" class="on">多天显示</button>
-              <button data-s="overlay">叠加显示</button>
-            </div>
             <button class="wx-fs" id="wxFull">全屏</button>
           </div>
           <div id="wxChart"></div>
+          <!-- 短期模式条：对齐出清电价「多天显示」——左侧时间轴缩放（1×~4×），右侧 ⇄ 多天显示/叠加显示 -->
+          <div class="pt-clip pt-modebar" id="wxStack" style="display:none"></div>
           <div class="pt-tabs" id="wxEl">
             <button class="pt-tab on" data-e="sw">总辐照</button>
             <button class="pt-tab" data-e="temp">气温</button>
@@ -1281,6 +1284,23 @@ function buildWxXlsx(title, header, rows, cats, series){
 // 全屏工具条：绝对定位在顶行头栏右端（原「实际/预测」位置）；清屏隐藏右栏后沿用上次位置
 // 关键：旋转舞台（pt-fs-rot，把整张卡片 rotate(90deg)）下，getBoundingClientRect 给的是旋转后的视口坐标，
 // 不能直接当成卡片内 top/left；统一先换算回卡片本地坐标（未旋转时的坐标），再定位/量宽。
+// 全屏普通态顶行四键（粒度下拉/下载/清屏/退出）等宽：四键总宽（含3个间距）＝下方日期下拉框宽度
+function fsFitTopRow(ov,loc,bd,landNow){
+  const bar=ov.querySelector('.pt-fs-acts'),hdl=ov.querySelector('.pt-ls-side>.pt-chart-hd .pt-hd-l');
+  const winB=ov.querySelector('.pt-ls-side .pt-win-btn'),dlB=ov.querySelector('.pt-ls-side .pt-dl');
+  const bs=bar?[...bar.querySelectorAll('.pt-fs-act')]:[];
+  const dateF=ov.querySelector('.pt-ls-side .fs-date .dr-field')||ov.querySelector('.pt-ls-side .fs-date');
+  const reset=()=>{if(winB)winB.style.width='';if(dlB)dlB.style.width='';bs.forEach(b=>b.style.width='')};
+  const clear=ov.classList.contains('pt-curve')||ov.classList.contains('pt-data');
+  if(clear||!landNow||!bar||!hdl||!winB||!dlB||bs.length!==2||!dateF||!dateF.offsetWidth){reset();return null}
+  const dr=loc(dateF);if(!dr||!(dr.width>40)){reset();return null}
+  const gap=parseFloat(getComputedStyle(bar).columnGap)||4;
+  const gh=parseFloat(getComputedStyle(hdl).columnGap)||4;
+  const bw=Math.max(24,(dr.width-2*gap-gh)/4);
+  const px=bw.toFixed(2)+'px';
+  winB.style.width=px;dlB.style.width=px;bs.forEach(b=>b.style.width=px);
+  return {bw:bw,gap:gap,actsW:+(2*bw+gap).toFixed(2),right:dr.right};
+}
 function alignFsActs(ov){
   if(!ov)return;
   const bar=ov.querySelector('.pt-fs-acts'),hd=ov.querySelector('.pt-chart-hd'),card=ov.querySelector('.pt-fs-card');
@@ -1314,22 +1334,24 @@ function alignFsActs(ov){
     const bs=[...bar.querySelectorAll('.pt-fs-act')];
     const gap=parseFloat(getComputedStyle(bar).columnGap)||0;
     const col=getComputedStyle(bar).flexDirection==='column';
-    // 用 offsetWidth（布局宽）而不是 getBoundingClientRect().width，旋转后后者会变成布局高度
-    ov._actsW=col
-      ? Math.max.apply(null,bs.map(b=>Math.round(b.offsetWidth||0)))
-      : Math.round(bs.reduce((n,b)=>n+(b.offsetWidth||0),0)+gap*Math.max(0,bs.length-1));
     // 普通态横排：整组按钮（粒度下拉/下载/清屏/退出）右对齐到头栏右缘，间距统一 4px（头栏右侧用动态 padding 让出工具条宽度）；
     // 清屏态竖排锚定原栏右缘，顶部统一偏移 4px，保证清屏/退出与下方竖排键等距（5px）
     const clearMode=ov.classList.contains('pt-curve')||ov.classList.contains('pt-data');
     const dlBtn=ov.querySelector('#ptDownload');
     const dlR=dlBtn&&(dlBtn.offsetWidth||dlBtn.offsetHeight)?loc(dlBtn):null;
     const landNow=W>=H;  // 舞台是否横屏（本地尺寸；旋转时物理视口是竖的，不能用 innerWidth/innerHeight 判断）
+    const fit=fsFitTopRow(ov,loc,bd,landNow);  // 普通态四键等宽撑满日期下拉框宽度；清屏态自动还原
+    // 用 offsetWidth（布局宽）而不是 getBoundingClientRect().width，旋转后后者会变成布局高度
+    ov._actsW=fit?fit.actsW:(col
+      ? Math.max.apply(null,bs.map(b=>Math.round(b.offsetWidth||0)))
+      : Math.round(bs.reduce((n,b)=>n+(b.offsetWidth||0),0)+gap*Math.max(0,bs.length-1)));
     if(!clearMode && landNow && dlR && dlR.width){
       const d=dlR;
-      const bg=parseFloat(getComputedStyle(bar).columnGap)||0;
+      const bg=gap;
       ov._actsTop=Math.max(0,Math.round(d.top-bd));
-      ov._actsLeft=Math.max(0,Math.round(s.right-bd-ov._actsW));
-      hd.style.paddingRight=Math.round(ov._actsW+bg)+'px';
+      const lft=Math.max(0,(fit?fit.right:s.right)-bd-ov._actsW);
+      ov._actsLeft=fit?+lft.toFixed(2):Math.round(lft);
+      hd.style.paddingRight=(ov._actsW+bg).toFixed(2)+'px';
     }else{
       hd.style.paddingRight='';
       if(clearMode){
@@ -2324,7 +2346,7 @@ const WXDATA={"meta":{"source":"meter.zdflower.com 省级气象与电价预测�
   if(!provSel||!cards||!chartBox||!tableBox||!periodBox||!elBox)return;
   const DATA=WXDATA;
   const PROVS=Object.keys(DATA.provinces).map(code=>({code,name:DATA.provinces[code].name}));
-  const state={prov:'340000',period:'long',el:'sw',tableOpen:false,stack:'multi',dateOff:{}};  // stack：短期用「多天显示 / 叠加显示」；dateOff：叠加显示点日期图例隐藏当天曲线
+  const state={prov:'340000',period:'long',el:'sw',tableOpen:false,stack:'multi',dateOff:{},xZoom:1};  // stack：短期用「多天显示 / 叠加显示」；dateOff：叠加显示点日期图例隐藏当天曲线
   if(!DATA.provinces[state.prov])state.prov=PROVS[0].code;
   const EL={
     sw:{label:'总辐照',longUnit:'kWh/m²',shortUnit:'W/m²',color:'#0e9aa7'},
@@ -2397,7 +2419,12 @@ const WXDATA={"meta":{"source":"meter.zdflower.com 省级气象与电价预测�
     if(series.length>1){
       legend='<div class="wx-legend">'+series.map(se=>'<span class="pt-lg'+(se.hidden?' off':'')+'"'+(se.key!==undefined?' data-key="'+se.key+'"':'')+'><i style="border-color:'+se.color+';color:'+se.color+'"></i>'+se.label+(opt.name?' '+opt.name:'')+'</span>').join('')+'</div>';
     }
-    return legend+'<div class="wx-chart-wrap"><svg class="wx-svg" role="img" aria-label="省级气象走势" style="display:block;width:100%;height:'+H+'px;background:#fff;border:1px solid #eee7f2;border-radius:8px"></svg><svg class="wx-overlay" aria-hidden="true" style="display:block;width:100%;height:100%"></svg><div class="wx-tip"></div></div>';
+    const boxHtml='<div class="wx-chart-wrap"><svg class="wx-svg" role="img" aria-label="省级气象走势" style="display:block;width:100%;height:'+H+'px;background:#fff;border:1px solid #eee7f2;border-radius:8px"></svg><svg class="wx-overlay" aria-hidden="true" style="display:block;width:100%;height:100%"></svg><div class="wx-tip"></div></div>';
+    if(opt.zd){
+      const z=Math.max(1,Math.min(4,Number(opt.zoom)||1));
+      return legend+'<div class="wx-zd pt-zd"><div class="wx-zscroll pt-zscroll" id="wxZScroll"><div class="wx-zinner pt-zinner" style="width:'+(z*100)+'%">'+boxHtml+'</div></div><svg class="wx-yfix pt-yfix" aria-hidden="true"></svg></div>';
+    }
+    return legend+boxHtml;
   }
   function wxDraw(svg,series,unit,opt){
     opt=opt||{};
@@ -2426,8 +2453,9 @@ const WXDATA={"meta":{"source":"meter.zdflower.com 省级气象与电价预测�
     });
     const plotW=W-pad.l-pad.r;
     const crossDay=labels.some(t=>/日\d{1,2}:/.test(t||''));
-    const ticks=chartTickIndices(labels,n,plotW,crossDay?58:40);
-    ticks.forEach(i=>{const t=labels[i]||'';if(!t)return;const tw=Math.min(t.length,6)*5.2+2,x0=Math.min(Math.max(X(i),tw/2+2),W-tw/2-2);
+    const isoDay=labels.some(t=>/^\d{2}-\d{2} \d{2}:\d{2}$/.test(t||''));  // 多天显示 MM-DD HH:MM（与出清电价一致）
+    const ticks=chartTickIndices(labels,n,plotW,(crossDay||isoDay)?54:40);
+    ticks.forEach(i=>{const t=labels[i]||'';if(!t)return;const tw=(isoDay?t.length*5.2:Math.min(t.length,6)*5.2)+2,x0=Math.min(Math.max(X(i),tw/2+2),W-tw/2-2);
       s+='<text class="axis-label" x="'+x0.toFixed(1)+'" y="'+(H-6)+'" text-anchor="middle">'+t+'</text>'});
     const fin=v=>v!==null&&v!==undefined&&Number.isFinite(Number(v));
     // 先画线（遇空值断开，不跨缺口连线），再画空心圆点（点密时按最小间距抽稀）
@@ -2446,7 +2474,7 @@ const WXDATA={"meta":{"source":"meter.zdflower.com 省级气象与电价预测�
       s+='<circle cx="'+X(i).toFixed(1)+'" cy="'+Y(v).toFixed(1)+'" r="2.4" fill="#fff" stroke="'+se.color+'" stroke-width="1.4"/>';
     })});
     svg.innerHTML=s;
-    svg._geo={W:W,H:H,L:pad.l,R:pad.r,T:pad.t,B:pad.b,x:X,y:Y};
+    svg._geo={W:W,H:H,L:pad.l,R:pad.r,T:pad.t,B:pad.b,x:X,y:Y,min:sc.min,max:sc.max,step:sc.step};
     svg._redraw=()=>wxDraw(svg,series,unit,opt);
   }
   // 悬停读数：竖线 + 各序列圆点 + 跟随浮层，交互与出清电价、用户负荷页一致
@@ -2464,15 +2492,15 @@ const WXDATA={"meta":{"source":"meter.zdflower.com 省级气象与电价预测�
         se.hidden=!se.hidden;
         el.classList.toggle('off',!!se.hidden);
         if(series._wx)wxDraw(svg,series,series._wx.unit,series._wx.opt);
+        if(svg._yfix)svg._yfix();
         hide();
       };
     });
-    const geo=svg._geo;
-    if(!geo)return;
-    const W=geo.W,H=geo.H,L=geo.L,R=geo.R,T=geo.T,B=geo.B;
-    const X=geo.x,Y=geo.y;
+    if(!svg._geo)return;
     function hide(){ov.innerHTML='';tp.style.display='none'}
     function update(e){
+      const geo=svg._geo;if(!geo)return;
+      const W=geo.W,H=geo.H,L=geo.L,R=geo.R,T=geo.T,B=geo.B,X=geo.x,Y=geo.y;
       const box=svg.getBoundingClientRect();
       if(!box.width)return;
       const cx=e.clientX!==undefined?e.clientX:(e.touches&&e.touches[0]?e.touches[0].clientX:box.left);
@@ -2493,9 +2521,15 @@ const WXDATA={"meta":{"source":"meter.zdflower.com 省级气象与电价预测�
       ov.innerHTML=marks;
       tp.innerHTML='<div class="qt">'+(tip.t||'')+'</div>'+(tip.items||[]).filter(it=>!hiddenKeys[it[0]]).map(it=>'<div class="qr"><span class="qd" style="background:'+it[3]+'"></span>'+it[0]+'<span class="qv">'+it[1]+((it[2]&&it[1]!=='—')?' '+it[2]:'')+'</span></div>').join('');
       tp.style.display='block';
-      let left=box.width*frac+10;
-      if(left+tp.offsetWidth>box.width)left=box.width*frac-tp.offsetWidth-10;
-      tp.style.left=Math.max(0,left)+'px';
+      // 缩放后可横向滚动：浮层相对外层可视区定位，不随长图滚出屏幕
+      const wr=wrap.getBoundingClientRect(),outer=host.querySelector('.wx-zd');
+      const visL=outer?outer.getBoundingClientRect().left-wr.left:0;
+      const visW=outer?outer.clientWidth:wr.width;
+      const px=cx-wr.left;
+      let left=px+10;
+      if(left+tp.offsetWidth>visL+visW)left=px-tp.offsetWidth-10;
+      left=Math.max(visL,Math.min(left,visL+visW-tp.offsetWidth));
+      tp.style.left=left+'px';
       tp.style.top='4px';  /* 与出清电价、用户负荷页一致：浮层固定在图表上沿 */
     }
     wrap.addEventListener('mousemove',update);
@@ -2503,6 +2537,73 @@ const WXDATA={"meta":{"source":"meter.zdflower.com 省级气象与电价预测�
     wrap.addEventListener('touchstart',e=>update(e),{passive:true});
     wrap.addEventListener('touchmove',e=>update(e),{passive:true});
     wrap.addEventListener('touchend',hide);
+  }
+  // 气象短期多天显示：时间轴缩放（1×~4×，对齐出清电价）+ 横向滚动 + 固定纵轴；按钮在底部模式条
+  function bindWxZoom(host){
+    const zScroll=host.querySelector('.pt-zscroll'),zInner=host.querySelector('.pt-zinner'),yFix=host.querySelector('.pt-yfix');
+    const svg=host.querySelector('.wx-svg'),tp=host.querySelector('.wx-tip'),ovEl=host.querySelector('.wx-overlay');
+    if(!zScroll||!zInner||!svg)return;
+    let level=Math.max(1,Math.min(4,Number(state.xZoom)||1));
+    const drawYFix=()=>{
+      const geo=svg._geo;
+      if(!yFix||!geo||level<=1){if(yFix){yFix.style.display='none';yFix.innerHTML=''};return}
+      const YW=geo.L,Hh=geo.H;
+      yFix.setAttribute('viewBox','0 0 '+YW+' '+Hh);yFix.style.width=YW+'px';yFix.style.height=Hh+'px';
+      let out='<rect x="0" y="0" width="'+YW+'" height="'+Hh+'" fill="#fff"/>';
+      for(let v=geo.min;v<=geo.max+geo.step*1e-6;v+=geo.step){
+        const yy=geo.y(v).toFixed(1);
+        out+='<line x1="'+(geo.L-5)+'" y1="'+yy+'" x2="'+geo.L+'" y2="'+yy+'" stroke="#eee9f2" stroke-width="1"/>';
+        out+='<text class="axis-label" x="'+(geo.L-6)+'" y="'+(Number(yy)+3).toFixed(1)+'" text-anchor="end">'+axisNum(v,geo.step)+'</text>';
+      }
+      yFix.innerHTML=out;yFix.style.display='block';
+    };
+    const syncBtns=()=>{
+      const zlv=document.querySelector('#wxStack .pt-zlv');if(zlv)zlv.textContent=level+'×';
+      document.querySelectorAll('#wxStack .pt-zb').forEach(b=>{const d=Number(b.dataset.xz);b.disabled=d<0?level<=1:level>=4});
+    };
+    const hide=()=>{if(ovEl)ovEl.innerHTML='';if(tp)tp.style.display='none'};
+    const applyZoom=(z,opts)=>{
+      opts=opts||{};
+      z=Math.max(1,Math.min(4,Math.round(z*2)/2));
+      if(z===level&&opts.force!==true)return;
+      const oldMax=zScroll.scrollWidth-zScroll.clientWidth;
+      const frac=opts.anchor!=null?opts.anchor:(oldMax>0?zScroll.scrollLeft/oldMax:0);
+      level=z;state.xZoom=z;
+      zInner.style.width=(z*100)+'%';
+      const max=zScroll.scrollWidth-zScroll.clientWidth;
+      if(max<=0)zScroll.scrollLeft=0;
+      else if(opts.anchor!=null)zScroll.scrollLeft=Math.max(0,Math.min(max,Math.round(frac*zScroll.scrollWidth-(opts.pad||0))));
+      else zScroll.scrollLeft=Math.max(0,Math.min(max,Math.round(frac*max)));
+      if(svg._redraw)svg._redraw();
+      drawYFix();syncBtns();hide();
+    };
+    host._wxZoom=applyZoom;
+    svg._yfix=drawYFix;
+    syncBtns();drawYFix();
+    let pinch=null;
+    const pinchDist=ts=>Math.hypot(ts[0].clientX-ts[1].clientX,ts[0].clientY-ts[1].clientY);
+    zScroll.addEventListener('touchstart',e=>{
+      if(e.touches.length===2){
+        const r=zScroll.getBoundingClientRect();
+        const midX=(e.touches[0].clientX+e.touches[1].clientX)/2;
+        pinch={d:pinchDist(e.touches)||1,z:level,anchor:(midX-r.left+zScroll.scrollLeft)/Math.max(1,zScroll.scrollWidth),pad:midX-r.left};
+      }
+    },{passive:true});
+    zScroll.addEventListener('touchmove',e=>{
+      if(pinch&&e.touches.length===2){
+        e.preventDefault();
+        const z=Math.max(1,Math.min(4,Math.round(pinch.z*pinchDist(e.touches)/pinch.d*2)/2));
+        if(z!==level)applyZoom(z,{anchor:pinch.anchor,pad:pinch.pad});
+      }
+    },{passive:false});
+    const endPinch=e=>{if(!e.touches||e.touches.length<2)pinch=null};
+    zScroll.addEventListener('touchend',endPinch);zScroll.addEventListener('touchcancel',endPinch);
+    zScroll.addEventListener('wheel',e=>{
+      if(level<=1)return;
+      const d=Math.abs(e.deltaY)>Math.abs(e.deltaX)?e.deltaY:e.deltaX;if(!d)return;
+      const before=zScroll.scrollLeft;zScroll.scrollLeft+=d;
+      if(zScroll.scrollLeft!==before)e.preventDefault();
+    },{passive:false});
   }
   function table(unitNote,head,rows){
     return '<p style="font-size:9px;color:#9a8aa4;margin:0 0 4px;line-height:1.5">'+unitNote+'</p>'
@@ -2545,7 +2646,11 @@ const WXDATA={"meta":{"source":"meter.zdflower.com 省级气象与电价预测�
     if(tableWrap)tableWrap.style.display=fsOpen?'flex':(state.tableOpen?'block':'none');
     if(stackBox){
       stackBox.style.display=state.period==='short'?'flex':'none';  // 只在短期出现，与平台一致
-      [...stackBox.querySelectorAll('button')].forEach(b=>b.classList.toggle('on',b.dataset.s===state.stack));
+      if(state.period==='short'){
+        const z=Math.max(1,Math.min(4,Number(state.xZoom)||1)),ov=state.stack==='overlay';
+        stackBox.innerHTML='<span class="pt-zctl"><button type="button" class="pt-zb" data-xz="-1" aria-label="缩小时间轴" title="缩小时间轴"'+(z<=1?' disabled':'')+'>−</button><span class="pt-zlv">'+z+'×</span><button type="button" class="pt-zb" data-xz="1" aria-label="放大时间轴" title="放大时间轴（放大后可左右滑动看时段）"'+(z>=4?' disabled':'')+'>＋</button></span>'
+          +'<button type="button" class="pt-xmode '+(ov?'overlay':'multi')+'" id="wxXMode" data-s="'+(ov?'multi':'overlay')+'" aria-pressed="'+(ov?'false':'true')+'" title="'+(ov?'当前：叠加显示（每天一条线叠在 24 小时轴上）· 点击切到多天显示（日期顺排在时间轴上）':'当前：多天显示（日期顺排在时间轴上）· 点击切到叠加显示（每天一条线叠在 24 小时轴上）')+'"><span class="pt-xm-ic" aria-hidden="true">⇄</span>'+(ov?'叠加显示':'多天显示')+'</button>';
+      }
     }
     if(fsOpen){
       const t=document.getElementById('wxFsTitle'),pv=DATA.provinces[state.prov];
@@ -2646,18 +2751,18 @@ const WXDATA={"meta":{"source":"meter.zdflower.com 省级气象与电价预测�
         const pick=(d,hh)=>hourly.filter(r=>r.t.slice(0,5)===d&&r.t.slice(6)===hh)[0]||null;
         const series=days.map((d,k)=>({key:d,label:d,color:DAY[k%DAY.length],data:hours.map(hh=>{const r=pick(d,hh);return r?r[state.el]:null})}));
         const tips=hours.map(hh=>({t:hh,items:days.map((d,k)=>{const r=pick(d,hh);return [d,fmtNum(r?r[state.el]:null,''),el.shortUnit,DAY[k%DAY.length]]})}));
-        chartBox.innerHTML=chart(series,el.shortUnit,{labels:hours,marks:[0,6,12,18,23],dots:true,h:vh,name:el.label});
-        bindHover(chartBox,series,tips,vh);
+        chartBox.innerHTML=chart(series,el.shortUnit,{labels:hours,marks:[0,6,12,18,23],dots:true,h:vh,name:el.label,zd:true,zoom:state.xZoom});
+        bindHover(chartBox,series,tips,vh);bindWxZoom(chartBox);
       }else{
-        // 多天显示：整段时间一条连续曲线（与平台「多天显示」一致）
+        // 多天显示：整段时间一条连续曲线（与出清电价「多天显示」一致：MM-DD HH:MM 时间轴 + 可缩放横滑）
         const series=[{label:el.label+'（'+el.shortUnit+'）',color:el.color,data:hourly.map(r=>r[state.el])}];
-        const labels=hourly.map(r=>r.t.slice(3,5)+'日'+r.t.slice(6));
+        const labels=hourly.map(r=>r.t.slice(0,5)+' '+r.t.slice(6));
         const tips=hourly.map(r=>({t:r.t,color:el.color,items:[
           [el.label,fmtNum(r[state.el],''),el.shortUnit,el.color]
         ]}));
         const mid=Math.round((hourly.length-1)/2);
-        chartBox.innerHTML=chart(series,el.shortUnit,{labels:labels,marks:[0,mid,hourly.length-1],dots:true,h:vh});
-        bindHover(chartBox,series,tips,vh);
+        chartBox.innerHTML=chart(series,el.shortUnit,{labels:labels,marks:[0,mid,hourly.length-1],dots:true,h:vh,zd:true,zoom:state.xZoom});
+        bindHover(chartBox,series,tips,vh);bindWxZoom(chartBox);
       }
       tableBox.innerHTML=table('单位：W/m² · °C · m/s · mm/h',['时间','总辐照','气温','风速','降水'],
         hourly.map(r=>[r.t,fmtNum(r.sw,''),fmtNum(r.temp,''),fmtNum(r.wind,''),fmtNum(r.rain,'')]));
@@ -2671,13 +2776,13 @@ const WXDATA={"meta":{"source":"meter.zdflower.com 省级气象与电价预测�
       chartBox.insertBefore(tt,chartBox.firstChild);
     }
   }
-  provSel.onchange=()=>{state.prov=provSel.value;state.dateOff={};DR.close();initDate();render()};
+  provSel.onchange=()=>{state.prov=provSel.value;state.dateOff={};state.xZoom=1;DR.close();initDate();render()};
   if(tableToggle)tableToggle.onclick=()=>{state.tableOpen=!state.tableOpen;render()};
   periodBox.onclick=e=>{
     const b=e.target.closest('button[data-p]');if(!b)return;
     const np=b.dataset.p;
     if(np!==state.period){
-      state.period=np;state.dateOff={};
+      state.period=np;state.dateOff={};state.xZoom=1;
       // 切口径时同步日期选择：保留两者都覆盖的已选日期；若当前所选日期在新口径下全无数据（如长期选了 12-30 再切短期），自动落到新口径的可用区间（短期=12-14~12-15）
       const av=availDates();
       let keep=[...applied].filter(d=>av.indexOf(d)>=0);
@@ -2692,6 +2797,12 @@ const WXDATA={"meta":{"source":"meter.zdflower.com 省级气象与电价预测�
     render();
   };
   if(stackBox)stackBox.onclick=e=>{
+    const zb=e.target.closest('.pt-zb');
+    if(zb){
+      const d=Number(zb.dataset.xz);
+      if(chartBox&&chartBox._wxZoom)chartBox._wxZoom((state.xZoom||1)+d);
+      return;
+    }
     const b=e.target.closest('button[data-s]');if(!b)return;
     if(state.stack!==b.dataset.s){state.stack=b.dataset.s;state.dateOff={};}
     render();
@@ -3330,15 +3441,16 @@ const WXDATA={"meta":{"source":"meter.zdflower.com 省级气象与电价预测�
     const bd=parseFloat(getComputedStyle(card).borderTopWidth)||0;
     const clear=ov.classList.contains('pt-curve')||ov.classList.contains('pt-data');
     const sideB=loc(ov.querySelector('.pt-ls-side')),hdB=loc(hd);
+    const fit=fsFitTopRow(ov,loc,bd,W>=H);  // 普通态四键等宽撑满日期下拉框宽度；清屏态自动还原
     if(!clear&&hdB){
       const bs=[...bar.querySelectorAll('.pt-fs-act')];
       const gap=parseFloat(getComputedStyle(bar).columnGap)||0;
-      const w=Math.round(bs.reduce((n,b)=>n+(b.offsetWidth||0),0)+gap*Math.max(0,bs.length-1));
+      const w=fit?fit.actsW:Math.round(bs.reduce((n,b)=>n+(b.offsetWidth||0),0)+gap*Math.max(0,bs.length-1));
       // 与出清电价全屏同一行口径：按钮顶线对齐粒度下拉框顶线（不是头栏外框），右缘贴右栏内容右缘，头栏右留白=按钮组宽+4px 间距
       const winB=loc(ov.querySelector('.pt-ls-side #dcWinWrap'));
       const topRef=winB||hdB;
       bar.style.width=w+'px';
-      bar.style.left=Math.max(0,Math.round(hdB.right-bd-w))+'px';
+      bar.style.left=fit?Math.max(0,(fit.right-bd-w)).toFixed(2)+'px':Math.max(0,Math.round(hdB.right-bd-w))+'px';
       bar.style.top=Math.max(0,Math.round(topRef.top-bd+(winB?0:2)))+'px';
       if(hd)hd.style.paddingRight=(w+gap)+'px';
     }else if(sideB){
@@ -3502,8 +3614,12 @@ const WXDATA={"meta":{"source":"meter.zdflower.com 省级气象与电价预测�
     return {W:W,H:H,rot:rot,scale:sc,tf:'translate(-50%,-50%) rotate('+(rot?90:0)+'deg) scale('+(Math.round(sc*10000)/10000)+')'};
   };
   window.__ORI_SYNC=function(){
+    var vw=window.innerWidth||0,vh=window.innerHeight||0;
+    // 用 JS 实测的视口像素兜底：老内核浏览器不支持 dvh/dvw 时，强制竖屏旋转仍能铺满整屏而不被裁切
+    var rs=document.documentElement.style;
+    if(vw>0&&vh>0){rs.setProperty('--fs-vp-w',vw+'px');rs.setProperty('--fs-vp-h',vh+'px')}
     var fsOpen=!!document.querySelector('.pt-fullscreen,.wx-fs-mask.on');
-    document.documentElement.classList.toggle('force-port',!!(topMob&&!fsOpen&&window.innerWidth>window.innerHeight));
+    document.documentElement.classList.toggle('force-port',!!(topMob&&!fsOpen&&vw>vh));
   };
   window.addEventListener('resize',window.__ORI_SYNC);
   window.addEventListener('orientationchange',function(){setTimeout(window.__ORI_SYNC,300)});
