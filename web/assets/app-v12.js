@@ -260,7 +260,7 @@ function conversationRowHtml(c){
 }
 function announcementActions(){
   const ticket=sessionTicket();
-  openDialog('企业公告',`<p class="setting-title">企业公告</p><form><label class="toggle-row"><span>置顶聊天</span><input type="checkbox" name="pinned" ${state.announcementPinned?'checked':''}></label><label class="toggle-row"><span>消息免打扰</span><input type="checkbox" name="muted" ${state.announcementPushEnabled===false?'checked':''}></label><button type="button" class="setting-link" data-action="open-announcement-history"><span>查看全部公告</span>${icon('arrow')}</button>${dialogActions('保存设置')}</form><button type="button" class="text-button danger-text full-width" data-action="dismiss-announcement">清除提醒</button>`);
+  openDialog('企业公告',`<form><label class="toggle-row"><span>置顶聊天</span><input type="checkbox" name="pinned" ${state.announcementPinned?'checked':''}></label><label class="toggle-row"><span>消息免打扰</span><input type="checkbox" name="muted" ${state.announcementPushEnabled===false?'checked':''}></label><button type="button" class="setting-link" data-action="open-announcement-history"><span>查看全部公告</span>${icon('arrow')}</button>${dialogActions('保存设置')}</form><button type="button" class="text-button danger-text full-width" data-action="dismiss-announcement">清除提醒</button>`);
   formHandler(async data=>{
     const result=await post('/api/announcements/settings',{pinned:data.has('pinned'),pushNotificationsEnabled:!data.has('muted')});assertSession(ticket);
     state.announcementPinned=!!result.pinned;
