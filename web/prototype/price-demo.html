@@ -217,22 +217,24 @@ th{color:#806a8b;font-weight:600;background:#faf6fc;position:sticky;top:0}
 .pt-tab.on{background:#409eff;border-color:#409eff;color:#fff;font-weight:600}
 .pt-dl{margin-left:auto;flex:none;white-space:nowrap;border:1px solid #e2d6ec;background:#fff;color:#5d4a68;border-radius:5px;padding:5px 9px;font-size:9px;cursor:pointer;font-family:inherit}
 /* 出清电价 / 用户负荷页头栏同一套：单位标签 + 粒度下拉 + 下载 + 实际/预测/全屏 挤进一行，收紧内边距与间距，两页按钮尺寸一致 */
-/* 竖屏主页同词按钮全站同尺寸：实际/预测=--hd-tog，全屏=--hd-full，下载=60×23（四板块一致） */
-/* 出清电价：实际/预测/全屏 三键等宽、填满右侧剩余行宽，按钮间距固定（hd-r gap:3px） */
-#sub-price .pt-chart-hd .pt-toggle,#sub-price .pt-chart-hd .pt-full{flex:1 1 0;min-width:0;width:auto;height:23px;box-sizing:border-box;padding:0;display:inline-flex;align-items:center;justify-content:center}
-/* 用户负荷 / 披露：同词按钮沿用统一固定尺寸 */
-#sub-userload .pt-chart-hd .pt-toggle{flex:0 0 var(--hd-tog);width:var(--hd-tog);height:23px;box-sizing:border-box;padding:0;display:inline-flex;align-items:center;justify-content:center}
-#sub-userload .pt-chart-hd .pt-full,#sub-disclosure .pt-chart-hd .pt-full{flex:0 0 var(--hd-full);width:var(--hd-full);height:23px;box-sizing:border-box;padding:0;display:inline-flex;align-items:center;justify-content:center}
-#sub-price .pt-chart-hd .pt-hd-l,#sub-price .pt-chart-hd .pt-hd-r,#sub-userload .pt-chart-hd .pt-hd-l,#sub-userload .pt-chart-hd .pt-hd-r,#sub-disclosure .pt-chart-hd .pt-hd-l,#sub-disclosure .pt-chart-hd .pt-hd-r{gap:3px}
-#sub-price .pt-chart-hd .pt-hd-l,#sub-userload .pt-chart-hd .pt-hd-l,#sub-disclosure .pt-chart-hd .pt-hd-l{gap:2px}
+/* 竖屏主页顶行统一：同功能按钮同尺寸（下载/时间粒度 60×23，实际/预测/全屏 高 23 宽 --hd-btn），同排按钮间距统一 2px */
+#sub-price .pt-chart-hd .pt-toggle,#sub-price .pt-chart-hd .pt-full,
+#sub-userload .pt-chart-hd .pt-toggle,#sub-userload .pt-chart-hd .pt-full{flex:1 1 0;min-width:0;width:auto;height:23px;box-sizing:border-box;padding:0;display:inline-flex;align-items:center;justify-content:center}
+/* 披露数据只有「全屏」：与同功能按钮同尺寸，紧跟「下载」不靠右飞 */
+#sub-disclosure .pt-chart-hd .pt-full{flex:0 0 var(--hd-btn);width:var(--hd-btn);height:23px;box-sizing:border-box;padding:0;display:inline-flex;align-items:center;justify-content:center}
+/* 三页左栏同宽靠右：下拉/下载右对齐，三键起点三页一致，按钮间不再出现忽大忽小的中缝 */
+#sub-price .pt-chart-hd .pt-hd-l,#sub-userload .pt-chart-hd .pt-hd-l,#sub-disclosure .pt-chart-hd .pt-hd-l{min-width:171.4px}
+#sub-price .pt-chart-hd .pt-hd-l .pt-win,#sub-userload .pt-chart-hd .pt-hd-l .pt-win,#sub-disclosure .pt-chart-hd .pt-hd-l .pt-win{margin-left:auto}
+#sub-price .pt-chart-hd .pt-hd-l .pt-dl,#sub-userload .pt-chart-hd .pt-hd-l .pt-dl,#sub-disclosure .pt-chart-hd .pt-hd-l .pt-dl{margin-left:0}
+#sub-price .pt-chart-hd .pt-hd-l,#sub-price .pt-chart-hd .pt-hd-r,#sub-userload .pt-chart-hd .pt-hd-l,#sub-userload .pt-chart-hd .pt-hd-r,#sub-disclosure .pt-chart-hd .pt-hd-l,#sub-disclosure .pt-chart-hd .pt-hd-r{gap:2px}
 #sub-price .pt-chart-hd .pt-win-btn,#sub-userload .pt-chart-hd .pt-win-btn,#sub-disclosure .pt-chart-hd .pt-win-btn{width:60px;height:23px;padding:0 2px;gap:2px;justify-content:center;line-height:1.3}
 #sub-price .pt-chart-hd .pt-dl,#sub-userload .pt-chart-hd .pt-dl,#sub-disclosure .pt-chart-hd .pt-dl{width:60px;height:23px;padding:0;display:inline-flex;align-items:center;justify-content:center}
 #sub-price .pt-chart-hd,#sub-userload .pt-chart-hd,#sub-disclosure .pt-chart-hd{gap:2px}
-/* 两页同一口径：右侧「实际/预测/全屏」摊满整行余量，消掉下载与它们之间的空白 */
+/* 出清/负荷：三键等分剩余行宽（左栏对齐后两页三键同宽）；披露：全屏紧跟下载，从与其它页首键相同位置起排 */
 #sub-price .pt-chart-hd .pt-hd-r,#sub-userload .pt-chart-hd .pt-hd-r,#sub-disclosure .pt-chart-hd .pt-hd-r{flex:1 1 auto;justify-content:flex-end}
-#sub-price .pt-chart-hd .pt-hd-r>.pt-toggle,#sub-price .pt-chart-hd .pt-hd-r>.pt-full{flex:1 1 0;width:auto;min-width:0}
-#sub-userload .pt-chart-hd .pt-hd-r>.pt-toggle{flex:0 0 var(--hd-tog);width:var(--hd-tog)}
-#sub-userload .pt-chart-hd .pt-hd-r>.pt-full{flex:0 0 var(--hd-full);width:var(--hd-full)}
+#sub-disclosure .pt-chart-hd .pt-hd-r{justify-content:flex-start}
+#sub-price .pt-chart-hd .pt-hd-r>.pt-toggle,#sub-price .pt-chart-hd .pt-hd-r>.pt-full,
+#sub-userload .pt-chart-hd .pt-hd-r>.pt-toggle,#sub-userload .pt-chart-hd .pt-hd-r>.pt-full{flex:1 1 0;width:auto;min-width:0}
 .pt-table-toggle{width:100%;border:1px solid #e2d6ec;background:#faf6fc;color:#7b238c;border-radius:6px;padding:6px;font-size:9px;font-family:inherit;cursor:pointer;margin-top:5px}
 .pt-table-toggle.on{background:#f3e8fa;font-weight:600}
 /* 普通页（非全屏）四个视图按钮：摊满整行、略放大，并收紧与「详细数据」之间的上下空隙（仅作用于 qResult/ulResult 宿主，不影响全屏） */
@@ -251,7 +253,7 @@ th{color:#806a8b;font-weight:600;background:#faf6fc;position:sticky;top:0}
 .pt-empty{text-align:center;color:#a093aa;font-size:9px;padding:8px;line-height:1.6}
 .pt-clip{text-align:center;color:#7a5f8a;font-size:9px;padding:3px 6px;margin:2px 0;background:#f7f2fa;border-radius:5px}
 /* 走势这一行：中长期/短期 + 下载 + 多天/叠加 + 全屏。两组切换等宽（按钮也跟着一样宽），按钮比原来加长 */
-.wx-srow{display:flex;align-items:center;gap:4px;margin:10px 0 8px}
+.wx-srow{display:flex;align-items:center;gap:2px;margin:10px 0 8px}
 .wx-srow .sub-switch{min-width:0;margin:0;padding:0;gap:0;height:23px;align-items:center;box-sizing:border-box;border-radius:7px}
 .wx-period{flex:0 1 112px;max-width:112px}
 .wx-stack{flex:0 1 112px;max-width:112px;gap:0;padding:0}
@@ -263,7 +265,7 @@ th{color:#806a8b;font-weight:600;background:#faf6fc;position:sticky;top:0}
 .wx-fs{color:#7b238c;padding:0 10px;margin-left:auto}
 .wx-srow .wx-dl,.wx-srow .wx-fs{height:23px;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box}
 .wx-srow .wx-dl{flex:0 0 60px;width:60px;padding:0}  /* 与出清/负荷/披露的「↓ 下载」同尺寸 60×23 */
-.wx-srow .wx-fs{flex:0 0 var(--hd-full);width:var(--hd-full);padding:0}  /* 与四板块「全屏」同尺寸 */
+.wx-srow .wx-fs{flex:0 0 var(--hd-btn);width:var(--hd-btn);padding:0}  /* 与四板块「全屏」同尺寸 */
 .wx-srow .wx-period{margin-left:auto}  /* 单位居左，中长期/短期 + 下载 + 全屏 一组靠右 */
 .wx-srow .wx-fs{margin-left:0}
 .wx-srow .wx-ylab{display:inline-flex;align-items:baseline;gap:3px;font-size:9px;color:#9a89a4;white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis;line-height:1.2}
@@ -284,6 +286,8 @@ th{color:#806a8b;font-weight:600;background:#faf6fc;position:sticky;top:0}
 .wx-fs-mask.wx-fs-fit{inset:auto;left:50%;top:50%;padding:0;background:#fff;overflow:hidden;transform-origin:center center}
 .wx-fs-mask.wx-fs-fit .wx-fs-card{width:100%;height:100%;max-height:none;border-radius:0;box-shadow:none}
 .wx-fs-card{width:min(100%,760px);max-height:100%;background:#fff;border-radius:14px;box-shadow:0 20px 60px rgba(0,0,0,.45);display:flex;flex-direction:column;overflow:hidden}
+/* 电脑浏览器（非手机、非 fit 全屏）看省级气象全屏时：用横向大卡片，避免 760×满高 的竖长窄幅图 */
+@media (min-width:900px){.wx-fs-mask:not(.wx-fs-fit):not(.wx-fs-rot) .wx-fs-card{width:min(100%,1120px);height:min(100%,640px)}}
 .wx-fs-hd{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;border-bottom:1px solid #f1e9f5;font-size:11px;font-weight:600;color:#7b238c}
 .wx-fs-hd button{border:1px solid #e2d6ec;background:#fff;color:#5d4a68;border-radius:6px;padding:5px 11px;font-size:10px;font-family:inherit;cursor:pointer}
 .wx-fs-body{flex:0 1 auto;min-height:0;padding:10px 10px 14px;display:flex;flex-direction:column;gap:8px;overflow:auto}
@@ -319,8 +323,8 @@ body.embed .wx-fs-body.wx-fs-land{padding-right:calc(20px + env(safe-area-inset-
 .wx-fs-side #wxDateDD .dr-field{height:32px;font-size:11px}
 .wx-fs-side .wx-fs-ctl{display:flex;flex-direction:column;gap:0;flex:none;margin-top:2px}
 .wx-fs-side .wx-fs-ctlrow{display:flex;align-items:center;gap:4px;padding-top:2px}
-.wx-fs-side .wx-fs-ctlrow .sub-switch{flex:1 1 0;margin:0;max-width:none;min-width:0;height:28px;padding:0;box-sizing:border-box}
-.wx-fs-side .sub-switch{padding:0;border-radius:7px;gap:2px}
+.wx-fs-side .wx-fs-ctlrow .sub-switch{flex:2 1 4px;margin:0;max-width:none;min-width:0;height:28px;padding:0;box-sizing:border-box}
+.wx-fs-side .sub-switch{padding:0;border-radius:7px;gap:4px}
 .wx-fs-side .sub-switch button{padding:0 2px;font-size:11px;height:28px;line-height:26px;border-radius:7px}
 .wx-fs-side .pt-modebar{margin:0;flex:0 0 auto;width:100%;max-width:none;box-sizing:border-box}
 /* 气象全屏：多天显示/叠加显示条挪到左图下方（对齐出清全屏左下模式条） */
@@ -328,8 +332,13 @@ body.embed .wx-fs-body.wx-fs-land{padding-right:calc(20px + env(safe-area-inset-
 .wx-fs-body .wx-fs-main .pt-modebar{margin:4px 0 2px;flex:0 0 auto;width:100%;max-width:none;box-sizing:border-box}
 .wx-fs-mask .pt-clip.pt-modebar .pt-xmode{height:27px;font-size:11px;border-radius:8px}
 .wx-fs-side .wx-dl{height:28px;line-height:26px;padding:0 6px;flex:none;font-size:11px;border-radius:5px;display:inline-flex;align-items:center;white-space:nowrap}
-/* 横屏全屏普通态：顶行五键同一行并占满整行——中长期/短期自动撑满余宽、下载居中偏右、清屏/退出靠右（DOM 由 fsPlaceActs 搬入本行） */
-.wx-fs-body.wx-fs-land .wx-fs-ctlrow .wx-fs-acts{position:static;top:auto;right:auto;margin-left:auto;flex:none;align-self:center;gap:4px}
+/* 横屏全屏普通态：顶行五键（中长期/短期/↓下载/清屏▾/退出）用 5 等分网格——五键严格同宽同高 28、间距统一 4px 并占满整行；DOM 由 fsPlaceActs 搬入本行 */
+.wx-fs-body.wx-fs-land .wx-fs-ctlrow{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;align-items:center;padding-top:2px}
+.wx-fs-body.wx-fs-land .wx-fs-ctlrow .sub-switch{grid-column:span 2;display:grid;grid-template-columns:1fr 1fr;gap:4px;height:28px;align-items:stretch;padding:0;margin:0;border-radius:7px}
+.wx-fs-body.wx-fs-land .wx-fs-ctlrow .wx-dl{grid-column:span 1;width:100%;min-width:0;height:28px;padding:0;box-sizing:border-box;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;line-height:1;font-size:11px}
+.wx-fs-body.wx-fs-land .wx-fs-ctlrow .wx-fs-acts{position:static;top:auto;right:auto;margin:0;grid-column:span 2;display:grid;grid-template-columns:1fr 1fr;gap:4px;align-items:stretch;min-width:0}
+.wx-fs-body.wx-fs-land .wx-fs-ctlrow .wx-fs-clear{display:flex;min-width:0}
+.wx-fs-body.wx-fs-land .wx-fs-ctlrow .sub-switch button,.wx-fs-body.wx-fs-land .wx-fs-ctlrow .wx-fs-act{flex:1 1 0;min-width:0;width:100%;height:28px;padding:0;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;text-align:center;line-height:1;font-size:11px;border-radius:6px}
 .wx-fs-side #wxTableWrap{margin-top:0!important;flex:1 1 auto;min-height:0;flex-direction:column;overflow:hidden}
 .wx-fs-side #wxTable{display:flex;flex-direction:column;flex:1 1 auto;min-height:0}
 .wx-fs-side #wxTable>div{max-height:none!important;min-height:0;flex:1 1 auto;overflow:auto!important}
@@ -537,11 +546,10 @@ body.embed .wx-fs-body #wxChart{flex:0 0 auto;margin-top:0}
 .pt-fullscreen.pt-fs-fit .pt-fs-host{padding:14px 20px 18px}
 .pt-fullscreen .pt-fs-tip{display:none!important}
 /* 默认竖屏：真机横放但未点全屏时，整页保持竖屏（模拟原生竖屏锁定）；桌面手机框内由外壳控制方向，不受影响 */
-/* 竖屏主页顶行同词按钮统一尺寸（实际/预测、全屏）；375 窄屏按出清剩余宽度等比缩小 */
-:root{--hd-tog:41px;--hd-full:43px}
-@media (max-width:380px){:root{--hd-tog:36px;--hd-full:38px}}
-@media (max-width:360px){:root{--hd-tog:31px;--hd-full:32px}}  /* 360 小屏再收一点，避免出清/负荷顶行溢出 */
-@media (max-width:360px){:root{--hd-tog:31px;--hd-full:32px}}  /* 360 小屏再收一点，避免出清/负荷顶行溢出 */
+/* 竖屏主页顶行统一尺寸变量：实际/预测/全屏 共用同一宽度（高 23）；375 / 360 小屏按出清剩余宽度等比缩小 */
+:root{--hd-btn:42px}
+@media (max-width:380px){:root{--hd-btn:37px}}
+@media (max-width:360px){:root{--hd-btn:32px}}
 html.force-port body.embed .phone{position:fixed;left:50%;top:50%;width:100vh;height:100vw;width:var(--fs-vp-h,100dvh);height:var(--fs-vp-w,100dvw);max-width:none;max-height:none;transform:translate(-50%,-50%) rotate(90deg);transform-origin:center center;border-radius:0;box-shadow:none}
 /* 全屏（横屏）按钮对齐规范：每行最右按钮右缘对齐内容右缘；同行按钮间距统一 */
 .pt-fullscreen .pt-hd-r{display:none}
