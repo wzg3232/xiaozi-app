@@ -5,13 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no">
 <meta name="color-scheme" content="only light">
 <title>小紫 · 电价预测（手机版）</title>
+<link rel="icon" href="data:,">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{touch-action:manipulation}
 html{color-scheme:light}
 html{scrollbar-width:none}html::-webkit-scrollbar{display:none}
 body{font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:#eae3ef;color:#4a3d52;display:flex;justify-content:center;padding:18px 10px 30px}
-.phone{width:390px;max-width:100%;background:#faf7fc;border-radius:38px;box-shadow:0 18px 50px rgba(80,50,100,.22);overflow:hidden;border:8px solid #2f2436;position:relative}
+.phone{width:406px;max-width:100%;background:#faf7fc;border-radius:38px;box-shadow:0 18px 50px rgba(80,50,100,.22);overflow:hidden;border:8px solid #2f2436;position:relative}
 .statusbar{height:34px;background:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 20px;font-size:11px;font-weight:600;color:#4a3d52}
 .statusbar .icons{display:flex;gap:5px;align-items:center}
 .app-head{background:#fff;padding:12px 18px 12px;border-bottom:1px solid #efe6f4;display:flex;align-items:center;gap:10px}
@@ -65,14 +66,14 @@ th{color:#806a8b;font-weight:600;background:#faf6fc;position:sticky;top:0}
 .entry-card .tx b{display:block;font-size:12px;color:#6b4a7a;margin-bottom:2px}
 .entry-card .tx span{font-size:9px;color:#9585a0}
 .entry-card .arw{margin-left:auto;color:#9a8aa4;font-size:16px}
-.qform{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:8px 0 14px}
+.qform{display:grid;grid-template-columns:1fr 1fr;gap:3px;margin:6px 0 6px}
 .qform .wide{grid-column:1/-1}
 .qform label{font-size:10px;color:#806a8b;display:block;margin-bottom:4px}
 .qform select{width:100%;height:34px;padding:0 30px 0 10px;border:1px solid #dcdfe6;border-radius:4px;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23c0c4cc' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 11px center/11px 11px;color:#606266;font-size:13px;font-family:inherit;outline:none;-webkit-appearance:none;appearance:none}
 .qform select:hover{border-color:#c0c4cc}
 .qform select:focus{border-color:#b98fd0}
 /* 选择时间：对齐平台网页的 Element Plus 日期范围选择器（日历图标 + 起止日期 + 破折号） */
-.dr-wrap{position:relative;margin:6px 0 7px}
+.dr-wrap{position:relative;margin:4px 0 6px}
 .dr-wrap>label{font-size:10px;color:#806a8b;display:block;margin-bottom:4px}
 .dr-field{width:100%;height:34px;display:flex;align-items:center;gap:6px;padding:0 10px 0 9px;border:1px solid #dcdfe6;border-radius:4px;background:#fff;color:#606266;font-size:13px;font-family:inherit;cursor:pointer;text-align:left;line-height:1}
 .dr-field:hover{border-color:#c0c4cc}
@@ -217,17 +218,32 @@ th{color:#806a8b;font-weight:600;background:#faf6fc;position:sticky;top:0}
 .pt-tab.on{background:#409eff;border-color:#409eff;color:#fff;font-weight:600}
 .pt-dl{margin-left:auto;flex:none;white-space:nowrap;border:1px solid #e2d6ec;background:#fff;color:#5d4a68;border-radius:5px;padding:5px 9px;font-size:9px;cursor:pointer;font-family:inherit}
 /* 出清电价 / 用户负荷页头栏同一套：单位标签 + 粒度下拉 + 下载 + 实际/预测/全屏 挤进一行，收紧内边距与间距，两页按钮尺寸一致 */
-#sub-price .pt-chart-hd .pt-toggle,#sub-userload .pt-chart-hd .pt-toggle{padding:4px 5px}
-#sub-price .pt-chart-hd .pt-full,#sub-userload .pt-chart-hd .pt-full,#sub-disclosure .pt-chart-hd .pt-full{padding:4px 6px}
-#sub-disclosure .pt-chart-hd .pt-full{flex:0 0 54.9px;width:54.9px;height:23px;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center}
-#sub-price .pt-chart-hd .pt-hd-l,#sub-price .pt-chart-hd .pt-hd-r,#sub-userload .pt-chart-hd .pt-hd-l,#sub-userload .pt-chart-hd .pt-hd-r,#sub-disclosure .pt-chart-hd .pt-hd-l,#sub-disclosure .pt-chart-hd .pt-hd-r{gap:3px}
-#sub-price .pt-chart-hd .pt-hd-l,#sub-userload .pt-chart-hd .pt-hd-l,#sub-disclosure .pt-chart-hd .pt-hd-l{gap:2px}
+/* 竖屏主页顶行统一：同功能按钮同尺寸（下载/时间粒度 60×23，实际/预测/全屏 高 23 宽 --hd-btn），同排按钮间距统一 2px */
+#sub-price .pt-chart-hd .pt-toggle,#sub-price .pt-chart-hd .pt-full,
+#sub-userload .pt-chart-hd .pt-toggle,#sub-userload .pt-chart-hd .pt-full{flex:1 1 0;min-width:0;width:auto;height:23px;box-sizing:border-box;padding:0;display:inline-flex;align-items:center;justify-content:center}
+/* 披露数据只有「全屏」：与同功能按钮同尺寸，紧跟「下载」不靠右飞 */
+#sub-disclosure .pt-chart-hd .pt-full{flex:0 0 var(--hd-btn);width:var(--hd-btn);height:23px;box-sizing:border-box;padding:0;display:inline-flex;align-items:center;justify-content:center}
+/* 三页左栏同宽靠右：下拉/下载右对齐，三键起点三页一致，按钮间不再出现忽大忽小的中缝 */
+#sub-price .pt-chart-hd .pt-hd-l,#sub-userload .pt-chart-hd .pt-hd-l,#sub-disclosure .pt-chart-hd .pt-hd-l{min-width:calc(111.4px + var(--hd-dl))}
+#sub-price .pt-chart-hd .pt-hd-l .pt-win,#sub-userload .pt-chart-hd .pt-hd-l .pt-win,#sub-disclosure .pt-chart-hd .pt-hd-l .pt-win{margin-left:auto}
+#sub-price .pt-chart-hd .pt-hd-l .pt-dl,#sub-userload .pt-chart-hd .pt-hd-l .pt-dl,#sub-disclosure .pt-chart-hd .pt-hd-l .pt-dl{margin-left:0}
+#sub-price .pt-chart-hd .pt-hd-l,#sub-price .pt-chart-hd .pt-hd-r,#sub-userload .pt-chart-hd .pt-hd-l,#sub-userload .pt-chart-hd .pt-hd-r,#sub-disclosure .pt-chart-hd .pt-hd-l,#sub-disclosure .pt-chart-hd .pt-hd-r{gap:2px}
 #sub-price .pt-chart-hd .pt-win-btn,#sub-userload .pt-chart-hd .pt-win-btn,#sub-disclosure .pt-chart-hd .pt-win-btn{width:60px;height:23px;padding:0 2px;gap:2px;justify-content:center;line-height:1.3}
-#sub-price .pt-chart-hd .pt-dl,#sub-userload .pt-chart-hd .pt-dl,#sub-disclosure .pt-chart-hd .pt-dl{width:60px;height:23px;padding:0;display:inline-flex;align-items:center;justify-content:center}
+#sub-price .pt-chart-hd .pt-dl,#sub-userload .pt-chart-hd .pt-dl,#sub-disclosure .pt-chart-hd .pt-dl{width:var(--hd-dl);height:23px;padding:0;display:inline-flex;align-items:center;justify-content:center}
 #sub-price .pt-chart-hd,#sub-userload .pt-chart-hd,#sub-disclosure .pt-chart-hd{gap:2px}
-/* 两页同一口径：右侧「实际/预测/全屏」摊满整行余量，消掉下载与它们之间的空白 */
+/* 出清/负荷：三键等分剩余行宽（左栏对齐后两页三键同宽）；披露：全屏紧跟下载，从与其它页首键相同位置起排 */
 #sub-price .pt-chart-hd .pt-hd-r,#sub-userload .pt-chart-hd .pt-hd-r,#sub-disclosure .pt-chart-hd .pt-hd-r{flex:1 1 auto;justify-content:flex-end}
-#sub-price .pt-chart-hd .pt-hd-r>.pt-toggle,#sub-price .pt-chart-hd .pt-hd-r>.pt-full,#sub-userload .pt-chart-hd .pt-hd-r>.pt-toggle,#sub-userload .pt-chart-hd .pt-hd-r>.pt-full{flex:1 1 0}
+#sub-disclosure .pt-chart-hd .pt-hd-r{justify-content:flex-start}
+/* 披露：下拉跟随单位居左，下载+全屏作为一组靠右贴行尾（下载在左、全屏在右，间距 2px） */
+#sub-disclosure .pt-chart-hd .pt-hd-l{min-width:0;flex:1 1 auto}
+#sub-disclosure .pt-chart-hd .pt-hd-l .pt-win{margin-left:0}
+#sub-disclosure .pt-chart-hd .pt-hd-l .pt-dl{margin-left:auto}
+#sub-disclosure .pt-chart-hd .pt-hd-r{flex:0 0 auto;justify-content:flex-end}#sub-price .pt-chart-hd .pt-hd-r>.pt-toggle,#sub-price .pt-chart-hd .pt-hd-r>.pt-full,
+#sub-userload .pt-chart-hd .pt-hd-r>.pt-toggle,#sub-userload .pt-chart-hd .pt-hd-r>.pt-full{flex:1 1 0;width:auto;min-width:0}
+/* 宽屏机型（>390）：出清/负荷右侧三键不再随行宽拉伸，固定按 --hd-btn（宽度不够时等比收缩），与气象/披露同尺寸，四页「全屏」在任意机型宽度一致 */
+#sub-price .pt-chart-hd .pt-hd-r,#sub-userload .pt-chart-hd .pt-hd-r{flex:0 1 auto;min-width:0}
+#sub-price .pt-chart-hd .pt-hd-r>.pt-toggle,#sub-price .pt-chart-hd .pt-hd-r>.pt-full,
+#sub-userload .pt-chart-hd .pt-hd-r>.pt-toggle,#sub-userload .pt-chart-hd .pt-hd-r>.pt-full{flex:0 1 var(--hd-btn);width:var(--hd-btn)}
 .pt-table-toggle{width:100%;border:1px solid #e2d6ec;background:#faf6fc;color:#7b238c;border-radius:6px;padding:6px;font-size:9px;font-family:inherit;cursor:pointer;margin-top:5px}
 .pt-table-toggle.on{background:#f3e8fa;font-weight:600}
 /* 普通页（非全屏）四个视图按钮：摊满整行、略放大，并收紧与「详细数据」之间的上下空隙（仅作用于 qResult/ulResult 宿主，不影响全屏） */
@@ -246,8 +262,8 @@ th{color:#806a8b;font-weight:600;background:#faf6fc;position:sticky;top:0}
 .pt-empty{text-align:center;color:#a093aa;font-size:9px;padding:8px;line-height:1.6}
 .pt-clip{text-align:center;color:#7a5f8a;font-size:9px;padding:3px 6px;margin:2px 0;background:#f7f2fa;border-radius:5px}
 /* 走势这一行：中长期/短期 + 下载 + 多天/叠加 + 全屏。两组切换等宽（按钮也跟着一样宽），按钮比原来加长 */
-.wx-srow{display:flex;align-items:center;gap:4px;margin:10px 0 8px}
-.wx-srow .sub-switch{min-width:0;margin:0;padding:0;gap:0;height:23px;align-items:center;box-sizing:border-box;border-radius:7px}
+.wx-srow{display:flex;align-items:center;gap:2px;margin:10px 0 8px}
+.wx-srow .sub-switch{min-width:0;margin:0;padding:0;gap:2px;height:23px;align-items:center;box-sizing:border-box;border-radius:7px}
 .wx-period{flex:0 1 112px;max-width:112px}
 .wx-stack{flex:0 1 112px;max-width:112px;gap:0;padding:0}
 .wx-period button,.wx-stack button{flex:1 1 0;min-width:0;height:23px;display:inline-flex;align-items:center;justify-content:center;padding:0 2px;box-sizing:border-box;border-radius:6px;text-align:center}
@@ -256,15 +272,20 @@ th{color:#806a8b;font-weight:600;background:#faf6fc;position:sticky;top:0}
 .wx-dl,.wx-fs{flex:none;height:35px;box-sizing:border-box;white-space:nowrap;border:1px solid #e2d6ec;background:#fff;border-radius:7px;font-family:inherit;font-size:9px;cursor:pointer}
 .wx-dl{color:#5d4a68;padding:0 9px}
 .wx-fs{color:#7b238c;padding:0 10px;margin-left:auto}
-.wx-srow .wx-dl,.wx-srow .wx-fs{height:23px;display:inline-flex;align-items:center;justify-content:center}
-.wx-srow .wx-fs{flex:0 0 52.8px;width:52.8px}
+.wx-srow .wx-dl,.wx-srow .wx-fs{height:23px;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box}
+.wx-srow .wx-dl{flex:0 0 var(--hd-dl);width:var(--hd-dl);padding:0;margin-left:auto}  /* 与出清/负荷/披露的「↓ 下载」同尺寸（收窄，宽度由 --hd-dl 统一控制）；下载是右侧按钮组的起点 */
+.wx-srow .wx-fs{flex:0 0 var(--hd-btn);width:var(--hd-btn);padding:0;font-size:10px}  /* 与四板块「全屏」同尺寸（--hd-btn 四页一致；中长期/短期各一个键宽） */
+.wx-srow .wx-period{margin-left:0;flex:0 0 calc(var(--hd-btn) * 2 + 2px);width:calc(var(--hd-btn) * 2 + 2px);max-width:none}  /* 单位居左，下载 + 中长期/短期 + 全屏 一组靠右；框内两键与框外按钮间隙同为 2px */
+.wx-srow .wx-fs{margin-left:0}
+.wx-srow .wx-ylab{display:inline-flex;align-items:baseline;gap:3px;font-size:9px;color:#9a89a4;white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis;line-height:1.2}
+.wx-srow .wx-ylab .pt-ylab-u{color:#7f6f8b}
 .wx-dl:active,.wx-fs:active{background:#f6f0fa}
 /* 要素切换挪到图下方，沿用出清电价预测那排按钮的样子，四个等分 */
 #wxEl{margin:8px 0 0;gap:5px}
 #wxEl .pt-tab{flex:1 1 0;min-width:0;text-align:center;padding:6px 4px;font-size:9px}
 #wxEl .pt-tab.on{background:#7b238c;border-color:#7b238c;color:#fff;font-weight:600}
 /* 全屏看图：把要素按钮、曲线、区间提示搬进全屏卡片，退出时原位放回 */
-.wx-fs-mask{position:fixed;inset:0;z-index:120;background:rgba(32,22,42,.78);display:none;align-items:center;justify-content:center;padding:10px}
+.wx-fs-mask{position:fixed;inset:0;z-index:120;background:#fff;display:none;align-items:center;justify-content:center;padding:0}
 .wx-fs-mask.on{display:flex}
 .wx-fs-tip{display:none!important}
 .wx-fs-tip b{color:#ffd166}
@@ -273,7 +294,8 @@ th{color:#806a8b;font-weight:600;background:#faf6fc;position:sticky;top:0}
 .wx-fs-mask.wx-fs-rot .wx-fs-card{width:100%;height:100%;max-height:none;border-radius:0;box-shadow:none}body.embed .wx-fs-mask.wx-fs-rot .wx-fs-card{width:100%;height:100%}
 .wx-fs-mask.wx-fs-fit{inset:auto;left:50%;top:50%;padding:0;background:#fff;overflow:hidden;transform-origin:center center}
 .wx-fs-mask.wx-fs-fit .wx-fs-card{width:100%;height:100%;max-height:none;border-radius:0;box-shadow:none}
-.wx-fs-card{width:min(100%,760px);max-height:100%;background:#fff;border-radius:14px;box-shadow:0 20px 60px rgba(0,0,0,.45);display:flex;flex-direction:column;overflow:hidden}
+.wx-fs-card{width:100%;height:100%;max-height:none;background:#fff;border-radius:0;box-shadow:none;display:flex;flex-direction:column;overflow:hidden}
+/* 电脑浏览器（非手机、非 fit 全屏）看省级气象全屏时：用横向大卡片，避免 760×满高 的竖长窄幅图 */
 .wx-fs-hd{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;border-bottom:1px solid #f1e9f5;font-size:11px;font-weight:600;color:#7b238c}
 .wx-fs-hd button{border:1px solid #e2d6ec;background:#fff;color:#5d4a68;border-radius:6px;padding:5px 11px;font-size:10px;font-family:inherit;cursor:pointer}
 .wx-fs-body{flex:0 1 auto;min-height:0;padding:10px 10px 14px;display:flex;flex-direction:column;gap:8px;overflow:auto}
@@ -309,8 +331,8 @@ body.embed .wx-fs-body.wx-fs-land{padding-right:calc(20px + env(safe-area-inset-
 .wx-fs-side #wxDateDD .dr-field{height:32px;font-size:11px}
 .wx-fs-side .wx-fs-ctl{display:flex;flex-direction:column;gap:0;flex:none;margin-top:2px}
 .wx-fs-side .wx-fs-ctlrow{display:flex;align-items:center;gap:4px;padding-top:2px}
-.wx-fs-side .wx-fs-ctlrow .sub-switch{flex:1 1 0;margin:0;max-width:none;min-width:0;height:28px;padding:0;box-sizing:border-box}
-.wx-fs-side .sub-switch{padding:0;border-radius:7px;gap:2px}
+.wx-fs-side .wx-fs-ctlrow .sub-switch{flex:2 1 4px;margin:0;max-width:none;min-width:0;height:28px;padding:0;box-sizing:border-box}
+.wx-fs-side .sub-switch{padding:0;border-radius:7px;gap:4px}
 .wx-fs-side .sub-switch button{padding:0 2px;font-size:11px;height:28px;line-height:26px;border-radius:7px}
 .wx-fs-side .pt-modebar{margin:0;flex:0 0 auto;width:100%;max-width:none;box-sizing:border-box}
 /* 气象全屏：多天显示/叠加显示条挪到左图下方（对齐出清全屏左下模式条） */
@@ -318,8 +340,13 @@ body.embed .wx-fs-body.wx-fs-land{padding-right:calc(20px + env(safe-area-inset-
 .wx-fs-body .wx-fs-main .pt-modebar{margin:4px 0 2px;flex:0 0 auto;width:100%;max-width:none;box-sizing:border-box}
 .wx-fs-mask .pt-clip.pt-modebar .pt-xmode{height:27px;font-size:11px;border-radius:8px}
 .wx-fs-side .wx-dl{height:28px;line-height:26px;padding:0 6px;flex:none;font-size:11px;border-radius:5px;display:inline-flex;align-items:center;white-space:nowrap}
-/* 横屏全屏普通态：顶行五键同一行并占满整行——中长期/短期自动撑满余宽、下载居中偏右、清屏/退出靠右（DOM 由 fsPlaceActs 搬入本行） */
-.wx-fs-body.wx-fs-land .wx-fs-ctlrow .wx-fs-acts{position:static;top:auto;right:auto;margin-left:auto;flex:none;align-self:center;gap:4px}
+/* 横屏全屏普通态：顶行五键（中长期/短期/↓下载/清屏▾/退出）用 5 等分网格——五键严格同宽同高 28、间距统一 4px 并占满整行；DOM 由 fsPlaceActs 搬入本行 */
+.wx-fs-body.wx-fs-land .wx-fs-ctlrow{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;align-items:center;padding-top:2px}
+.wx-fs-body.wx-fs-land .wx-fs-ctlrow .sub-switch{grid-column:span 2;display:grid;grid-template-columns:1fr 1fr;gap:4px;height:28px;align-items:stretch;padding:0;margin:0;border-radius:7px}
+.wx-fs-body.wx-fs-land .wx-fs-ctlrow .wx-dl{grid-column:span 1;width:100%;min-width:0;height:28px;padding:0;box-sizing:border-box;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;line-height:1;font-size:11px}
+.wx-fs-body.wx-fs-land .wx-fs-ctlrow .wx-fs-acts{position:static;top:auto;right:auto;margin:0;grid-column:span 2;display:grid;grid-template-columns:1fr 1fr;gap:4px;align-items:stretch;min-width:0}
+.wx-fs-body.wx-fs-land .wx-fs-ctlrow .wx-fs-clear{display:flex;min-width:0}
+.wx-fs-body.wx-fs-land .wx-fs-ctlrow .sub-switch button,.wx-fs-body.wx-fs-land .wx-fs-ctlrow .wx-fs-act{flex:1 1 0;min-width:0;width:100%;height:28px;padding:0;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;text-align:center;line-height:1;font-size:11px;border-radius:6px}
 .wx-fs-side #wxTableWrap{margin-top:0!important;flex:1 1 auto;min-height:0;flex-direction:column;overflow:hidden}
 .wx-fs-side #wxTable{display:flex;flex-direction:column;flex:1 1 auto;min-height:0}
 .wx-fs-side #wxTable>div{max-height:none!important;min-height:0;flex:1 1 auto;overflow:auto!important}
@@ -527,6 +554,10 @@ body.embed .wx-fs-body #wxChart{flex:0 0 auto;margin-top:0}
 .pt-fullscreen.pt-fs-fit .pt-fs-host{padding:14px 20px 18px}
 .pt-fullscreen .pt-fs-tip{display:none!important}
 /* 默认竖屏：真机横放但未点全屏时，整页保持竖屏（模拟原生竖屏锁定）；桌面手机框内由外壳控制方向，不受影响 */
+/* 竖屏主页顶行统一尺寸变量：下载收窄为 --hd-dl（46/42/40），其余键统一 --hd-btn（58.9/55.2/50.9，高 23）：出清/负荷三键等分、气象三键各一 --hd-btn、披露全屏一 --hd-btn，四页同词同尺寸；下载省出的宽度由其余键补满 */
+:root{--hd-btn:58.9px;--hd-dl:46px}
+@media (max-width:389px){:root{--hd-btn:55.2px;--hd-dl:42px}}
+@media (max-width:360px){:root{--hd-btn:50.9px;--hd-dl:40px}}
 html.force-port body.embed .phone{position:fixed;left:50%;top:50%;width:100vh;height:100vw;width:var(--fs-vp-h,100dvh);height:var(--fs-vp-w,100dvw);max-width:none;max-height:none;transform:translate(-50%,-50%) rotate(90deg);transform-origin:center center;border-radius:0;box-shadow:none}
 /* 全屏（横屏）按钮对齐规范：每行最右按钮右缘对齐内容右缘；同行按钮间距统一 */
 .pt-fullscreen .pt-hd-r{display:none}
@@ -729,11 +760,12 @@ html.force-port body.embed .phone{position:fixed;left:50%;top:50%;width:100vh;he
             <button class="dr-field" id="wxDdTrigger" type="button"></button>
           </div>
           <div class="wx-srow">
+            <span class="wx-ylab" id="wxYlab" aria-label="当前要素单位"></span>
+            <button class="wx-dl" id="wxDownload">↓ 下载</button>
             <div class="sub-switch wx-period" id="wxPeriod">
               <button data-p="long" class="on">中长期</button>
               <button data-p="short">短期</button>
             </div>
-            <button class="wx-dl" id="wxDownload">↓ 下载</button>
             <button class="wx-fs" id="wxFull">全屏</button>
           </div>
           <div id="wxChart"></div>
@@ -1487,10 +1519,7 @@ function renderPlatform(host,prov,dates,curView,state){
     ?'<button type="button" class="pt-xmode '+(isMulti?'multi':'overlay')+'" id="ptXMode" aria-pressed="'+(isMulti?'true':'false')+'" title="'+(isMulti?'当前：多天显示（日期顺排在时间轴上）· 点击切到叠加显示（每天一条线叠在 24 小时轴上）':'当前：叠加显示（每天一条线叠在 24 小时轴上）· 点击切到多天显示（日期顺排在时间轴上）')+'"><span class="pt-xm-ic" aria-hidden="true">⇄</span>'+(isMulti?'多天显示':'叠加显示')+'</button>'
     :'';
   // 底部条改为「多天显示 / 叠加显示」切换键（不再显示 N 天·N 点文案）；缩放控件保留在左侧
-  const clipped='<div class="pt-clip pt-modebar">'
-    +'<span class="pt-zctl"><button type="button" class="pt-zb" data-xz="-1" aria-label="缩小时间轴" title="缩小时间轴"'+(xZoomInit<=1?' disabled':'')+'>−</button>'
-    +'<span class="pt-zlv">'+xZoomInit+'×</span>'
-    +'<button type="button" class="pt-zb" data-xz="1" aria-label="放大时间轴" title="放大时间轴（放大后可左右滑动看时段）"'+(xZoomInit>=4?' disabled':'')+'>＋</button></span>'+xmBtn+'</div>';
+  const clipped=xmBtn?'<div class="pt-clip pt-modebar">'+xmBtn+'</div>':'';
   // 独立用户负荷版面不显示电价视图标签栏；下载按钮全屏时移到头栏窗口下拉框右侧，竖屏仍在标签栏。
   const dlBtn='<button class="pt-dl" id="ptDownload">↓ 下载</button>';
   const viewBtns=isLoad?'':PT_VIEWS.map(v=>
@@ -2343,6 +2372,7 @@ const WXDATA={"meta":{"source":"meter.zdflower.com 省级气象与电价预测�
   const chartBox=document.getElementById('wxChart'),tableBox=document.getElementById('wxTable');
   const tableWrap=document.getElementById('wxTableWrap'),tableToggle=document.getElementById('wxTableToggle');
   const periodBox=document.getElementById('wxPeriod'),elBox=document.getElementById('wxEl'),stackBox=document.getElementById('wxStack');
+  const ylabEl=document.getElementById('wxYlab');
   if(!provSel||!cards||!chartBox||!tableBox||!periodBox||!elBox)return;
   const DATA=WXDATA;
   const PROVS=Object.keys(DATA.provinces).map(code=>({code,name:DATA.provinces[code].name}));
@@ -2645,12 +2675,12 @@ const WXDATA={"meta":{"source":"meter.zdflower.com 省级气象与电价预测�
     // 全屏内详细数据常显并撑满右栏；普通页由「详细数据」按钮控制
     if(tableWrap)tableWrap.style.display=fsOpen?'flex':(state.tableOpen?'block':'none');
     if(stackBox){
-      stackBox.style.display=state.period==='short'?'flex':'none';  // 只在短期出现，与平台一致
-      if(state.period==='short'){
-        const z=Math.max(1,Math.min(4,Number(state.xZoom)||1)),ov=state.stack==='overlay';
-        stackBox.innerHTML='<span class="pt-zctl"><button type="button" class="pt-zb" data-xz="-1" aria-label="缩小时间轴" title="缩小时间轴"'+(z<=1?' disabled':'')+'>−</button><span class="pt-zlv">'+z+'×</span><button type="button" class="pt-zb" data-xz="1" aria-label="放大时间轴" title="放大时间轴（放大后可左右滑动看时段）"'+(z>=4?' disabled':'')+'>＋</button></span>'
-          +'<button type="button" class="pt-xmode '+(ov?'overlay':'multi')+'" id="wxXMode" data-s="'+(ov?'multi':'overlay')+'" aria-pressed="'+(ov?'false':'true')+'" title="'+(ov?'当前：叠加显示（每天一条线叠在 24 小时轴上）· 点击切到多天显示（日期顺排在时间轴上）':'当前：多天显示（日期顺排在时间轴上）· 点击切到叠加显示（每天一条线叠在 24 小时轴上）')+'"><span class="pt-xm-ic" aria-hidden="true">⇄</span>'+(ov?'叠加显示':'多天显示')+'</button>';
-      }
+      const wxDays=state.period==='short'?availApplied().length:0;
+      stackBox.style.display=wxDays>1?'flex':'none';  // 仅短期多天才显示「多天显示/叠加显示」切换键（对齐出清电价：单日不显示模式条）
+      if(wxDays>1){
+        const ov=state.stack==='overlay';
+        stackBox.innerHTML='<button type="button" class="pt-xmode '+(ov?'overlay':'multi')+'" id="wxXMode" data-s="'+(ov?'multi':'overlay')+'" aria-pressed="'+(ov?'false':'true')+'" title="'+(ov?'当前：叠加显示（每天一条线叠在 24 小时轴上）· 点击切到多天显示（日期顺排在时间轴上）':'当前：多天显示（日期顺排在时间轴上）· 点击切到叠加显示（每天一条线叠在 24 小时轴上）')+'"><span class="pt-xm-ic" aria-hidden="true">⇄</span>'+(ov?'叠加显示':'多天显示')+'</button>';
+      }else stackBox.innerHTML='';
     }
     if(fsOpen){
       const t=document.getElementById('wxFsTitle'),pv=DATA.provinces[state.prov];
@@ -2721,6 +2751,8 @@ const WXDATA={"meta":{"source":"meter.zdflower.com 省级气象与电价预测�
       {label:'日照',value:anchor.sun,unit:'h',hint:hintText}
     ].map(c=>'<div class="card"><div class="card-top"><small>'+c.label+'</small><span class="card-ic" aria-hidden="true">'+(METRIC_ICONS[c.label]||FALLBACK_ICON)+'</span></div><p><b>'+fmtNum(c.value,c.unit)+'</b><span>'+c.unit+'</span></p><em>'+c.hint+'</em></div>').join('');
     const el=EL[state.el];
+    const unitNow=state.period==='short'?el.shortUnit:el.longUnit;
+    if(ylabEl)ylabEl.innerHTML='<span class="pt-ylab-lb">'+el.label+'</span><span class="pt-ylab-u">'+unitNow+'</span>';
     if(state.period==='long'){
       const series=[{label:el.label+'（'+el.longUnit+'）',color:el.color,data:daily.map(r=>r[state.el])}];
       const tips=daily.map(r=>({t:r.d+(r.cond?' · '+r.cond:''),color:el.color,items:[
@@ -2770,9 +2802,9 @@ const WXDATA={"meta":{"source":"meter.zdflower.com 省级气象与电价预测�
     // 气象全屏左栏顶部「图例 · …」标题（与出清/负荷全屏同款；普通页不显示）
     if(fsOpen&&chartBox&&!fsData){
       const tt=document.createElement('div');tt.className='wx-fs-legend-title';
-      tt.textContent=state.period==='short'
-        ?(state.stack==='overlay'?'图例 · 多天显示（按日期分色，实线逐时预测）':'图例 · 多天显示（按要素分色，实线逐时预测）')
-        :'图例 · 逐日预测（按要素分色，实线预测）';
+      tt.textContent=(state.period==='short'
+        ?(state.stack==='overlay'?'图例 · '+el.label+'（'+unitNow+'）· 多天叠加（按日期分色）':'图例 · '+el.label+'（'+unitNow+'）· 多天显示')
+        :'图例 · '+el.label+'（'+unitNow+'）· 逐日预测');
       chartBox.insertBefore(tt,chartBox.firstChild);
     }
   }
@@ -3160,14 +3192,11 @@ const WXDATA={"meta":{"source":"meter.zdflower.com 省级气象与电价预测�
       +'<svg class="chart qchart" id="dcChart" viewBox="0 0 340 150"></svg>'
       +'<svg class="qoverlay" id="dcOverlay" viewBox="0 0 340 150"></svg>'
       +'</div></div><svg class="pt-yfix" id="dcYFix" aria-hidden="true"></svg><div class="qtip" id="dcTip"></div></div>';
-    // 底部模式条与出清/负荷同一套：左侧缩放区（− 1× ＋），右侧「多天显示 / 叠加显示」切换键；单天只留缩放区
-    const zctl='<span class="pt-zctl"><button type="button" class="pt-zb" data-xz="-1" aria-label="缩小时间轴" title="缩小时间轴"'+(xZoomInit<=1?' disabled':'')+'>−</button>'
-      +'<span class="pt-zlv">'+xZoomInit+'×</span>'
-      +'<button type="button" class="pt-zb" data-xz="1" aria-label="放大时间轴" title="放大时间轴（放大后可左右滑动看时段）"'+(xZoomInit>=4?' disabled':'')+'>＋</button></span>';
+    // 底部模式条只保留「多天显示 / 叠加显示」切换键；单天不显示模式条
     const xmBtn=multiDays
       ?'<button type="button" class="pt-xmode '+(isMulti?'multi':'overlay')+'" id="dcXMode" aria-pressed="'+(isMulti?'true':'false')+'" title="'+(isMulti?'当前：多天显示（所选日期顺排在连续时间轴上）· 点击切到叠加显示（每天一条线叠在 24 小时轴上）':'当前：叠加显示（每天一条线叠在 24 小时轴上）· 点击切到多天显示（所选日期顺排在连续时间轴上）')+'"><span class="pt-xm-ic" aria-hidden="true">⇄</span>'+(isMulti?'多天显示':'叠加显示')+'</button>'
       :'';
-    const modeBar='<div class="pt-clip pt-modebar">'+zctl+xmBtn+'</div>';
+    const modeBar=xmBtn?'<div class="pt-clip pt-modebar">'+xmBtn+'</div>':'';
     // 明细表与出清同口径：列出所选各天（叠加显示下被隐藏的日期不进表）
     const tDates=isMulti?dates.slice():dates.filter(d=>!state.dateOff[d]);
     const tList=(tDates.length?tDates:[dLast]).map(d=>({date:d,rows:dcRows(prov,d)}));
