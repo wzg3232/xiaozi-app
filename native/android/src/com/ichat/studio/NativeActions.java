@@ -93,6 +93,7 @@ public final class NativeActions {
     private CancellationSignal locationCancel;
     private Runnable locationTimeout;
     private long lastMessageAlert;
+    private android.media.Ringtone messageTone;
 
     NativeActions(Activity activity,WebView web){this.activity=activity;this.web=web;clearOldDownloadCache();}
     static boolean isLocalOrigin(Uri uri){return uri!=null&&"http".equals(uri.getScheme())&&"localhost".equals(uri.getHost())&&(uri.getPort()==-1||uri.getPort()==80)&&uri.getUserInfo()==null;}
@@ -148,10 +149,7 @@ public final class NativeActions {
         if(now-lastMessageAlert<1500){reply.finish(object("limited",true),null);return;}
         lastMessageAlert=now;
         boolean sound=payload.optBoolean("sound",false),vibration=payload.optBoolean("vibration",false);
-        if(sound)try{
-            android.media.ToneGenerator tone=new android.media.ToneGenerator(android.media.AudioManager.STREAM_NOTIFICATION,45);
-            tone.startTone(android.media.ToneGenerator.TONE_PROP_BEEP,160);ui.postDelayed(tone::release,300);
-        }catch(Exception ignored){}
+        if(sound)ui.post(this::playNotificationSound);
         if(vibration)try{
             android.os.Vibrator vibrator=(android.os.Vibrator)activity.getSystemService(Activity.VIBRATOR_SERVICE);
             if(vibrator!=null&&vibrator.hasVibrator()){
@@ -160,6 +158,19 @@ public final class NativeActions {
             }
         }catch(Exception ignored){}
         reply.finish(object("soundRequested",sound,"vibrationRequested",vibration),null);
+    }
+    private void playNotificationSound(){
+        try{
+            Uri uri=android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_NOTIFICATION);
+            if(uri==null)return;
+            if(messageTone!=null)try{messageTone.stop();}catch(Exception ignored){}
+            android.media.Ringtone tone=android.media.RingtoneManager.getRingtone(activity,uri);
+            if(tone==null)return;
+            tone.setAudioAttributes(PromptChannels.soundAttributes());
+            messageTone=tone;
+            tone.play();
+            Log.i("iChatAlert","Playing system notification sound: "+uri);
+        }catch(Exception error){Log.w("iChatAlert","Foreground notification sound failed",error);}
     }
     private void unregisterPush(Reply reply){
         io.execute(()->{

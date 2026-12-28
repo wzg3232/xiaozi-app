@@ -43,6 +43,7 @@ public final class MainActivity extends Activity {
     };
     @Override public void onCreate(Bundle savedState) {
         super.onCreate(savedState);
+        PromptChannels.ensure(this);
         captureImportantItem(getIntent());
         captureAnnouncement(getIntent());
         getWindow().setStatusBarColor(Color.rgb(250,247,253));

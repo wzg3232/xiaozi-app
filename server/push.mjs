@@ -15,6 +15,7 @@ export function migratePush(db,transaction){transaction(()=>{
   CREATE INDEX IF NOT EXISTS push_tokens_user ON push_tokens(user_id);`);
   const columns=db.prepare('PRAGMA table_info(push_tokens)').all();
   if(!columns.some(column=>column.name==='device_id'))db.exec('ALTER TABLE push_tokens ADD COLUMN device_id TEXT');
+  if(!columns.some(column=>column.name==='chat_prompt_sound'))db.exec('ALTER TABLE push_tokens ADD COLUMN chat_prompt_sound INTEGER NOT NULL DEFAULT 0');
   db.exec(`CREATE INDEX IF NOT EXISTS push_tokens_device ON push_tokens(brand,device_id);
   CREATE TABLE IF NOT EXISTS push_deliveries(
     seq INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -33,6 +34,7 @@ export function migratePush(db,transaction){transaction(()=>{
 });}
 
 const BRANDS=['huawei'];
+const CHAT_PROMPT_SOUND='/raw/ichat_prompt';
 const PUSH_RETRY_LIMIT=3;
 const PUSH_RETRY_DELAY_MS=500;
 export const ANNOUNCEMENT_PUSH_ACTION='com.ichat.studio.action.OPEN_ANNOUNCEMENT';
@@ -67,6 +69,7 @@ export function createHuaweiProvider({appId,appSecret,oauthUrl='https://oauth-lo
     const clickAction=payload.clickAction&&typeof payload.clickAction==='object'?payload.clickAction:{type:3};
     const notification={title:payload.title,body:payload.body,click_action:clickAction};
     if(Number.isInteger(payload.notifyId)&&payload.notifyId>=0&&payload.notifyId<=2147483647)notification.notify_id=payload.notifyId;
+    if(typeof payload.sound==='string'&&payload.sound.trim()){notification.sound=payload.sound.trim();notification.default_sound=false;}
     const category=typeof payload.category==='string'&&payload.category.trim()?payload.category.trim():'IM';
     const body={validate_only:false,message:{token:tokens,android:{category,notification,data:JSON.stringify(payload.data||{})}}};
     const response=await fetchImpl(String(pushBase).replace(/\/$/,'')+'/v1/'+encodeURIComponent(appId)+'/messages:send',{method:'POST',headers:{Authorization:'Bearer '+access,'Content-Type':'application/json'},body:JSON.stringify(body)});
@@ -106,15 +109,16 @@ export function createPush(c){
       .run(randomUUID(),userId,'huawei',token,payload.title,payload.body,JSON.stringify(payload.data||{}),status,error,nowISO());
   }
 
-  async function notifyUser(userId,payload){
-    const tokens=db.prepare('SELECT token FROM push_tokens WHERE user_id=? AND brand=?').all(userId,'huawei').map(r=>r.token);
-    for(const token of tokens){
-      if(!huawei.configured){recordDelivery({userId,token,payload,status:'unconfigured'});continue;}
-      const result=await sendWithRetries(()=>huawei.send([token],payload));
-      if(result.ok)recordDelivery({userId,token,payload,status:'sent'});
+  async function notifyUser(userId,payload,capablePayload=null){
+    const rows=db.prepare('SELECT token,chat_prompt_sound FROM push_tokens WHERE user_id=? AND brand=?').all(userId,'huawei');
+    for(const row of rows){
+      const token=row.token,selected=capablePayload&&row.chat_prompt_sound?capablePayload:payload;
+      if(!huawei.configured){recordDelivery({userId,token,payload:selected,status:'unconfigured'});continue;}
+      const result=await sendWithRetries(()=>huawei.send([token],selected));
+      if(result.ok)recordDelivery({userId,token,payload:selected,status:'sent'});
       else{
         const message=String(result.error?.message||result.error);
-        recordDelivery({userId,token,payload,status:'failed',error:message.slice(0,300)});
+        recordDelivery({userId,token,payload:selected,status:'failed',error:message.slice(0,300)});
         console.error('[push] Huawei send failed after',result.attempts,'attempts:',message);
       }
     }
@@ -133,7 +137,8 @@ export function createPush(c){
         data:{type:'message',conversationId:row.conversation_id,messageId:row.id,kind:row.kind||'text'}
       };
       if(Number.isSafeInteger(row.seq)&&row.seq>=0&&row.seq<=2147483647)payload.notifyId=row.seq;
-      await notifyUser(userId,payload);
+      const capablePayload={...payload,sound:CHAT_PROMPT_SOUND};
+      await notifyUser(userId,payload,capablePayload);
     }
   }
 
@@ -185,10 +190,12 @@ export function createPush(c){
       const deviceId=string(data.deviceId).trim();
       if(deviceId&&(deviceId.length<8||deviceId.length>128||!/^[A-Za-z0-9._:-]+$/.test(deviceId)))throw fail(400,'设备标识不正确');
       const deviceName=string(data.deviceName).replace(/[\u0000-\u001f\u007f]/g,'').trim().slice(0,80);
+      if(data.chatPromptSound!==undefined&&typeof data.chatPromptSound!=='boolean')throw fail(400,'提示音能力格式不正确');
+      const chatPromptSound=data.chatPromptSound===true;
       const now=nowISO();
       transaction(()=>{
         db.prepare('DELETE FROM push_tokens WHERE brand=? AND token=?').run(brand,value);
-        db.prepare('INSERT INTO push_tokens(id,user_id,brand,token,device_name,device_id,created_at,last_seen_at) VALUES(?,?,?,?,?,?,?,?)').run(randomUUID(),user.id,brand,value,deviceName,deviceId||null,now,now);
+        db.prepare('INSERT INTO push_tokens(id,user_id,brand,token,device_name,device_id,chat_prompt_sound,created_at,last_seen_at) VALUES(?,?,?,?,?,?,?,?,?)').run(randomUUID(),user.id,brand,value,deviceName,deviceId||null,chatPromptSound?1:0,now,now);
         if(deviceId)db.prepare('DELETE FROM push_tokens WHERE brand=? AND device_id=? AND NOT (user_id=? AND token=?)').run(brand,deviceId,user.id,value);
       });
       json(res,200,{ok:true});return true;

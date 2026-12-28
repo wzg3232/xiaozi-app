@@ -73,6 +73,13 @@ test('push token registration validates input, rebinds a device to the latest us
   assert.equal(bound[0].user_id,b.user.id);
   assert.equal((await post('/api/push/unregister',b,{brand:'huawei',token:'0123456789abcdef'})).status,200);
   assert.equal(dbRows('SELECT 1 FROM push_tokens WHERE brand=? AND token=?','huawei','0123456789abcdef').length,0);
+  assert.equal((await post('/api/push/register',b,{brand:'huawei',token:'prompt-capability-token-0001',chatPromptSound:true})).status,200);
+  assert.equal(dbRows('SELECT chat_prompt_sound FROM push_tokens WHERE token=?','prompt-capability-token-0001')[0].chat_prompt_sound,1);
+  assert.equal((await post('/api/push/register',b,{brand:'huawei',token:'prompt-capability-token-0002',chatPromptSound:false})).status,200);
+  assert.equal(dbRows('SELECT chat_prompt_sound FROM push_tokens WHERE token=?','prompt-capability-token-0002')[0].chat_prompt_sound,0);
+  assert.equal((await post('/api/push/register',b,{brand:'huawei',token:'prompt-capability-token-0003',chatPromptSound:'yes'})).status,400);
+  assert.equal((await post('/api/push/unregister',b,{brand:'huawei',token:'prompt-capability-token-0001'})).status,200);
+  assert.equal((await post('/api/push/unregister',b,{brand:'huawei',token:'prompt-capability-token-0002'})).status,200);
 });
 
 test('an offline recipient message creates a push delivery record',async()=>{
@@ -173,7 +180,7 @@ test('the Huawei provider requests an OAuth token, sends a notification message 
   };
   const provider=createHuaweiProvider({appId:'app-id',appSecret:'app-secret',fetchImpl});
   assert.equal(provider.configured,true);
-  const result=await provider.send(['device-token-1'],{title:'Title',body:'Body',data:{conversationId:'c1'},notifyId:42});
+  const result=await provider.send(['device-token-1'],{title:'Title',body:'Body',data:{conversationId:'c1'},notifyId:42,sound:'/raw/ichat_prompt'});
   assert.equal(result.ok,true);
   const oauth=calls.find(c=>c.url.includes('oauth-login'));
   assert.ok(oauth);
@@ -188,6 +195,8 @@ test('the Huawei provider requests an OAuth token, sends a notification message 
   assert.equal(payload.message.android.notification.body,'Body');
   assert.deepEqual(payload.message.android.notification.click_action,{type:3});
   assert.equal(payload.message.android.notification.notify_id,42);
+  assert.equal(payload.message.android.notification.sound,'/raw/ichat_prompt');
+  assert.equal(payload.message.android.notification.default_sound,false);
   assert.deepEqual(JSON.parse(payload.message.android.data),{conversationId:'c1'});
   await provider.send(['device-token-2'],{title:'T2',body:'B2',data:{}});
   assert.equal(calls.filter(c=>c.url.includes('oauth-login')).length,1);
