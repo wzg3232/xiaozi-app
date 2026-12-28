@@ -35,6 +35,9 @@ export function migratePush(db,transaction){transaction(()=>{
 const BRANDS=['huawei'];
 const PUSH_RETRY_LIMIT=3;
 const PUSH_RETRY_DELAY_MS=500;
+export const ANNOUNCEMENT_PUSH_ACTION='com.ichat.studio.action.OPEN_ANNOUNCEMENT';
+const ANNOUNCEMENT_NOTIFICATION_BASE=500_000_000;
+const ANNOUNCEMENT_NOTIFICATION_RANGE=499_999_999;
 export async function sendWithRetries(send,{attempts=PUSH_RETRY_LIMIT,delayMs=PUSH_RETRY_DELAY_MS}={}){
   let lastError;
   for(let attempt=1;attempt<=attempts;attempt++){
@@ -84,6 +87,7 @@ export function createPush(c){
     oauthUrl:(process.env.ICHAT_HUAWEI_OAUTH_URL||'https://oauth-login.cloud.huawei.com/oauth2/v3/token').trim(),
     pushBase:(process.env.ICHAT_HUAWEI_PUSH_BASE||'https://push-api.cloud.huawei.com').trim()
   });
+  const announcementCategory=(process.env.ICHAT_HUAWEI_ANNOUNCEMENT_CATEGORY||'IM').trim()||'IM';
 
   function previewBody(row){
     const kind=row.kind||'text';
@@ -133,6 +137,41 @@ export function createPush(c){
     }
   }
 
+  function announcementText(value,max){
+    const text=String(value||'').replace(/\s+/g,' ').trim();
+    const characters=Array.from(text);
+    return characters.length>max?characters.slice(0,max).join('')+'…':characters.join('');
+  }
+
+  function announcementNotifyId(id){
+    let hash=2166136261;
+    const text=String(id||'');
+    for(let index=0;index<text.length;index++){hash^=text.charCodeAt(index);hash=Math.imul(hash,16777619);}
+    return ANNOUNCEMENT_NOTIFICATION_BASE+((hash>>>0)%ANNOUNCEMENT_NOTIFICATION_RANGE);
+  }
+
+  async function notifyAnnouncement(announcement){
+    if(!announcement?.id)return;
+    const publisherId=announcement.publisher?.id||'';
+    const recipients=db.prepare(`SELECT DISTINCT p.user_id FROM push_tokens p
+      JOIN users u ON u.id=p.user_id
+      LEFT JOIN announcement_preferences ap ON ap.user_id=p.user_id
+      WHERE p.brand='huawei' AND u.disabled_at IS NULL AND p.user_id<>?
+        AND coalesce(ap.push_notifications_enabled,1)=1`).all(publisherId);
+    if(!recipients.length)return;
+    const title=announcementText('企业公告',80);
+    const body=announcementText(`${announcement.title||''}：${announcement.body||''}`,220);
+    const payload={
+      title,
+      body,
+      data:{type:'announcement',announcementId:announcement.id},
+      category:announcementCategory,
+      clickAction:{type:1,action:ANNOUNCEMENT_PUSH_ACTION},
+      notifyId:announcementNotifyId(announcement.id)
+    };
+    for(const recipient of recipients)await notifyUser(recipient.user_id,payload);
+  }
+
   async function handle(req,res,url,user,token){
     const method=req.method,route=url.pathname;
     if(route==='/api/push/register'&&method==='POST'){
@@ -166,5 +205,5 @@ export function createPush(c){
     return false;
   }
 
-  return {handle,notifyMessage,notifyUser};
+  return {handle,notifyMessage,notifyUser,notifyAnnouncement};
 }

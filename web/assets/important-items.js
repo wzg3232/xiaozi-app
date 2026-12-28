@@ -41,13 +41,13 @@ export function createImportantCenter({host,api,post,notify=()=>{},isCurrent=()=
   function itemCard(item){
     const done=item.status==='done',overdue=!done&&Date.parse(item.remindAt)<Date.now();
     return `<article class="important-card ${done?'done':''}">
-      <button type="button" class="important-toggle ${done?'checked':''}" data-important="toggle" data-id="${escapeHtml(item.id)}" aria-label="${done?'重新打开重要事项':'完成重要事项'}" title="${done?'重新打开':'标记完成'}"><span aria-hidden="true">${done?'✓':''}</span></button>
       <button type="button" class="important-card-main" data-important="detail" data-id="${escapeHtml(item.id)}">
         <span class="important-card-kicker"><span>${escapeHtml(sourceLabel(item))}</span>${item.status==='open'&&item.remindedAt?'<em>已提醒</em>':overdue?'<em>已到时间</em>':''}</span>
         <h3>${escapeHtml(item.title)}</h3>
         <p class="important-card-meta">提醒时间：${escapeHtml(dateTimeText(item.remindAt))}</p>
         ${item.notes?`<p class="important-card-notes">${escapeHtml(item.notes)}</p>`:''}
       </button>
+      ${done?'':`<button type="button" class="important-complete" data-important="toggle" data-id="${escapeHtml(item.id)}" aria-label="标记完成：${escapeHtml(item.title)}">完成</button>`}
     </article>`;
   }
 

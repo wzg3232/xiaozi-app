@@ -48,11 +48,16 @@ function preview(value){
   return chars.length>80?chars.slice(0,80).join('')+'…':text;
 }
 
-export function createAdmin({db,json,fail,nowISO,transaction,requireSession,disconnectUser,rateLimit,withdrawMessage}){
+export function createAdmin({db,json,fail,nowISO,transaction,requireSession,disconnectUser,rateLimit,withdrawMessage,announcements,body,push}){
   const currentTime=typeof nowISO==='function'?nowISO:()=>new Date().toISOString();
   const runTransaction=typeof transaction==='function'?transaction:fn=>fn();
   const disconnect=typeof disconnectUser==='function'?disconnectUser:()=>{};
   const limit=typeof rateLimit==='function'?rateLimit:()=>{};
+
+  function notifyAnnouncementPublished(announcement){
+    if(!push?.notifyAnnouncement)return;
+    Promise.resolve().then(()=>push.notifyAnnouncement(announcement)).catch(error=>console.error('[announcement] push delivery failed:',error?.message||error));
+  }
 
   function overview(){
     const now=currentTime();
@@ -257,12 +262,45 @@ export function createAdmin({db,json,fail,nowISO,transaction,requireSession,disc
     return {ok:true};
   }
 
-  function handle(req,res,url){
+  async function handle(req,res,url){
     const route=url.pathname;
     if(route!==CONSOLE_PREFIX&&!route.startsWith(CONSOLE_PREFIX+'/'))return false;
     const actor=requireAdminSession(req);
-    if(req.method==='POST')limit(req,'admin-write',120,60000,actor.id);
+    if(req.method!=='GET')limit(req,'admin-write',120,60000,actor.id);
 
+    const announcementWithdraw=route.match(/^\/api\/admin\/announcements\/([a-zA-Z0-9-]{1,80})\/withdraw$/);
+    if(announcementWithdraw){
+      if(req.method!=='POST'){res.setHeader('Allow','POST');throw fail(405,'公告撤回接口仅支持 POST');}
+      json(res,200,{ok:true,announcement:announcements.withdraw(announcementWithdraw[1])});return true;
+    }
+    const announcementItem=route.match(/^\/api\/admin\/announcements\/([a-zA-Z0-9-]{1,80})$/);
+    if(announcementItem){
+      if(req.method!=='PUT'){res.setHeader('Allow','PUT');throw fail(405,'公告编辑接口仅支持 PUT');}
+      const input=await body(req);
+      json(res,200,{announcement:announcements.update({id:announcementItem[1],title:input.title,body:input.body})});return true;
+    }
+    if(route===CONSOLE_PREFIX+'/announcements'){
+      if(req.method==='GET'){json(res,200,{announcements:announcements.listForAdmin()});return true;}
+      if(req.method==='POST'){
+        const input=await body(req);
+        const announcement=announcements.publish({title:input.title,body:input.body,publisherId:actor.id});
+        notifyAnnouncementPublished(announcement);
+        json(res,200,{announcement});return true;
+      }
+      res.setHeader('Allow','GET, POST');throw fail(405,'企业公告列表接口不支持这个请求方法');
+    }
+    // Compatibility aliases for the first single-announcement admin API and cached pages.
+    if(route===CONSOLE_PREFIX+'/announcement'){
+      if(req.method==='GET'){json(res,200,{announcement:announcements.currentForAdmin()});return true;}
+      if(req.method==='POST'){
+        const input=await body(req);
+        const announcement=announcements.publish({title:input.title,body:input.body,publisherId:actor.id});
+        notifyAnnouncementPublished(announcement);
+        json(res,200,{announcement});return true;
+      }
+      if(req.method==='DELETE'){json(res,200,{ok:true,announcement:announcements.withdrawCurrent()});return true;}
+      res.setHeader('Allow','GET, POST, DELETE');throw fail(405,'企业公告接口不支持这个请求方法');
+    }
     if(route===CONSOLE_PREFIX+'/me'){
       if(req.method!=='GET'){res.setHeader('Allow','GET');throw fail(405,'管理接口不支持这个请求方法');}
       json(res,200,{admin:{id:actor.id,username:actor.username,displayName:actor.display_name}});return true;

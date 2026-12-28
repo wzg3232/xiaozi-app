@@ -35,9 +35,31 @@ function rangeText(event){
   return `${dateTimeText(start)} – ${dateTimeText(end)}`;
 }
 
-function reminderText(offsets){
-  const labels=(offsets||[]).map(offset=>OFFSET_LABELS.get(Number(offset))).filter(Boolean);
-  return labels.length?labels:'不提醒';
+export function reminderTags(offsets){
+  const labels=(Array.isArray(offsets)?offsets:[]).map(offset=>OFFSET_LABELS.get(Number(offset))).filter(Boolean);
+  return labels.length?labels:['不提醒'];
+}
+
+// Schedule status is derived from its start/end timestamps. An event without
+// an end time is treated as a point event, so it ends at its start time.
+export function schedulePhase(event,now=Date.now()){
+  const start=Date.parse(event?.startsAt);
+  if(!Number.isFinite(start))return 'ended';
+  const rawEnd=Date.parse(event?.endsAt||'');
+  const end=Number.isFinite(rawEnd)&&rawEnd>=start?rawEnd:start;
+  if(now<start)return 'upcoming';
+  return now<end?'ongoing':'ended';
+}
+
+export function groupScheduleEvents(events,now=Date.now()){
+  const groups={ongoing:[],upcoming:[],ended:[]};
+  for(const event of Array.isArray(events)?events:[]){
+    groups[schedulePhase(event,now)].push(event);
+  }
+  groups.ongoing.sort((a,b)=>Date.parse(a.endsAt)-Date.parse(b.endsAt));
+  groups.upcoming.sort((a,b)=>Date.parse(a.startsAt)-Date.parse(b.startsAt));
+  groups.ended.sort((a,b)=>Date.parse(b.startsAt)-Date.parse(a.startsAt));
+  return groups;
 }
 
 export function createScheduleCenter({host,api,post,notify=()=>{},isCurrent=()=>true,onBack=()=>{},icon=()=>'',embedded=false,onModeChange=()=>{}}){
@@ -80,12 +102,14 @@ export function createScheduleCenter({host,api,post,notify=()=>{},isCurrent=()=>
     }
   }
 
-  function eventCard(event,past){
+  function eventCard(event,phase='upcoming'){
     const date=dayParts(event.startsAt);
-    const tags=reminderText(event.reminderOffsets).map(label=>`<span>${escapeHtml(label)}</span>`).join('');
-    return `<article class="schedule-event ${past?'past':''}">
+    const ongoing=phase==='ongoing',past=phase==='ended';
+    const tags=reminderTags(event.reminderOffsets).map(label=>`<span>${escapeHtml(label)}</span>`).join('');
+    return `<article class="schedule-event ${ongoing?'ongoing':''} ${past?'past':''}">
       <div class="schedule-event-date"><b>${escapeHtml(date.day)}</b><small>${escapeHtml(date.month)}</small></div>
       <div class="schedule-event-main">
+        ${ongoing?'<span class="schedule-event-state">进行中</span>':''}
         <div class="schedule-event-heading"><h3>${escapeHtml(event.title)}</h3><span>${escapeHtml(rangeText(event))}</span></div>
         ${event.location?`<p class="schedule-event-location">${escapeHtml(event.location)}</p>`:''}
         ${event.notes?`<p class="schedule-event-notes">${escapeHtml(event.notes)}</p>`:''}
@@ -95,11 +119,14 @@ export function createScheduleCenter({host,api,post,notify=()=>{},isCurrent=()=>
   }
 
   function eventsView(){
-    const now=Date.now();
-    const upcoming=events.filter(event=>Date.parse(event.startsAt)>=now).sort((a,b)=>Date.parse(a.startsAt)-Date.parse(b.startsAt));
-    const past=events.filter(event=>Date.parse(event.startsAt)<now).sort((a,b)=>Date.parse(b.startsAt)-Date.parse(a.startsAt));
-    const body=upcoming.length?upcoming.map(event=>eventCard(event,false)).join(''):`<div class="schedule-empty"><span>${icon('calendar')}</span><h3>还没有即将到来的日程</h3><p>新建一个日程，到点后会在手机和 App 内提醒你。</p><button type="button" class="button" data-schedule="new">新建日程</button></div>`;
-    return `<div class="schedule-section-title"><h3>即将到来</h3><span>${upcoming.length} 条</span></div>${body}${past.length?`<div class="schedule-section-title"><h3>已结束</h3><span>${past.length} 条</span></div>${past.map(event=>eventCard(event,true)).join('')}`:''}`;
+    const {ongoing,upcoming,ended}=groupScheduleEvents(events);
+    const section=(title,items,phase)=>`<div class="schedule-section-title"><h3>${title}</h3><span>${items.length} 条</span></div>${items.map(event=>eventCard(event,phase)).join('')}`;
+    const sections=[];
+    if(ongoing.length)sections.push(section('进行中',ongoing,'ongoing'));
+    if(upcoming.length)sections.push(section('即将到来',upcoming,'upcoming'));
+    if(ended.length)sections.push(section('已结束',ended,'ended'));
+    if(sections.length)return sections.join('');
+    return `<div class="schedule-empty"><span>${icon('calendar')}</span><h3>还没有日程安排</h3><p>新建一个日程，到点后会在手机和 App 内提醒你。</p><button type="button" class="button" data-schedule="new">新建日程</button></div>`;
   }
 
   function reminderCard(reminder){
