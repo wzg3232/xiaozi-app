@@ -31,7 +31,7 @@ import javax.net.ssl.HttpsURLConnection;
 public final class MessageNotificationService extends Service {
     public static final String START="com.ichat.studio.NOTIFICATIONS_START";
     private static final String STOP="com.ichat.studio.NOTIFICATIONS_STOP";
-    private static final String ONGOING="ichat_sync",MESSAGES="ichat_messages",CALLS="ichat_calls";
+    private static final String ONGOING="ichat_sync",CALLS="ichat_calls";
     private static final int FOREGROUND_ID=6100,STATUS_ID=6101;
     private static final long MAX_RUN=5L*60*60*1000;
     private static volatile boolean running,starting;
@@ -56,11 +56,12 @@ public final class MessageNotificationService extends Service {
     static void stop(Context context,boolean clear){starting=false;running=false;startTicket++;MessageNotificationService active=activeService;if(active!=null)active.stopCleanly();context.stopService(new Intent(context,MessageNotificationService.class));if(clear){NotificationManager manager=(NotificationManager)context.getSystemService(Context.NOTIFICATION_SERVICE);manager.cancelAll();}}
     @Override public void onCreate(){super.onCreate();activeService=this;notifications=(NotificationManager)getSystemService(NOTIFICATION_SERVICE);createChannels();}
     @Override public IBinder onBind(Intent intent){return null;}
-    private void createChannels(){if(Build.VERSION.SDK_INT>=26){notifications.createNotificationChannel(new NotificationChannel(ONGOING,"小紫在提醒状态",NotificationManager.IMPORTANCE_LOW));notifications.createNotificationChannel(new NotificationChannel(MESSAGES,"小紫在聊天消息",NotificationManager.IMPORTANCE_DEFAULT));notifications.createNotificationChannel(new NotificationChannel(CALLS,"小紫在通话邀请",NotificationManager.IMPORTANCE_HIGH));}}
+    private void createChannels(){if(Build.VERSION.SDK_INT>=26){PromptChannels.ensure(this);notifications.createNotificationChannel(new NotificationChannel(ONGOING,"小紫在提醒状态",NotificationManager.IMPORTANCE_LOW));notifications.createNotificationChannel(new NotificationChannel(CALLS,"小紫在通话邀请",NotificationManager.IMPORTANCE_HIGH));}}
     private boolean canNotify(){return (Build.VERSION.SDK_INT<33||checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)==PackageManager.PERMISSION_GRANTED)&&notifications.areNotificationsEnabled();}
     private int icon(){int id=getResources().getIdentifier("ic_notification","drawable",getPackageName());return id==0?android.R.drawable.stat_notify_chat:id;}
     private PendingIntent openApp(){return PendingIntent.getActivity(this,0,new Intent(this,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP|Intent.FLAG_ACTIVITY_CLEAR_TOP),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);}
     private Notification.Builder builder(String channel){return (Build.VERSION.SDK_INT>=26?new Notification.Builder(this,channel):new Notification.Builder(this)).setColor(0xff7b1989);}
+  private Notification.Builder notificationBuilder(boolean call){Notification.Builder builder=builder(call?CALLS:PromptChannels.CHAT);if(!call&&Build.VERSION.SDK_INT<26)builder.setSound(PromptChannels.soundUri(this),PromptChannels.soundAttributes());return builder;}
     private Notification ongoing(){
         Intent off=new Intent(this,MessageNotificationService.class).setAction(STOP);PendingIntent stop=PendingIntent.getService(this,1,off,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
         return builder(ONGOING).setSmallIcon(icon()).setContentTitle("小紫在持续消息提醒已开启").setContentText("定期同步消息提醒 · 本次最长 5 小时 · 点此返回应用").setContentIntent(openApp()).setOngoing(true).setOnlyAlertOnce(true).setCategory(Notification.CATEGORY_SERVICE).addAction(new Notification.Action.Builder(null,"关闭提醒",stop).build()).build();
@@ -110,8 +111,8 @@ public final class MessageNotificationService extends Service {
         // The foreground page already displays a banner and handles sound/vibration.
         if(MainActivity.isInForeground())return;
         boolean call="call".equals(item.optString("kind"));String title=shortText(item.optString("title","小紫在"),100),body=shortText(item.optString("body","有新的消息"),180);
-        Notification publicVersion=builder(call?CALLS:MESSAGES).setSmallIcon(icon()).setContentTitle("小紫在有新的消息").setContentText("解锁后查看").build();
-        Notification message=builder(call?CALLS:MESSAGES).setSmallIcon(icon()).setContentTitle(title).setContentText(body).setContentIntent(openApp()).setAutoCancel(true).setOnlyAlertOnce(true).setVisibility(Notification.VISIBILITY_PRIVATE).setPublicVersion(publicVersion).setCategory(call?Notification.CATEGORY_CALL:Notification.CATEGORY_MESSAGE).build();
+        Notification publicVersion=notificationBuilder(call).setSmallIcon(icon()).setContentTitle("小紫在有新的消息").setContentText("解锁后查看").build();
+        Notification message=notificationBuilder(call).setSmallIcon(icon()).setContentTitle(title).setContentText(body).setContentIntent(openApp()).setAutoCancel(true).setOnlyAlertOnce(true).setVisibility(Notification.VISIBILITY_PRIVATE).setPublicVersion(publicVersion).setCategory(call?Notification.CATEGORY_CALL:Notification.CATEGORY_MESSAGE).build();
         try{notifications.notify(10000+(id.hashCode()&0x3fffffff),message);}catch(SecurityException ignored){}
     }
     private void postStatus(String body){if(notifications==null||!canNotify())return;try{notifications.notify(STATUS_ID,builder(ONGOING).setSmallIcon(icon()).setContentTitle("小紫在持续提醒已暂停").setContentText(body).setContentIntent(openApp()).setAutoCancel(true).build());}catch(SecurityException ignored){}}

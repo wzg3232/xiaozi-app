@@ -79,7 +79,7 @@ final class PushRegistrar {
             lastTokenCheck=now;
         }
         if(token.isEmpty())return;
-        String key=base+"|"+session+"|"+token+"|"+deviceId;
+        String key=base+"|"+session+"|"+token+"|"+deviceId+"|chat-prompt-2";
         if(key.equals(prefs.getString("last_registered","")))return;
         HttpURLConnection connection=null;
         try{
@@ -95,12 +95,20 @@ final class PushRegistrar {
             payload.put("token",token);
             payload.put("deviceId",deviceId);
             payload.put("deviceName",(Build.MANUFACTURER+" "+Build.MODEL).trim());
+            payload.put("chatPromptSound",true);
             byte[] bytes=payload.toString().getBytes(StandardCharsets.UTF_8);
             try(OutputStream output=connection.getOutputStream()){output.write(bytes);}
             int code=connection.getResponseCode();
             InputStream stream=code>=200&&code<300?connection.getInputStream():connection.getErrorStream();
             if(stream!=null)try(InputStream input=stream){byte[] buffer=new byte[256];while(input.read(buffer)>=0){/* drain */}}
-            if(code>=200&&code<300){prefs.edit().putString("last_registered",key).putString("registered_token",token).apply();Log.i("iChatPush","Huawei push token registered");}
+            if(code>=200&&code<300){
+                prefs.edit().putString("last_registered",key).putString("registered_token",token).apply();
+                SharedPreferences promptPrefs=context.getSharedPreferences("ichat_prompt_channels",Context.MODE_PRIVATE);
+                if(!promptPrefs.getBoolean("legacy_huawei_reset_v1",false)&&PromptChannels.resetLegacyHuaweiChannels(context)>=0){
+                    promptPrefs.edit().putBoolean("legacy_huawei_reset_v1",true).apply();
+                }
+                Log.i("iChatPush","Huawei push token registered");
+            }
             else Log.w("iChatPush","Huawei push register HTTP "+code);
         }finally{if(connection!=null)connection.disconnect();}
     }
