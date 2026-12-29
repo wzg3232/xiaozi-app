@@ -448,6 +448,14 @@ function connectSocket(attempt=0){
       if(state.tab==='chats')renderList();
       return;
     }
+    if(data.type==='announcement-published'){
+      if(data.announcement?.id){
+        const settings=reminderTools.readSettings(state.user.id);
+        if(state.announcementPushEnabled!==false&&document.visibilityState==='visible'&&settings.sound)reminderTools.play({...settings,vibration:false});
+        loadAnnouncement().catch(()=>{});
+      }
+      return;
+    }
     if(data.type==='schedule-reminder'){window.dispatchEvent(new CustomEvent('ichat-schedule-reminder',{detail:data.reminder}));showScheduleReminder(data.reminder);return;}
     if(data.type==='important-item-reminder'){window.dispatchEvent(new CustomEvent('ichat-important-item-reminder',{detail:data}));showImportantReminder(data);return;}
     if(data.type?.startsWith('call-')){if(data.type==='call-state'&&data.call?.state!=='ended'&&voiceSession?.recording)stopVoiceRecording();calls.handleEvent(data);}
