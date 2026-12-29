@@ -175,7 +175,12 @@ export function createPush(c){
       notifyId:announcementNotifyId(announcement.id)
     };
     const capablePayload={...payload,sound:CHAT_PROMPT_SOUND};
-    for(const recipient of recipients)await notifyUser(recipient.user_id,payload,capablePayload);
+    for(const recipient of recipients){
+      // Online clients receive the announcement through WebSocket and play the
+      // same in-app prompt sound as chat; Huawei push remains for offline devices.
+      if(isOnline(recipient.user_id))continue;
+      await notifyUser(recipient.user_id,payload,capablePayload);
+    }
   }
 
   async function handle(req,res,url,user,token){

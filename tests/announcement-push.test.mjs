@@ -32,6 +32,18 @@ let recipientA;
 let recipientB;
 let disabledUser;
 
+function openSocket(user) {
+  const socket = new WebSocket(base.replace(/^http/, 'ws') + '/ws', ['ichat.v1', user.token]);
+  const events = [];
+  socket.addEventListener('message', event => {
+    try { events.push(JSON.parse(event.data)); } catch {}
+  });
+  return new Promise((resolve, reject) => {
+    socket.addEventListener('open', () => resolve({socket, events}), {once: true});
+    socket.addEventListener('error', () => reject(Error('WebSocket connection failed')), {once: true});
+  });
+}
+
 async function startHuaweiMock() {
   huaweiServer = http.createServer((req, res) => {
     let body = '';
@@ -302,4 +314,32 @@ test('announcement do-not-disturb leaves regular chat push enabled', async () =>
   assert.equal(data.type, 'message');
   assert.equal(data.conversationId, conversationId);
   assert.equal((await request('/api/announcements/settings', {token: recipientB.token})).data.pushNotificationsEnabled, false);
+});
+
+test('online recipients receive the app announcement event while offline recipients still use Huawei push', async () => {
+  await request('/api/announcements/settings', {
+    method: 'POST',
+    token: recipientB.token,
+    body: {pushNotificationsEnabled: true}
+  });
+  const {socket, events} = await openSocket(recipientA);
+  try {
+    await tick(150);
+    const before = pushRequests.length;
+    const published = await request('/api/admin/announcements', {
+      method: 'POST',
+      token: admin.token,
+      body: {title: '在线公告', body: '在线用户应收到应用内提醒'}
+    });
+    assert.equal(published.status, 200, JSON.stringify(published.data));
+    await waitFor(() => events.some(event => event.type === 'announcement-published' && event.announcement?.id === published.data.announcement.id));
+    await waitFor(() => pushRequests.length >= before + 1);
+    await tick(100);
+    const event = events.find(item => item.type === 'announcement-published' && item.announcement?.id === published.data.announcement.id);
+    assert.equal(event.announcement.title, '在线公告');
+    const tokens = pushRequests.slice(before).map(item => item.payload.message.token[0]).sort();
+    assert.deepEqual(tokens, ['announcement-recipient-b-token-0001']);
+  } finally {
+    socket.close();
+  }
 });

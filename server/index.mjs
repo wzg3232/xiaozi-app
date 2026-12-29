@@ -270,6 +270,12 @@ const realElectricity=createRealElectricity({json,fail});
 const calls=createCallHub({publicUser:id=>publicUser(getUser(id)),canCall:(a,b)=>areFriends(a,b)&&!features.blockedEither(a,b),isSocketValid:ws=>!!db.prepare('SELECT 1 FROM sessions WHERE token_hash=? AND expires_at>?').get(ws.authTokenHash,Date.now()),notify:sendTo,onEnded:info=>{const conversation=directConversation(info.callerId,info.calleeId),mode=info.mode==='video'?'视频':'语音',seconds=Math.max(0,Math.round(info.durationSeconds??info.durationMs/1000)||0),summary=seconds?`[${mode}通话] ${seconds}秒`:`[${mode}通话] ${info.reason==='rejected'?'对方未接听':['timeout','missed'].includes(info.reason)?'未接通':'已结束'}`,row=insertMessage(conversation.id,info.callerId,summary,'call',null,'call_'+info.id);db.prepare('UPDATE messages SET duration_ms=? WHERE id=?').run(Math.max(0,info.durationMs||0),row.id);publishMessage(db.prepare('SELECT * FROM messages WHERE id=?').get(row.id));}});
 
 const isOnline=userId=>Array.from(peers.get(userId)||[]).some(socket=>socket.readyState===WebSocket.OPEN);
+function broadcastAnnouncementPublished(announcement){
+  for(const userId of peers.keys()){
+    if(userId===announcement.publisher?.id)continue;
+    sendTo(userId,{type:'announcement-published',announcement});
+  }
+}
 const push=createPush({db,transaction,body,json,requireSession,rateLimit,fail,string,nowISO,membership,conversationMembers,conversationView,isOnline});
 const schedules=createSchedules({db,transaction,body,json,fail,rateLimit,requireSession,nowISO,sendTo,isOnline,push});
 const importantItems=createImportantItems({db,transaction,body,json,fail,rateLimit,requireSession,nowISO,sendTo,isOnline,push});
@@ -292,7 +298,7 @@ function withdrawMessageAsAdmin(id){
   }
   return updated;
 }
-const admin=createAdmin({db,json,fail,nowISO,transaction,requireSession,disconnectUser,rateLimit,withdrawMessage:withdrawMessageAsAdmin,announcements,body,push});
+const admin=createAdmin({db,json,fail,nowISO,transaction,requireSession,disconnectUser,rateLimit,withdrawMessage:withdrawMessageAsAdmin,announcements,body,push,broadcastAnnouncement:broadcastAnnouncementPublished});
   const allowedOrigins=new Set((process.env.ALLOWED_ORIGINS||'http://localhost,https://localhost,capacitor://localhost,http://127.0.0.1:4690').split(',').map(value=>value.trim()));
 const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.ttf':'font/ttf','.json':'application/json; charset=utf-8','.webmanifest':'application/manifest+json'};
 const contentSecurityPolicy=`default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob: data:; worker-src 'self' blob:; object-src 'none'; connect-src 'self' http: https: ws: wss:; frame-src 'self'; frame-ancestors 'self'${demo?' http://127.0.0.1:4690':''}`;

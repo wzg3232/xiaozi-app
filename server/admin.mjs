@@ -48,13 +48,14 @@ function preview(value){
   return chars.length>80?chars.slice(0,80).join('')+'…':text;
 }
 
-export function createAdmin({db,json,fail,nowISO,transaction,requireSession,disconnectUser,rateLimit,withdrawMessage,announcements,body,push}){
+export function createAdmin({db,json,fail,nowISO,transaction,requireSession,disconnectUser,rateLimit,withdrawMessage,announcements,body,push,broadcastAnnouncement}){
   const currentTime=typeof nowISO==='function'?nowISO:()=>new Date().toISOString();
   const runTransaction=typeof transaction==='function'?transaction:fn=>fn();
   const disconnect=typeof disconnectUser==='function'?disconnectUser:()=>{};
   const limit=typeof rateLimit==='function'?rateLimit:()=>{};
 
   function notifyAnnouncementPublished(announcement){
+    if(typeof broadcastAnnouncement==='function')broadcastAnnouncement(announcement);
     if(!push?.notifyAnnouncement)return;
     Promise.resolve().then(()=>push.notifyAnnouncement(announcement)).catch(error=>console.error('[announcement] push delivery failed:',error?.message||error));
   }
