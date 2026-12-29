@@ -257,8 +257,7 @@ function renderAnnouncement() {
   const current = state.announcement.current;
   const editingId = state.announcement.editingId;
   const editingItem = editingId ? state.announcement.history.find(item => item.id === editingId) : null;
-  $('announcement-edit').hidden = !current || Boolean(editingId);
-  $('announcement-withdraw').hidden = !current;
+  $('announcement-new').hidden = !editingId;
   $('announcement-form-title').textContent = editingId ? (editingItem?.isCurrent ? '编辑当前公告' : '编辑历史公告') : '发布新公告';
   $('announcement-submit').textContent = editingId ? '保存修改' : '发布新公告';
   $('announcement-cancel-edit').hidden = !editingId;
@@ -270,6 +269,10 @@ function renderAnnouncement() {
       <div class="announcement-preview-head">
         <span class="badge ok">当前公告</span>
         <span class="sub">${escapeHtml(announcementPublisher(current))} · ${escapeHtml(formatTime(current.publishedAt))}${current.updatedAt ? ` · 修改于 ${escapeHtml(formatTime(current.updatedAt))}` : ''}</span>
+        <div class="announcement-item-actions">
+          <button type="button" class="secondary small" data-announcement-action="edit" data-id="${escapeHtml(current.id)}">编辑</button>
+          <button type="button" class="danger small" data-announcement-action="withdraw" data-id="${escapeHtml(current.id)}">撤回</button>
+        </div>
       </div>
       <h3>${escapeHtml(current.title)}</h3>
       <p class="announcement-preview-body">${escapeHtml(current.body)}</p>
@@ -288,7 +291,7 @@ function renderAnnouncement() {
         <strong>${escapeHtml(item.title)}</strong>
         <span class="sub">${escapeHtml(meta.join(' · '))}</span>
       </div>
-      ${withdrawn ? '' : `<div class="announcement-history-actions">
+      ${withdrawn ? '' : `<div class="announcement-item-actions">
         <button type="button" class="secondary small" data-announcement-action="edit" data-id="${escapeHtml(item.id)}">编辑</button>
         <button type="button" class="danger small" data-announcement-action="withdraw" data-id="${escapeHtml(item.id)}">撤回</button>
       </div>`}
@@ -315,9 +318,29 @@ async function loadAnnouncement() {
   }
 }
 
+function announcementDraftDirty() {
+  const title = $('announcement-title').value;
+  const body = $('announcement-body').value;
+  if (!state.announcement.editingId) return Boolean(title.trim() || body.trim());
+  const item = state.announcement.history.find(row => row.id === state.announcement.editingId);
+  if (!item) return Boolean(title.trim() || body.trim());
+  return title !== item.title || body !== item.body;
+}
+
 function beginAnnouncementEdit(id) {
   const item = id ? state.announcement.history.find(row => row.id === id) : state.announcement.current;
   if (!item || item.status === 'withdrawn') return;
+  if (state.announcement.editingId === item.id) {
+    $('announcement-form')?.scrollIntoView({behavior: 'smooth', block: 'center'});
+    $('announcement-title')?.focus({preventScroll: true});
+    return;
+  }
+  if (announcementDraftDirty()) {
+    const message = state.announcement.editingId
+      ? '当前正在编辑的公告有未保存的修改，切换后会放弃这些修改。继续？'
+      : '当前填写的新公告内容尚未发布，切换编辑会放弃这些内容。继续？';
+    if (!window.confirm(message)) return;
+  }
   state.announcement.editingId = item.id;
   $('announcement-title').value = item.title;
   $('announcement-body').value = item.body;
@@ -331,6 +354,17 @@ function cancelAnnouncementEdit() {
   $('announcement-title').value = '';
   $('announcement-body').value = '';
   renderAnnouncement();
+}
+
+function startNewAnnouncement() {
+  if (!state.announcement.editingId) return;
+  if (announcementDraftDirty() && !window.confirm('当前正在编辑的公告有未保存的修改，切换到发布新公告会放弃这些修改。继续？')) return;
+  state.announcement.editingId = null;
+  $('announcement-title').value = '';
+  $('announcement-body').value = '';
+  renderAnnouncement();
+  $('announcement-form')?.scrollIntoView({behavior: 'smooth', block: 'center'});
+  $('announcement-title')?.focus({preventScroll: true});
 }
 
 async function publishAnnouncement(event) {
@@ -369,9 +403,7 @@ async function withdrawAnnouncement(id) {
     ? '确认撤回当前企业公告？撤回后员工消息页不再显示，员工历史公告中也不再出现。'
     : `确认撤回历史公告“${target.title}”？撤回后员工历史公告中不再出现，管理台仍保留记录。`;
   if (!window.confirm(message)) return;
-  const button = id
-    ? [...document.querySelectorAll('[data-announcement-action="withdraw"]')].find(item => item.dataset.id === id)
-    : $('announcement-withdraw');
+  const button = [...document.querySelectorAll('[data-announcement-action="withdraw"]')].find(item => item.dataset.id === target.id);
   if (button) button.disabled = true;
   try {
     await api(`/api/admin/announcements/${encodeURIComponent(target.id)}/withdraw`, { method: 'POST' });
@@ -382,6 +414,13 @@ async function withdrawAnnouncement(id) {
   } finally {
     if (button?.isConnected) button.disabled = false;
   }
+}
+
+function handleAnnouncementAction(event) {
+  const button = event.target.closest('[data-announcement-action]');
+  if (!button) return;
+  if (button.dataset.announcementAction === 'edit') beginAnnouncementEdit(button.dataset.id);
+  else if (button.dataset.announcementAction === 'withdraw') withdrawAnnouncement(button.dataset.id);
 }
 
 function renderConversation() {
@@ -582,16 +621,14 @@ function bindEvents() {
   });
 
   $('announcement-form').addEventListener('submit', publishAnnouncement);
-  $('announcement-refresh').addEventListener('click', () => loadAnnouncement());
-  $('announcement-edit').addEventListener('click', () => beginAnnouncementEdit());
-  $('announcement-cancel-edit').addEventListener('click', cancelAnnouncementEdit);
-  $('announcement-withdraw').addEventListener('click', () => withdrawAnnouncement());
-  $('announcement-history-list').addEventListener('click', (event) => {
-    const button = event.target.closest('[data-announcement-action]');
-    if (!button) return;
-    if (button.dataset.announcementAction === 'edit') beginAnnouncementEdit(button.dataset.id);
-    else if (button.dataset.announcementAction === 'withdraw') withdrawAnnouncement(button.dataset.id);
+  $('announcement-refresh').addEventListener('click', () => {
+    if (announcementDraftDirty() && !window.confirm('刷新会放弃当前未保存的公告内容。继续？')) return;
+    loadAnnouncement();
   });
+  $('announcement-new').addEventListener('click', startNewAnnouncement);
+  $('announcement-cancel-edit').addEventListener('click', cancelAnnouncementEdit);
+  $('announcement-current').addEventListener('click', handleAnnouncementAction);
+  $('announcement-history-list').addEventListener('click', handleAnnouncementAction);
 
   $('conversation-close').addEventListener('click', () => $('conversation-dialog').close());
   $('conversation-dialog').addEventListener('click', (event) => {
