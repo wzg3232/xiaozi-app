@@ -165,7 +165,7 @@ before(async () => {
     const registered = await request('/api/push/register', {
       method: 'POST',
       token: user.token,
-      body: {brand: 'huawei', token, deviceName: 'Announcement push test'}
+      body: {brand: 'huawei', token, deviceName: 'Announcement push test', ...(user === recipientA ? {chatPromptSound: true} : {})}
     });
     assert.equal(registered.status, 200, JSON.stringify(registered.data));
   }
@@ -200,6 +200,8 @@ test('publishing an announcement pushes to active recipients, respects personal 
     assert.match(android.notification.body, /公司将于元旦放假一天/);
     assert.deepEqual(android.notification.click_action, {type: 1, action: ANNOUNCEMENT_PUSH_ACTION});
     assert.ok(Number.isInteger(android.notification.notify_id));
+    assert.equal(android.notification.sound, '/raw/ichat_prompt');
+    assert.equal(android.notification.default_sound, false);
     const data = JSON.parse(android.data);
     assert.equal(data.type, 'announcement');
     assert.equal(data.announcementId, announcement.id);
@@ -245,6 +247,12 @@ test('publishing an announcement pushes to active recipients, respects personal 
   assert.equal(pushRequests.length, 2, JSON.stringify(pushRequests));
   const secondTokens = pushRequests.map(item => item.payload.message.token[0]).sort();
   assert.deepEqual(secondTokens, ['announcement-recipient-a-token-0001', 'announcement-recipient-b-token-0001']);
+  const recipientAPayload = pushRequests.find(item => item.payload.message.token[0] === 'announcement-recipient-a-token-0001');
+  const recipientBPayload = pushRequests.find(item => item.payload.message.token[0] === 'announcement-recipient-b-token-0001');
+  assert.equal(recipientAPayload.payload.message.android.notification.sound, '/raw/ichat_prompt');
+  assert.equal(recipientAPayload.payload.message.android.notification.default_sound, false);
+  assert.equal(recipientBPayload.payload.message.android.notification.sound, undefined);
+  assert.equal(recipientBPayload.payload.message.android.notification.default_sound, undefined);
   const ids = pushRequests.map(item => Number(item.payload.message.android.notification.notify_id));
   assert.equal(new Set(ids).size, 1);
   assert.notEqual(ids[0], firstNotifyId);
