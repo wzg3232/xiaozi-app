@@ -174,7 +174,8 @@ export function createPush(c){
       clickAction:{type:1,action:ANNOUNCEMENT_PUSH_ACTION},
       notifyId:announcementNotifyId(announcement.id)
     };
-    for(const recipient of recipients)await notifyUser(recipient.user_id,payload);
+    const capablePayload={...payload,sound:CHAT_PROMPT_SOUND};
+    for(const recipient of recipients)await notifyUser(recipient.user_id,payload,capablePayload);
   }
 
   async function handle(req,res,url,user,token){
