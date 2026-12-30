@@ -83,7 +83,7 @@ export function createHuaweiProvider({appId,appSecret,oauthUrl='https://oauth-lo
 }
 
 export function createPush(c){
-  const {db,transaction,body,json,requireSession,rateLimit,fail,string,nowISO,membership,conversationMembers,conversationView,isOnline}=c;
+  const {db,transaction,body,json,requireSession,rateLimit,fail,string,nowISO,membership,conversationMembers,conversationView,isOnline,isDnd=()=>false}=c;
   const huawei=createHuaweiProvider({
     appId:(process.env.ICHAT_HUAWEI_APP_ID||'').trim(),
     appSecret:(process.env.ICHAT_HUAWEI_APP_SECRET||'').trim(),
@@ -129,6 +129,7 @@ export function createPush(c){
       if(userId===row.sender_id)continue;
       const member=membership(row.conversation_id,userId);
       if(!member||member.muted||row.seq<member.history_from_seq)continue;
+      if(row.kind!=='call'&&isDnd(userId))continue;
       if(isOnline(userId))continue;
       const conversation=conversationView(row.conversation_id,userId);
       const payload={

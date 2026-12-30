@@ -38,7 +38,7 @@ transaction(()=>{
   CREATE TABLE IF NOT EXISTS session_revocations(token_hash TEXT PRIMARY KEY,user_id TEXT NOT NULL,reason TEXT NOT NULL,revoked_at INTEGER NOT NULL);
   CREATE TABLE IF NOT EXISTS schema_migrations(name TEXT PRIMARY KEY,applied_at TEXT NOT NULL);`);
   const add=(table,column,definition)=>{if(!db.prepare(`PRAGMA table_info(${table})`).all().some(row=>row.name===column))db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);};
-  for(const [column,definition]of [['phone','TEXT'],['about',"TEXT NOT NULL DEFAULT ''"],['avatar_id','TEXT'],['is_admin','INTEGER NOT NULL DEFAULT 0'],['disabled_at','TEXT']])add('users',column,definition);
+  for(const [column,definition]of [['phone','TEXT'],['about',"TEXT NOT NULL DEFAULT ''"],['avatar_id','TEXT'],['is_admin','INTEGER NOT NULL DEFAULT 0'],['disabled_at','TEXT'],['dnd_enabled','INTEGER NOT NULL DEFAULT 0'],['dnd_updated_at','TEXT']])add('users',column,definition);
   for(const [column,definition]of [['kind',"TEXT NOT NULL DEFAULT 'direct'"],['title',"TEXT NOT NULL DEFAULT ''"],['avatar_id','TEXT'],['owner_id','TEXT REFERENCES users(id)']])add('conversations',column,definition);
   add('members','role',"TEXT NOT NULL DEFAULT 'member'");add('members','history_from_seq','INTEGER NOT NULL DEFAULT 0');
   add('messages','kind',"TEXT NOT NULL DEFAULT 'text'");add('messages','media_id','TEXT');
@@ -66,7 +66,7 @@ migrateSchedules(db,transaction);
 migrateImportantItems(db,transaction);
 migrateAnnouncements(db,transaction);
 const publicUser=user=>({id:user.id,username:user.username,displayName:user.display_name,about:user.about||'',avatarId:user.avatar_id||null});
-const selfUser=user=>({...publicUser(user),phone:user.phone||null,phoneVerified:false});
+const selfUser=user=>({...publicUser(user),phone:user.phone||null,phoneVerified:false,dnd:!!user.dnd_enabled,dndUpdatedAt:user.dnd_updated_at||null});
 const getUser=id=>db.prepare('SELECT * FROM users WHERE id=?').get(id);
 const hashToken=token=>createHash('sha256').update(token).digest('hex');
 const nowISO=()=>new Date().toISOString();
@@ -142,12 +142,16 @@ function acknowledgeOnlineMessage(userId,messageId){const key=userId+':'+message
 function relatedIds(id){return new Set([...friendIds(id),...db.prepare("SELECT DISTINCT b.user_id AS id FROM members a JOIN members b ON a.conversation_id=b.conversation_id JOIN conversations c ON c.id=a.conversation_id WHERE a.user_id=? AND c.kind='group' AND c.archived=0 AND b.user_id<>?").all(id,id).map(row=>row.id)].filter(other=>!features?.blockedEither(id,other)));}
 function publishPresence(){for(const id of peers.keys()){const related=relatedIds(id);sendTo(id,{type:'presence',userIds:[...peers.keys()].filter(peer=>peer===id||related.has(peer))});}}
 function relationshipChanged(a,b){features?.onRelationship(a,b);for(const id of [a,b])sendTo(id,{type:'relationship'});publishPresence();}
+function dndStatus(userId){return db.prepare('SELECT dnd_enabled FROM users WHERE id=?').get(userId)?.dnd_enabled?'dnd':null;}
+function friendStatus(viewer,target){if(!areFriends(viewer,target)||features?.blockedEither(viewer,target))return null;return dndStatus(target);}
+function publishStatus(userId){const status=dndStatus(userId);sendTo(userId,{type:'status',userId,status});for(const friendId of friendIds(userId))if(!features?.blockedEither(userId,friendId))sendTo(friendId,{type:'status',userId,status});}
 function membership(id,userId){return db.prepare('SELECT m.* FROM members m JOIN conversations c ON c.id=m.conversation_id WHERE m.conversation_id=? AND m.user_id=? AND c.archived=0').get(id,userId);}
 function conversationMembers(id){return db.prepare('SELECT user_id FROM members WHERE conversation_id=?').all(id).map(row=>row.user_id);}
 function messageView(row,viewer){return features.messageView(row,viewer);}
 function conversationView(conversationId,userId){
   const conversation=db.prepare('SELECT * FROM conversations WHERE id=?').get(conversationId),member=membership(conversationId,userId);if(!conversation||!member)throw fail(403,'你无法访问这个会话');
   const partner=conversation.kind==='group'?{id:conversationId,username:'group',displayName:conversation.title,about:'',avatarId:conversation.avatar_id||null}:publicUser(db.prepare('SELECT u.* FROM users u JOIN members m ON m.user_id=u.id WHERE m.conversation_id=? AND u.id<>? LIMIT 1').get(conversationId,userId));
+  if(conversation.kind==='direct')partner.status=friendStatus(userId,partner.id);
   const last=db.prepare('SELECT x.* FROM messages x WHERE conversation_id=? AND seq>=? AND NOT EXISTS(SELECT 1 FROM hidden_messages h WHERE h.user_id=? AND h.message_id=x.id) ORDER BY seq DESC LIMIT 1').get(conversationId,member.history_from_seq,userId);
   const unread=db.prepare('SELECT count(*) AS n FROM messages x WHERE conversation_id=? AND seq>? AND seq>=? AND sender_id<>? AND NOT EXISTS(SELECT 1 FROM hidden_messages h WHERE h.user_id=? AND h.message_id=x.id)').get(conversationId,member.read_seq,member.history_from_seq,userId,userId).n;
   return features.decorateConversation({id:conversationId,kind:conversation.kind,title:conversation.kind==='group'?conversation.title:partner.displayName,avatarId:conversation.kind==='group'?(conversation.avatar_id||null):partner.avatarId,ownerId:conversation.owner_id||null,memberCount:conversationMembers(conversationId).length,partner,lastMessage:last?messageView(last,userId):null,unread},userId);
@@ -262,7 +266,7 @@ function serveMedia(req,res,id,user){
   res.writeHead(200,{'Content-Type':media.mime,'Content-Length':media.size,'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Content-Disposition':disposition});if(req.method==='HEAD')res.end();else{const stream=createReadStream(path);stream.on('error',()=>res.destroy());stream.pipe(res);}
 }
 
-features=createFeatures({db,transaction,publicUser,getUser,fail,string,nowISO,areFriends,friendIds,membership,conversationMembers,conversationView,sendTo,publishConversation,publishMessage,insertMessage,body,json,requireSession,rateLimit,relationshipChanged,publishPresence,validateName,checkAvatar,calls:()=>calls,closeSession:hash=>{for(const sockets of peers.values())for(const socket of sockets)if(socket.authTokenHash===hash)socket.close(1000,'Device signed out');}});
+features=createFeatures({db,transaction,publicUser,getUser,fail,string,nowISO,areFriends,friendIds,membership,conversationMembers,conversationView,sendTo,publishConversation,publishMessage,insertMessage,body,json,requireSession,rateLimit,relationshipChanged,publishPresence,statusFor:friendStatus,validateName,checkAvatar,calls:()=>calls,closeSession:hash=>{for(const sockets of peers.values())for(const socket of sockets)if(socket.authTokenHash===hash)socket.close(1000,'Device signed out');}});
 const enterprise=createEnterprise({db,transaction,body,json,requireSession,rateLimit,fail,nowISO});
 const workflows=createWorkflows({db,transaction,body,json,requireSession,rateLimit,fail,nowISO,getUser});
 const demoEnterprise=createDemoEnterprise({json,fail});
@@ -276,7 +280,7 @@ function broadcastAnnouncementPublished(announcement){
     sendTo(userId,{type:'announcement-published',announcement});
   }
 }
-const push=createPush({db,transaction,body,json,requireSession,rateLimit,fail,string,nowISO,membership,conversationMembers,conversationView,isOnline});
+const push=createPush({db,transaction,body,json,requireSession,rateLimit,fail,string,nowISO,membership,conversationMembers,conversationView,isOnline,isDnd:userId=>dndStatus(userId)==='dnd'});
 const schedules=createSchedules({db,transaction,body,json,fail,rateLimit,requireSession,nowISO,sendTo,isOnline,push});
 const importantItems=createImportantItems({db,transaction,body,json,fail,rateLimit,requireSession,nowISO,sendTo,isOnline,push});
 const announcements=createAnnouncements({db,transaction,fail,nowISO,string});
@@ -375,6 +379,12 @@ const server=http.createServer(async(req,res)=>{try{
       const phone=input.phone===undefined?user.phone:normalizePhone(input.phone);if(phone!==user.phone&&!passwordMatches(user,input.currentPassword))throw fail(400,'修改手机号需要验证当前密码');const avatarId=input.avatarId===undefined?user.avatar_id:checkAvatar(input.avatarId,user.id);ensureAvailable(username,phone,user.id);
       db.prepare('UPDATE users SET username=?,display_name=?,about=?,phone=?,avatar_id=? WHERE id=?').run(username,displayName,about,phone,avatarId,user.id);const updated=getUser(user.id);for(const id of new Set([user.id,...relatedIds(user.id)]))sendTo(id,{type:'profile',user:publicUser(updated)});json(res,200,{user:selfUser(updated)});return;
     }
+    if(route==='/api/settings/dnd'&&req.method==='GET'){json(res,200,{enabled:!!user.dnd_enabled,updatedAt:user.dnd_updated_at||null});return;}
+    if(route==='/api/settings/dnd'&&req.method==='POST'){
+      rateLimit(req,'dnd',60,60000,user.id);const input=await body(req);user=requireSession(token);if(typeof input.enabled!=='boolean')throw fail(400,'免打扰设置格式不正确');
+      if(!!user.dnd_enabled===input.enabled){json(res,200,{enabled:input.enabled,updatedAt:user.dnd_updated_at||null});return;}
+      const updatedAt=nowISO();db.prepare('UPDATE users SET dnd_enabled=?,dnd_updated_at=? WHERE id=?').run(Number(input.enabled),updatedAt,user.id);publishStatus(user.id);json(res,200,{enabled:input.enabled,updatedAt});return;
+    }
     if(route==='/api/password'&&req.method==='POST'){
       rateLimit(req,'password',10,60000,user.id);const input=await body(req);user=requireSession(token);if(!passwordMatches(user,input.currentPassword))throw fail(400,'当前密码不正确');const password=validatePassword(input.newPassword),salt=randomBytes(16).toString('hex');transaction(()=>{db.prepare('UPDATE users SET password_hash=?,salt=? WHERE id=?').run(scryptSync(password,salt,64).toString('hex'),salt,user.id);db.prepare('DELETE FROM sessions WHERE user_id=? AND token_hash<>?').run(user.id,hashToken(token));});for(const socket of peers.get(user.id)||[])if(socket.authTokenHash!==hashToken(token))socket.close(1000,'Password changed');json(res,200,{ok:true});return;
     }
@@ -448,7 +458,7 @@ const wss=new WebSocketServer({noServer:true,maxPayload:96*1024,handleProtocols:
 server.on('upgrade',(req,socket,head)=>{try{
   if(new URL(req.url,'http://localhost').pathname!=='/ws'){socket.destroy();return;}rateLimit(req,'ws',60,60000);const origin=req.headers.origin;if(origin&&!allowedOrigins.has(origin)&&origin!==`http://${req.headers.host}`&&origin!==`https://${req.headers.host}`){socket.end('HTTP/1.1 403 Forbidden\r\n\r\n');return;}
   const protocols=String(req.headers['sec-websocket-protocol']||'').split(',').map(value=>value.trim()),token=protocols.find(value=>value!=='ichat.v1'),user=sessionFromToken(token);if(!user){socket.end('HTTP/1.1 401 Unauthorized\r\n\r\n');return;}if((peers.get(user.id)?.size||0)>=8){socket.end('HTTP/1.1 429 Too Many Requests\r\n\r\n');return;}
-  wss.handleUpgrade(req,socket,head,ws=>{ws.userId=user.id;ws.messageAckCapable=new URL(req.url,'http://localhost').searchParams.get('ack')==='1';ws.authTokenHash=hashToken(token);ws.alive=true;ws.on('pong',()=>ws.alive=true);const sockets=peers.get(user.id)||new Set();sockets.add(ws);peers.set(user.id,sockets);ws.on('message',raw=>{try{const current=requireSession(token);if(raw&&raw.length<=4096){let input;try{input=JSON.parse(raw.toString());}catch{}if(input&&input.type==='message-ack'&&typeof input.messageId==='string'&&input.messageId.length<=80){acknowledgeOnlineMessage(ws.userId,input.messageId);return;}}calls.handle(ws,raw,current);}catch{ws.close(1008,'Session expired');}});ws.on('close',()=>{calls.detach(ws);sockets.delete(ws);if(!sockets.size)peers.delete(user.id);publishPresence();});ws.on('error',()=>ws.terminate());publishPresence();});
+  wss.handleUpgrade(req,socket,head,ws=>{ws.userId=user.id;ws.messageAckCapable=new URL(req.url,'http://localhost').searchParams.get('ack')==='1';ws.authTokenHash=hashToken(token);ws.alive=true;ws.on('pong',()=>ws.alive=true);const sockets=peers.get(user.id)||new Set();sockets.add(ws);peers.set(user.id,sockets);ws.on('message',raw=>{try{const current=requireSession(token);if(raw&&raw.length<=4096){let input;try{input=JSON.parse(raw.toString());}catch{}if(input&&input.type==='message-ack'&&typeof input.messageId==='string'&&input.messageId.length<=80){acknowledgeOnlineMessage(ws.userId,input.messageId);return;}}calls.handle(ws,raw,current);}catch{ws.close(1008,'Session expired');}});ws.on('close',()=>{calls.detach(ws);sockets.delete(ws);if(!sockets.size)peers.delete(user.id);publishPresence();});ws.on('error',()=>ws.terminate());sendTo(user.id,{type:'status',userId:user.id,status:dndStatus(user.id)});publishPresence();});
 }catch{socket.destroy();}});
 const heartbeat=setInterval(()=>{for(const ws of wss.clients){const active=db.prepare('SELECT 1 FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>? AND u.disabled_at IS NULL').get(ws.authTokenHash,Date.now());if(!ws.alive||!active){ws.terminate();continue;}ws.alive=false;ws.ping();}},30000);heartbeat.unref();
 schedules.start();
