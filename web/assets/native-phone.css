@@ -1,5 +1,6 @@
 /* Native clients keep one full-width page at every emulator density. */
-.native-phone .auth-page{display:block;min-height:100vh;min-height:100dvh;background:#faf7fb}
+html.native-phone,html.native-phone body{background:#fff}
+.native-phone .auth-page{display:block;min-height:100vh;min-height:100dvh;background:#fff}
 .native-phone .auth-story{min-height:0;padding:32px 24px 0;background:transparent}
 .native-phone .auth-orbit,.native-phone .quote-card,.native-phone .auth-footer,.native-phone .auth-hero{display:none}
 .native-phone .auth-brand{gap:11px}
@@ -15,10 +16,11 @@
 .native-phone .auth-form input{padding:13px 14px;background:white}
 .native-phone .auth-form .button{padding:15px}
 .native-phone .app-shell{width:100%;max-width:none;height:var(--chat-height,100vh);min-height:0;margin:0;border:0;border-radius:0;box-shadow:none;flex-direction:column-reverse}
-.native-phone .rail{width:100%;height:calc(70px + var(--safe-bottom));flex:0 0 auto;flex-direction:row;justify-content:center;gap:0;padding:8px 12px calc(8px + var(--safe-bottom));border-right:0;border-top:1px solid #e9e0ec;background:#fcf9fd}
+.native-phone .rail{width:100%;height:calc(70px + var(--safe-bottom));flex:0 0 auto;flex-direction:row;justify-content:center;gap:0;padding:8px 12px calc(8px + var(--safe-bottom));border-right:0;border-top:1px solid #e9e0ec;background:#fff}
 .native-phone .rail>.brand-mark,.native-phone .rail-bottom{display:none}
 .native-phone .rail-nav{width:100%;flex-direction:row;justify-content:space-around;gap:0}
 .native-phone .rail-nav .rail-button{min-width:0;width:auto;flex:1;height:52px;flex-direction:column;gap:5px;border-radius:0}
+.native-phone .rail > *:not(:last-child),.native-phone .rail-nav > *:not(:last-child){margin-bottom:0}
 .native-phone .rail-button svg{width:22px;height:22px}
 .native-phone .rail-button span{display:block;font-size:11px;line-height:1.2}
 .native-phone .rail-button.active{background:transparent;color:#714a7e}
@@ -46,7 +48,7 @@
 .native-phone .back-button{display:grid;flex:0 0 auto;padding:7px 1px;color:#7c6783}
 .native-phone .back-button svg{width:21px}
 .native-phone .messages{min-width:0;min-height:0;padding:19px 14px 25px}
-.native-phone .message{gap:8px;margin-bottom:22px}
+.native-phone .message{margin-bottom:22px}
 .native-phone .message .avatar{width:31px;height:31px;border-radius:11px;font-size:12px}
 .native-phone .message-content{min-width:0;max-width:calc(100% - 48px)}
 .native-phone .message p{padding:10px 13px;font-size:13px;line-height:1.85}
@@ -96,7 +98,7 @@
 .native-phone .call-capability-note{font-size:10px;line-height:1.7;padding:5px 12px}
 .native-phone .toast{max-width:calc(100vw - 24px)}
 
-.native-phone .auth-page{background:#fbf8fd}.native-phone .auth-brand .brand-mark{border-radius:12px}.native-phone .rail-button.active{background:transparent;color:#7b238c}
+.native-phone .auth-page{background:#fff}.native-phone .auth-brand .brand-mark{border-radius:12px}.native-phone .rail-button.active{background:transparent;color:#7b238c}
 
 .native-phone .auth-tagline{display:block}.native-phone .auth-brand-lockup:after{content:'';position:absolute;right:0;top:-7px;width:75px;height:75px;background:url('./brand-mascot.jpg') center/contain no-repeat;border-radius:22px;mix-blend-mode:multiply}
 
