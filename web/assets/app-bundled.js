@@ -16018,36 +16018,57 @@ var __ASSET_URL__=new URL("./app-bundled.js",document.baseURI).href;
     }
   });
   async function init() {
-    renderLogin();
+    /* 防闪屏：不在启动第一帧渲染登录页；启动遮罩盖到目标页就绪后一次性撤掉 */
+    const firstBoot = document.querySelector("#app .boot");
+    const mask = document.createElement("div");
+    mask.className = "boot";
+    mask.style.cssText = "position:fixed;inset:0;z-index:10000;height:100dvh;background:#f5f0f8;margin:0";
+    mask.innerHTML = firstBoot ? firstBoot.innerHTML : '<span class="brand-mark">紫</span><p>小紫在，好友就在</p>';
+    document.body.appendChild(mask);
+    const dropMask = () => { if (mask.isConnected) mask.remove(); };
+    const finish = () => { dropMask(); if (!document.querySelector("#app .app-shell, #app .auth-page")) renderLogin(); };
     try {
-      const saved = JSON.parse(localStorage.getItem(sessionKey) || "null");
-      if (saved?.token && saved?.user) {
-        saveSession(saved);
-      }
-    } catch {
-      localStorage.removeItem(sessionKey);
-    }
-    try {
-      state.demo = (await api("/api/health")).demo;
-    } catch {
-    }
-    if (state.token) {
       try {
-        state.user = (await api("/api/me")).user;
-        await startSession();
-        return;
-      } catch (error) {
-        if (error.status === 401) logoutLocally();
-        else notify(error.message);
+        const saved = JSON.parse(localStorage.getItem(sessionKey) || "null");
+        if (saved?.token && saved?.user) {
+          saveSession(saved);
+        }
+      } catch {
+        localStorage.removeItem(sessionKey);
       }
+      try {
+        state.demo = (await api("/api/health")).demo;
+      } catch {
+      }
+      if (state.token) {
+        try {
+          state.user = (await api("/api/me")).user;
+          await startSession();
+          finish();
+          return;
+        } catch (error) {
+          if (error.status !== 401)
+            notify(error.message);
+        }
+      }
+      if (demoIdentity && state.demo) {
+        try {
+          saveSession(await post("/api/demo/login", { username: demoIdentity }));
+          await startSession();
+          finish();
+          return;
+        } catch (error) {
+          notify(error.message || "演示登录失败，请重新尝试");
+        }
+      }
+      dropMask();
+      renderLogin();
+      if (native && !apiBase)
+        showConnection();
+    } catch (error) {
+      finish();
+      throw error;
     }
-    if (demoIdentity && state.demo) {
-      saveSession(await post("/api/demo/login", { username: demoIdentity }));
-      await startSession();
-      return;
-    }
-    if (!Array.from(document.querySelectorAll("#auth-form input")).some((i) => i.value)) renderLogin();
-    if (native && !apiBase) showConnection();
   }
   init().catch(() => notify("\u542F\u52A8\u6682\u65F6\u5931\u8D25\uFF0C\u8BF7\u91CD\u65B0\u6253\u5F00\u5E94\u7528"));
 
