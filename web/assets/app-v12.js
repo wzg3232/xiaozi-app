@@ -13,6 +13,7 @@ Object.assign(paths,{
   close:'m6 6 12 12M6 18 18 6',
   check:'m5 12 4 4L19 6',
   bell:'M18 8a6 6 0 0 0-12 0v8l-2 2h16l-2-2ZM10 22h4',
+  bellOff:'M18 8a6 6 0 0 0-9.33-4.99M6 9v7l-2 2h15M10 22h4M3 3l18 18',
   megaphone:'M3 11 21 6v12L3 14v-3ZM11.6 16.8a3 3 0 1 1-5.8-1.6',
   spark:'m12 3 2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5Z',
   workspace:'M3 21h18M5 21V3h10v18M15 8h4v13M8 7h4M8 11h4M8 15h4'
@@ -219,7 +220,7 @@ function renderSidebar(){
   if(['xiaozi','manage'].includes(state.tab)){renderEnterprise(state.tab);updateBadges();return;}
   disposeEnterprise();
   const title={chats:'消息',contacts:'联系人',discover:'发现',me:'我的小紫在'}[state.tab],searchable=['chats','contacts'].includes(state.tab);
-  document.querySelector('#sidebar-top').innerHTML=`<div class="sidebar-top"><div class="section-title"><h1>${title}</h1><div class="sidebar-actions">${state.tab==='chats'?`<button type="button" class="icon-button reminder-entry" data-action="reminder-settings" aria-label="消息提醒">${icon('bell')}</button>`:''}<button type="button" class="icon-button" data-action="${state.tab==='me'?'edit-profile':'new-menu'}" aria-label="${state.tab==='me'?'编辑个人资料':'添加好友或发起群聊'}">${icon(state.tab==='me'?'edit':'plus')}</button></div></div><p class="subtitle">${{chats:'小紫在，好友就在',contacts:'和朋友一起，分享此刻',discover:'把生活分享给熟悉的人',me:'很高兴，在这里遇见你'}[state.tab]}</p>${searchable?`<label class="search-box">${icon('search')}<input id="search-input" type="search" maxlength="100" aria-label="${state.tab==='contacts'?'搜索好友':'搜索会话'}" placeholder="${state.tab==='contacts'?'搜索好友、账号或备注':'搜索会话或消息'}" value="${esc(state.query)}"></label>`:''}</div>`;
+  document.querySelector('#sidebar-top').innerHTML=state.tab==='me'?'':`<div class="sidebar-top"><div class="section-title"><h1>${title}</h1><div class="sidebar-actions">${state.tab==='chats'?`<button type="button" class="icon-button reminder-entry" data-action="reminder-settings" aria-label="消息提醒">${icon('bell')}</button>`:''}${state.tab==='me'?'':`<button type="button" class="icon-button" data-action="new-menu" aria-label="添加好友或发起群聊">${icon('plus')}</button>`}</div></div><p class="subtitle">${{chats:'小紫在，好友就在',contacts:'和朋友一起，分享此刻',discover:'把生活分享给熟悉的人',me:'很高兴，在这里遇见你'}[state.tab]}</p>${searchable?`<label class="search-box">${icon('search')}<input id="search-input" type="search" maxlength="100" aria-label="${state.tab==='contacts'?'搜索好友':'搜索会话'}" placeholder="${state.tab==='contacts'?'搜索好友、账号或备注':'搜索会话或消息'}" value="${esc(state.query)}"></label>`:''}</div>`;
   document.querySelector('#search-input')?.addEventListener('input',e=>{state.query=e.target.value;scheduleMessageSearch();renderList();});renderList();updateBadges();
 function scheduleMessageSearch(){clearTimeout(searchTimer);const q=state.query.trim();if(state.tab!=='chats'||!q){searchResults=[];return;}const seq=++searchSeq;searchTimer=setTimeout(async()=>{try{const result=await api('/api/messages/search?q='+encodeURIComponent(q));if(seq!==searchSeq)return;searchResults=Array.isArray(result.messages)?result.messages:[];searchMessages.clear();for(const m of searchResults)searchMessages.set(m.id,m);renderList();}catch(error){if(seq!==searchSeq)return;searchResults=[];renderList();}},250);}
 }
@@ -294,7 +295,47 @@ function renderList(){
   }else if(state.tab==='discover'){
     feed.innerHTML=`<div class="discover-card"><span class="eyebrow">生活里的小事</span><h2>日常，也值得分享。</h2><p>照片、心情与想记住的小事。</p></div><div class="contact-shortcuts feature-shortcuts"><button data-action="moments">${icon('photo')}朋友圈${icon('arrow')}</button><button data-action="favorites">${icon('star')}我的收藏${icon('arrow')}</button><button data-action="scan-code">${icon('scan')}扫一扫${icon('arrow')}</button><button data-action="my-code">${icon('qr')}我的二维码${icon('arrow')}</button></div>`;
   }else{
-    const u=state.user;feed.innerHTML=`<div class="profile"><button class="profile-header profile-edit-trigger" data-action="edit-profile" aria-label="编辑个人资料">${avatar(u,'big')}<h2>${esc(u.displayName)}</h2><p>@${esc(u.username)}</p><p class="profile-about">${esc(u.about||'写一句话，介绍此刻的自己。')}</p></button><div class="profile-line"><span>连接状态</span><strong class="pill connection-status ${state.connected?'connected':'connecting'}">${state.connected?'实时连接中':'正在重连'}</strong></div><div class="profile-line"><span>手机号</span><strong>${esc(u.phone||'尚未设置')}</strong></div><p class="field-note">手机号用于密码登录，尚未进行短信验证。</p><div class="profile-menu"><button data-action="edit-profile">${icon('edit')}编辑个人资料${icon('arrow')}</button><button data-action="my-code">${icon('qr')}我的二维码${icon('arrow')}</button><button data-action="favorites">${icon('star')}我的收藏${icon('arrow')}</button><button data-action="devices">${icon('device')}登录设备${icon('arrow')}</button><button data-action="reminder-settings">${icon('bell')}消息提醒${icon('arrow')}</button><button data-action="permissions">${icon('shield')}权限与消息提醒${icon('arrow')}</button><button data-action="change-password">${icon('settings')}修改密码${icon('arrow')}</button></div><button class="text-button" data-action="connection">更换服务器</button><button class="text-button danger-text" data-action="logout">退出登录</button></div>`;
+    const u=state.user,dnd=!!u?.dnd;
+    feed.innerHTML=`<div class="profile">
+      <header class="profile-page-head"><h1>我的小紫在</h1><p>很高兴，在这里遇见你</p></header>
+      <div class="profile-card">
+        <div class="profile-header">
+          <div class="profile-avatar-wrap">
+            <button type="button" class="profile-avatar-button" data-action="avatar-photo" aria-label="更换头像">${avatar(u,'big')}</button>
+          </div>
+          <div class="profile-identity">
+            <h2>${esc(u.displayName)}${dnd?`<span class="status-badge" title="勿扰模式已开启" aria-label="勿扰模式已开启">${icon('bellOff')}<span>勿扰</span></span>`:''}</h2>
+            <p>@${esc(u.username)}</p>
+            <p class="profile-about">${esc(u.about||'写一句话，介绍此刻的自己。')}</p>
+            <div class="profile-pills">
+              <button type="button" class="profile-pill">更换状态</button>
+              <button type="button" class="profile-pill" data-action="my-code">我的二维码</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="profile-card profile-info">
+        <div class="profile-line"><span>连接状态</span><strong class="pill connection-status ${state.connected?'connected':'connecting'}">${state.connected?'实时连接中':'正在重连'}</strong></div>
+        <div class="profile-line"><span>手机号</span><strong>${esc(u.phone||'尚未设置')}</strong></div>
+      </div>
+      <p class="field-note">手机号用于密码登录，尚未进行短信验证。</p>
+      <div class="profile-group-label">资料与内容</div>
+      <div class="profile-menu">
+        <button data-action="edit-profile"><span class="profile-icon">${icon('edit')}</span>编辑个人资料${icon('arrow')}</button>
+        <button data-action="favorites"><span class="profile-icon">${icon('star')}</span>我的收藏${icon('arrow')}</button>
+      </div>
+      <div class="profile-group-label">安全与通知</div>
+      <div class="profile-menu">
+        <button data-action="devices"><span class="profile-icon">${icon('device')}</span>登录设备${icon('arrow')}</button>
+        <button data-action="reminder-settings"><span class="profile-icon">${icon('bell')}</span>消息提醒${icon('arrow')}</button>
+        <button data-action="permissions"><span class="profile-icon">${icon('shield')}</span>权限与消息提醒${icon('arrow')}</button>
+        <button data-action="change-password"><span class="profile-icon">${icon('settings')}</span>修改密码${icon('arrow')}</button>
+        <button data-action="connection"><span class="profile-icon">${icon('workspace')}</span>更换服务器${icon('arrow')}</button>
+      </div>
+      <div class="profile-actions">
+        <button type="button" class="profile-pill profile-pill-danger" data-action="logout">退出登录</button>
+      </div>
+    </div>`;
   }
   hydrateMedia(feed);updateBadges();
 }
@@ -485,7 +526,7 @@ function resumeAppConnection(){
 window.iChatAppBackground=suspendAppConnection;
 window.iChatAppForeground=resumeAppConnection;
 async function startSession(){sessionReady=false;const ticket=sessionTicket();state.tab='chats';state.query='';state.page=null;state.announcement=null;state.announcementPushEnabled=true;state.announcementPinned=false;renderShell();await Promise.all([refreshConversations(),relationships(),loadAnnouncement()]);assertSession(ticket);connectSocket();state.notificationsEnabled=localStorage.getItem('ichat.notifications.'+state.user.id)==='1';if(nativeTools.isNative)syncNotificationState().catch(()=>{});if(demoIdentity&&state.conversations.length&&query.get('goto')!=='energy')await openConversation(state.conversations[0].id);if(query.get('add'))addFriendDialog(query.get('add'));if(state.pendingOpenId){const id=state.pendingOpenId;state.pendingOpenId=null;if(state.conversations.some(c=>c.id===id))await openConversation(id);}sessionReady=true;if(pendingImportantItemId){const id=pendingImportantItemId;pendingImportantItemId=null;await openImportantItemFromAnywhere(id);}if(pendingAnnouncementId){const id=pendingAnnouncementId;pendingAnnouncementId=null;await openAnnouncementFromAnywhere(id);}}
-function showConnection(){if(fixedServer)return;document.querySelector('#server-url').value=apiBase;document.querySelector('#connection-error').textContent='';document.querySelector('#connection-dialog').showModal();}
+function showConnection(){if(fixedServer){notify('服务器已固定为 '+configuredServer+'，无法更换');return;}document.querySelector('#server-url').value=apiBase;document.querySelector('#connection-error').textContent='';document.querySelector('#connection-dialog').showModal();}
 /* FEATURE_IMPLEMENTATION_V12 */
 Object.assign(paths,{
   mic:'M12 15a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v7a3 3 0 0 0 3 3ZM5 10v2a7 7 0 0 0 14 0v-2M12 19v3M8 22h8',

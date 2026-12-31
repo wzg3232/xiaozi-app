@@ -5,9 +5,9 @@
     <item name="android:colorControlActivated">#7b1989</item>
     <item name="android:colorPrimary">#7b1989</item>
     <item name="android:colorPrimaryDark">#5a1466</item>
-    <item name="android:windowBackground">#faf7fd</item>
-    <item name="android:statusBarColor">#faf7fd</item>
-    <item name="android:navigationBarColor">#faf7fd</item>
+    <item name="android:windowBackground">#ffffff</item>
+    <item name="android:statusBarColor">#ffffff</item>
+    <item name="android:navigationBarColor">#ffffff</item>
     <item name="android:windowLightStatusBar">true</item>
   </style>
 </resources>
